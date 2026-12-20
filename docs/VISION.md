@@ -67,7 +67,7 @@ small office.
   notifications (desktop and optional ntfy/webhook) and the outside probe.
   None of these are ever moved behind a paywall (D-G-009).
 - **Pro (later, not built yet):** adds value on top without removing or
-  restricting anything shipped free — for example multiple networks,
+  restricting anything shipped free, for example multiple networks,
   exportable history and priority fix recipes (~$4–6/mo or one-time $39).
 - **Small office (later):** more devices/networks, priority fix recipes,
   exportable evidence for cyber-insurance/compliance (~$19–29/mo).

@@ -610,3 +610,11 @@
   successful. Release job needed GH_REPO because it runs without a checkout;
   Pages needed one-time API enablement plus workflow enablement.
 - Next: real user tests (g-006b) and feedback loop.
+
+### Session 027 — 2026-12-21 — g-006a verified PASS + minor polish
+
+- Independent verifier attempt 1: PASS on g-006a. Non-blocking polish applied:
+  workspace Current Verified State refreshed, DEMO wording updated to the
+  published v0.1.0 release, README Pages wording changed to live URL, site
+  link hover contrast raised to AA, VISION em dash removed.
+- Next: g-006b real user tests.

@@ -29,7 +29,7 @@ outside. Free and open source, no account."
 - Use sample data only. Never show a real home network, device name or
   public address.
 - Do not claim a fix worked unless the outside check says so on screen.
-- Do not claim signed builds or a published release. The installers are
-  unsigned, and downloads appear once a tag is published.
+- Installers are unsigned; v0.1.0 is published and downloadable. Do not
+  claim signed builds.
 - Do not open "Show technical details" in the 30-second cut.
 - Keep the cursor still and let each result settle before clicking.
