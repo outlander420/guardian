@@ -154,15 +154,19 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 		if !validPort(m.ExternalPort) || !validPort(m.InternalPort) {
 			continue
 		}
+		// The outside probe is TCP-only, so its answer can only confirm or
+		// clear a TCP mapping. UDP mappings are never dropped because a TCP
+		// check failed, and are never marked confirmed by a TCP-only probe.
+		tcp := strings.EqualFold(m.Protocol, "tcp")
 		// The router is configured to forward the port and the outside probe
 		// actually checked it and could not reach it: not an exposure now.
 		// A port that was never checked (over the probe cap, or missing from
 		// the probe response) stays a cautious "suspected" card.
-		if probeChecked && probed[m.ExternalPort] && !open[m.ExternalPort] {
+		if tcp && probeChecked && probed[m.ExternalPort] && !open[m.ExternalPort] {
 			continue
 		}
 		status := model.ExposureSuspected
-		if probeChecked && open[m.ExternalPort] {
+		if tcp && probeChecked && open[m.ExternalPort] {
 			status = model.ExposureConfirmed
 		}
 

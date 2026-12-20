@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -129,7 +130,7 @@ func TestOpenGatewayAndMappings(t *testing.T) {
 		t.Errorf("unexpected second mapping: %+v", mappings[1])
 	}
 
-	if err := gw.DeleteMapping(ctx, "TCP", 554); err != nil {
+	if err := gw.DeleteMapping(ctx, "TCP", 554, ""); err != nil {
 		t.Fatalf("delete mapping: %v", err)
 	}
 	if len(*deleted) != 1 {
@@ -176,7 +177,7 @@ func TestMappingsFirstEntryError(t *testing.T) {
 	if !errors.As(err, &upnpErr) || upnpErr.Code != 501 {
 		t.Fatalf("want UPnPError 501, got %v", err)
 	}
-	if err := gw.DeleteMapping(context.Background(), "TCP", 80); err == nil {
+	if err := gw.DeleteMapping(context.Background(), "TCP", 80, ""); err == nil {
 		t.Error("expected delete error")
 	}
 }
@@ -228,6 +229,114 @@ func TestParseDeviceDescriptionRelativeControlURL(t *testing.T) {
 	}
 }
 
+func TestOpenGatewayValidatesLocation(t *testing.T) {
+	ctx := context.Background()
+	for _, loc := range []string{
+		"https://192.168.1.1/desc.xml",
+		"http://8.8.8.8/desc.xml",
+		"http://[fe80::1]/desc.xml",
+		"http://user:pass@192.168.1.1/desc.xml",
+		"file:///etc/passwd",
+		"not a url",
+	} {
+		if _, err := OpenGateway(ctx, loc, nil); err == nil {
+			t.Errorf("OpenGateway(%q) must be rejected", loc)
+		}
+	}
+	for _, loc := range []string{
+		"http://192.168.1.1/desc.xml",
+		"http://10.0.0.1:5000/desc.xml",
+		"http://172.16.0.1/desc.xml",
+		"http://169.254.1.1/desc.xml",
+		"http://127.0.0.1/desc.xml",
+	} {
+		if _, err := validateLocationURL(ctx, loc); err != nil {
+			t.Errorf("validateLocationURL(%q) = %v, want allowed", loc, err)
+		}
+	}
+}
+
+func TestOpenGatewayRefusesRedirects(t *testing.T) {
+	var hits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		fmt.Fprint(w, testDescription)
+	}))
+	defer target.Close()
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/desc.xml", http.StatusFound)
+	}))
+	defer redirector.Close()
+	_, err := OpenGateway(context.Background(), redirector.URL+"/desc.xml", nil)
+	if err == nil || !strings.Contains(err.Error(), "302") {
+		t.Fatalf("redirect must be refused with 302 error, got %v", err)
+	}
+	if hits.Load() != 0 {
+		t.Errorf("redirect target was contacted %d times", hits.Load())
+	}
+}
+
+func TestGatewayRemoteHostRoundTrip(t *testing.T) {
+	var deleted, added string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/desc.xml":
+			fmt.Fprint(w, testDescription)
+		case "/ctl/IPConn":
+			body, _ := io.ReadAll(r.Body)
+			text := string(body)
+			switch {
+			case strings.Contains(text, "GetGenericPortMappingEntry"):
+				m := indexRe.FindStringSubmatch(text)
+				if len(m) < 2 || m[1] != "0" {
+					w.WriteHeader(http.StatusInternalServerError)
+					fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><detail><UPnPError><errorCode>713</errorCode><errorDescription>SpecifiedArrayIndexValid</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
+					return
+				}
+				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetGenericPortMappingEntryResponse xmlns:u="`+testServiceType+`"><NewRemoteHost>203.0.113.5</NewRemoteHost><NewExternalPort>554</NewExternalPort><NewProtocol>TCP</NewProtocol><NewInternalPort>554</NewInternalPort><NewInternalClient>192.168.1.31</NewInternalClient><NewEnabled>1</NewEnabled><NewDescription>camera</NewDescription><NewLeaseDuration>0</NewLeaseDuration></u:GetGenericPortMappingEntryResponse></s:Body></s:Envelope>`)
+			case strings.Contains(text, "AddPortMapping"):
+				added = text
+				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:AddPortMappingResponse xmlns:u="`+testServiceType+`"></u:AddPortMappingResponse></s:Body></s:Envelope>`)
+			case strings.Contains(text, "DeletePortMapping"):
+				deleted = text
+				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:DeletePortMappingResponse xmlns:u="`+testServiceType+`"></u:DeletePortMappingResponse></s:Body></s:Envelope>`)
+			default:
+				http.Error(w, "unknown action", http.StatusBadRequest)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ts.Close()
+	ctx := context.Background()
+	gw, err := OpenGateway(ctx, ts.URL+"/desc.xml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mappings, err := gw.Mappings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(mappings) != 1 || mappings[0].RemoteHost != "203.0.113.5" {
+		t.Fatalf("RemoteHost not parsed: %+v", mappings)
+	}
+	if err := gw.DeleteMapping(ctx, "tcp", 554, "203.0.113.5"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(deleted, "<NewRemoteHost>203.0.113.5</NewRemoteHost>") {
+		t.Errorf("DeleteMapping missing RemoteHost: %s", deleted)
+	}
+	if err := gw.AddMapping(ctx, PortMapping{
+		ExternalPort: 554, Protocol: "tcp", InternalPort: 554,
+		InternalClient: "192.168.1.31", RemoteHost: "203.0.113.5", Description: "camera", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(added, "<NewRemoteHost>203.0.113.5</NewRemoteHost>") {
+		t.Errorf("AddMapping missing RemoteHost: %s", added)
+	}
+}
+
 func TestGatewayAddMappingSOAP(t *testing.T) {
 	var added string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -249,12 +358,13 @@ func TestGatewayAddMappingSOAP(t *testing.T) {
 	}
 	err = gw.AddMapping(context.Background(), PortMapping{
 		ExternalPort: 554, Protocol: "tcp", InternalPort: 554,
-		InternalClient: "192.168.1.31", Description: "front & back camera", Enabled: true,
+		InternalClient: "192.168.1.31", RemoteHost: "203.0.113.7", Description: "front & back camera", Enabled: true,
 	})
 	if err != nil {
 		t.Fatalf("add mapping: %v", err)
 	}
 	for _, want := range []string{
+		"<NewRemoteHost>203.0.113.7</NewRemoteHost>",
 		"<NewExternalPort>554</NewExternalPort>", "<NewProtocol>TCP</NewProtocol>",
 		"<NewInternalPort>554</NewInternalPort>", "<NewInternalClient>192.168.1.31</NewInternalClient>",
 		"<NewEnabled>1</NewEnabled>", "<NewPortMappingDescription>front &amp; back camera</NewPortMappingDescription>",

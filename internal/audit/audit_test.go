@@ -25,7 +25,7 @@ type fakeGateway struct {
 	addErr    error
 }
 
-func (g *fakeGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int) error {
+func (g *fakeGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int, remoteHost string) error {
 	g.deleted = append(g.deleted, protocol+":"+fmt.Sprint(externalPort))
 	return g.delErr
 }
@@ -391,6 +391,40 @@ func TestAuditMoreThanTwentyMappingsStillReported(t *testing.T) {
 		if p < 2000 || p > 2019 {
 			t.Errorf("service port %d displaced a mapping port", p)
 		}
+	}
+}
+
+func TestAuditUDPMappingStaysSuspectedWithTCPProbe(t *testing.T) {
+	cases := []struct {
+		name string
+		open map[int]bool
+	}{
+		{name: "probed closed", open: map[int]bool{5353: false}},
+		{name: "probed open", open: map[int]bool{5353: true}},
+		{name: "unprobed", open: map[int]bool{9999: false}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := demoResult()
+			gw := &fakeGateway{mappings: []PortMapping{
+				{ExternalPort: 5353, Protocol: "UDP", InternalPort: 5353, InternalClient: "192.168.1.31", Enabled: true},
+			}}
+			pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: tc.open}}
+			Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+			if len(res.Exposures) != 1 {
+				t.Fatalf("UDP mapping must never be dropped: got %d exposures: %+v", len(res.Exposures), res.Exposures)
+			}
+			exp := res.Exposures[0]
+			if exp.Status != model.ExposureSuspected {
+				t.Errorf("UDP mapping must stay suspected, got %q", exp.Status)
+			}
+			if exp.Protocol != "udp" || exp.ExternalPort != 5353 {
+				t.Errorf("unexpected exposure fields: %+v", exp)
+			}
+			if strings.Contains(exp.Title, "can be seen") || !strings.Contains(exp.Title, "may be seen") {
+				t.Errorf("UDP mapping must use cautious title, got %q", exp.Title)
+			}
+		})
 	}
 }
 

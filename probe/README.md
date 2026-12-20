@@ -9,6 +9,12 @@ came from** on the ports you ask for, and returns whether each port answered.
 - It only probes `CF-Connecting-IP` (the requester's own public address). It
   never accepts a target address, so it cannot be used to scan third parties.
 - Ports are validated, deduplicated and capped at 20 per request.
+- Request bodies over 4 KB are rejected (`413`), including by
+  `Content-Length` before the body is read.
+- Each requester IP (`CF-Connecting-IP`) is limited to 60 requests per minute
+  in memory per Worker isolate (`429` beyond that; the table is capped and
+  evicts expired entries). Use a Cloudflare rate-limiting rule as well if
+  you need a global limit across isolates.
 - Each connection attempt times out after 2 seconds.
 - The request's random `nonce` is echoed in the response; the agent rejects
   responses whose nonce does not match (request/response binding). There is no
@@ -62,6 +68,14 @@ go run ./cmd/guardian
 If the probe is not configured, Guardian still lists router port-forwards but
 words them cautiously ("may be seen from the internet") instead of claiming
 they were confirmed from outside.
+
+## Tests
+
+The Worker hardening tests run with Node 18+ and need no Cloudflare runtime:
+
+```sh
+node --test probe/worker_test.js
+```
 
 ## Limits
 

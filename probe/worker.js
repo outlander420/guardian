@@ -9,6 +9,32 @@ import { connect } from "cloudflare:sockets";
 
 const MAX_PORTS = 20;
 const CONNECT_TIMEOUT_MS = 2000;
+const MAX_BODY_BYTES = 4096;
+const RATE_LIMIT_MAX = 60;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_BUCKETS_MAX = 1000;
+const rateBuckets = new Map();
+
+function allowRequest(ip) {
+  const now = Date.now();
+  let bucket = rateBuckets.get(ip);
+  if (!bucket || now - bucket.start >= RATE_LIMIT_WINDOW_MS) {
+    if (!bucket && rateBuckets.size >= RATE_BUCKETS_MAX) {
+      for (const [key, value] of rateBuckets) {
+        if (now - value.start >= RATE_LIMIT_WINDOW_MS) rateBuckets.delete(key);
+      }
+      if (rateBuckets.size >= RATE_BUCKETS_MAX) {
+        const oldest = rateBuckets.keys().next().value;
+        if (oldest !== undefined) rateBuckets.delete(oldest);
+      }
+    }
+    bucket = { start: now, count: 0 };
+    rateBuckets.set(ip, bucket);
+  }
+  if (bucket.count >= RATE_LIMIT_MAX) return false;
+  bucket.count += 1;
+  return true;
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -66,9 +92,31 @@ export default {
     if (!clientIP) {
       return json({ error: "missing client address" }, 400);
     }
+    const declared = request.headers.get("content-length");
+    if (declared !== null) {
+      const trimmed = declared.trim();
+      if (!/^\d+$/.test(trimmed)) {
+        return json({ error: "invalid content length" }, 400);
+      }
+      if (Number(trimmed) > MAX_BODY_BYTES) {
+        return json({ error: "request body too large" }, 413);
+      }
+    }
+    if (!allowRequest(clientIP)) {
+      return json({ error: "too many requests" }, 429);
+    }
+    let raw;
+    try {
+      raw = await request.text();
+    } catch {
+      return json({ error: "invalid body" }, 400);
+    }
+    if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+      return json({ error: "request body too large" }, 413);
+    }
     let body;
     try {
-      body = await request.json();
+      body = JSON.parse(raw);
     } catch {
       return json({ error: "invalid json" }, 400);
     }

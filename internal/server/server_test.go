@@ -34,6 +34,11 @@ func newTestServer(t *testing.T, scanner Scanner) (*Server, *httptest.Server) {
 	return srv, ts
 }
 
+func getAuth(t *testing.T, url string) *http.Response {
+	t.Helper()
+	return get(t, url, map[string]string{"X-Guardian-Token": "test-token"})
+}
+
 func get(t *testing.T, url string, headers map[string]string) *http.Response {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, url, nil)
@@ -178,6 +183,84 @@ func TestHealth(t *testing.T) {
 	}
 }
 
+func TestHostHeaderAllowlist(t *testing.T) {
+	_, ts := newTestServer(t, demoScanner(t))
+	port := strings.TrimPrefix(ts.URL, "http://127.0.0.1:")
+	allowed := []string{
+		"127.0.0.1:" + port,
+		"localhost:" + port,
+		"[::1]:" + port,
+		"LOCALHOST:" + port,
+		"127.0.0.1",
+	}
+	for _, host := range allowed {
+		req, err := http.NewRequest(http.MethodGet, ts.URL+"/api/health", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = host
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("Host %q: %v", host, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("Host %q: want 200, got %d", host, resp.StatusCode)
+		}
+	}
+	otherPort := "1"
+	if port == "1" {
+		otherPort = "2"
+	}
+	rejected := []string{
+		"evil.example:" + port,
+		"evil.example",
+		"127.0.0.1:" + otherPort,
+		"localhost:" + otherPort,
+		"[::1]:" + otherPort,
+		"0.0.0.0:" + port,
+		"127.0.0.1.evil.example:" + port,
+		"localhost:",
+	}
+	for _, host := range rejected {
+		req, err := http.NewRequest(http.MethodGet, ts.URL+"/api/health", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = host
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("Host %q: %v", host, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("Host %q: want 403, got %d", host, resp.StatusCode)
+		}
+	}
+}
+
+func TestUnauthenticatedReadsRejected(t *testing.T) {
+	srv := New(Config{Version: "test", Token: "test-token", Scanner: demoScanner(t), Fixer: &fix.Simulated{}})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	paths := []string{"/api/last", "/api/history", "/api/watch", "/api/scan/abc"}
+	for _, path := range paths {
+		if resp := get(t, ts.URL+path, nil); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("GET %s without token: want 401, got %d", path, resp.StatusCode)
+		}
+		if resp := get(t, ts.URL+path, map[string]string{"X-Guardian-Token": "wrong"}); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("GET %s with wrong token: want 401, got %d", path, resp.StatusCode)
+		}
+		if resp := getAuth(t, ts.URL+path); resp.StatusCode == http.StatusUnauthorized {
+			t.Errorf("GET %s with token must not be 401", path)
+		}
+	}
+	if resp := get(t, ts.URL+"/api/health", nil); resp.StatusCode != http.StatusOK {
+		t.Errorf("GET /api/health without token: want 200, got %d", resp.StatusCode)
+	}
+}
+
 func TestStartScanRequiresToken(t *testing.T) {
 	_, ts := newTestServer(t, demoScanner(t))
 	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/scan", nil)
@@ -205,7 +288,7 @@ func TestScanLifecycleAndLast(t *testing.T) {
 	_, ts := newTestServer(t, demoScanner(t))
 
 	// Before any scan, /api/last is null.
-	resp := get(t, ts.URL+"/api/last", nil)
+	resp := getAuth(t, ts.URL+"/api/last")
 	if body := strings.TrimSpace(readAll(t, resp)); body != "null" {
 		t.Errorf("want null before first scan, got %q", body)
 	}
@@ -214,7 +297,7 @@ func TestScanLifecycleAndLast(t *testing.T) {
 	var state model.ScanState
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		resp := get(t, ts.URL+"/api/scan/"+id, nil)
+		resp := getAuth(t, ts.URL+"/api/scan/"+id)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET scan state status %d", resp.StatusCode)
 		}
@@ -250,7 +333,7 @@ func TestScanLifecycleAndLast(t *testing.T) {
 	}
 
 	// /api/last now returns the same result.
-	resp = get(t, ts.URL+"/api/last", nil)
+	resp = getAuth(t, ts.URL+"/api/last")
 	var last model.Result
 	decode(t, resp, &last)
 	if last.Summary.DeviceCount != 5 {
@@ -258,7 +341,7 @@ func TestScanLifecycleAndLast(t *testing.T) {
 	}
 
 	// Unknown scan id -> 404.
-	resp = get(t, ts.URL+"/api/scan/does-not-exist", nil)
+	resp = getAuth(t, ts.URL+"/api/scan/does-not-exist")
 	if resp.StatusCode != http.StatusNotFound {
 		t.Errorf("unknown scan id: want 404, got %d", resp.StatusCode)
 	}
@@ -289,7 +372,7 @@ func TestInitialProgressReportsFiveSteps(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("scanner did not start")
 	}
-	resp := get(t, ts.URL+"/api/scan/"+id, nil)
+	resp := getAuth(t, ts.URL+"/api/scan/"+id)
 	var state model.ScanState
 	decode(t, resp, &state)
 	if state.Progress == nil || state.Progress.Total != 5 || state.Progress.Step != 1 {
@@ -303,7 +386,7 @@ func TestScanErrorState(t *testing.T) {
 	id := startScan(t, ts.URL)
 	deadline := time.Now().Add(time.Second)
 	for {
-		resp := get(t, ts.URL+"/api/scan/"+id, nil)
+		resp := getAuth(t, ts.URL+"/api/scan/"+id)
 		var state model.ScanState
 		decode(t, resp, &state)
 		if state.Status == "error" {
@@ -435,7 +518,7 @@ func waitDone(t *testing.T, baseURL, id string) model.ScanState {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		resp := get(t, baseURL+"/api/scan/"+id, nil)
+		resp := getAuth(t, baseURL+"/api/scan/"+id)
 		var state model.ScanState
 		decode(t, resp, &state)
 		if state.Status == "done" || state.Status == "error" {
@@ -485,7 +568,7 @@ func TestFixUndoAndHistoryLifecycle(t *testing.T) {
 	}
 
 	// History lists the action.
-	resp = get(t, ts.URL+"/api/history", nil)
+	resp = getAuth(t, ts.URL+"/api/history")
 	var history struct {
 		Actions []model.Action `json:"actions"`
 	}
@@ -511,7 +594,7 @@ func TestFixUndoAndHistoryLifecycle(t *testing.T) {
 		t.Errorf("restored exposures should be sorted: %+v", undone.Result.Exposures)
 	}
 
-	resp = get(t, ts.URL+"/api/history", nil)
+	resp = getAuth(t, ts.URL+"/api/history")
 	decode(t, resp, &history)
 	if len(history.Actions) != 1 || history.Actions[0].Status != model.ActionUndone {
 		t.Errorf("history should show undone: %+v", history.Actions)
@@ -576,7 +659,7 @@ func TestFixNotFixableAndBeforeScan(t *testing.T) {
 
 func TestHistoryEmptyAndNoFixer(t *testing.T) {
 	_, ts := newTestServer(t, demoScanner(t))
-	resp := get(t, ts.URL+"/api/history", nil)
+	resp := getAuth(t, ts.URL+"/api/history")
 	var history struct {
 		Actions []model.Action `json:"actions"`
 	}
@@ -695,7 +778,7 @@ func TestConcurrentFixRequestsAreSafe(t *testing.T) {
 			t.Errorf("concurrent fix %s: want 200, got %d", ids[i], code)
 		}
 	}
-	resp := get(t, ts.URL+"/api/last", nil)
+	resp := getAuth(t, ts.URL+"/api/last")
 	var last model.Result
 	decode(t, resp, &last)
 	if last.Summary.ExposureCount != 0 || len(last.Exposures) != 0 {
@@ -739,7 +822,7 @@ func TestUndoRouterErrorReturns502(t *testing.T) {
 		t.Errorf("unexpected error payload: %+v", payload)
 	}
 	// The exposure must remain fixed after a failed undo.
-	resp = get(t, ts.URL+"/api/last", nil)
+	resp = getAuth(t, ts.URL+"/api/last")
 	var last model.Result
 	decode(t, resp, &last)
 	if last.Summary.ExposureCount != 1 {
@@ -818,7 +901,7 @@ func TestWatchEndpoints(t *testing.T) {
 	t.Cleanup(ts.Close)
 
 	// Before a scan: status is idle, start requires token.
-	resp := get(t, ts.URL+"/api/watch", nil)
+	resp := getAuth(t, ts.URL+"/api/watch")
 	var status model.WatchStatus
 	decode(t, resp, &status)
 	if status.Running || status.Notifications == nil {
@@ -867,7 +950,7 @@ func TestWatchEndpoints(t *testing.T) {
 		t.Fatal("watcher did not receive an onResult callback")
 	}
 	onResult(updated)
-	resp = get(t, ts.URL+"/api/last", nil)
+	resp = getAuth(t, ts.URL+"/api/last")
 	var last model.Result
 	decode(t, resp, &last)
 	if last.Summary.ExposureCount != 0 || len(last.Exposures) != 0 {
@@ -901,7 +984,7 @@ func TestWatchEndpoints(t *testing.T) {
 
 func TestWatchUnavailableWithoutController(t *testing.T) {
 	_, ts := newTestServer(t, demoScanner(t))
-	resp := get(t, ts.URL+"/api/watch", nil)
+	resp := getAuth(t, ts.URL+"/api/watch")
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("status without watcher: want 200, got %d", resp.StatusCode)
 	}
@@ -949,7 +1032,7 @@ func TestEmptySlicesEncodeAsArrays(t *testing.T) {
 			t.Errorf("fix %s response must not contain null slices: %s", expID, body[:300])
 		}
 	}
-	last := readAll(t, get(t, ts.URL+"/api/last", nil))
+	last := readAll(t, getAuth(t, ts.URL+"/api/last"))
 	if !strings.Contains(last, `"exposures":[]`) || strings.Contains(last, `"exposures":null`) {
 		t.Errorf("/api/last must encode empty exposures as []: %s", last[:200])
 	}

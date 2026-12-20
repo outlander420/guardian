@@ -20,12 +20,18 @@
   documented: real tray rendering/clicks, sign-out/start-at-login cycle, tag
   release publish path, Windows arm64 GUI smoke, signed installers,
   fresh-machine checklist in README.
-- Current highest-priority unfinished feature: `g-006` Launch kit (landing
-  page, demo, releases, 10 non-technical user tests) — not started.
+- g-005a trust/correctness hardening: in_progress (verifier pending) — Host
+  allowlist (403), token-gated GET reads (401), UDP verdicts stay suspected,
+  UPnP LOCATION/redirect/RemoteHost hardening, Undo router refusal, Worker
+  4KB body cap + 60/min per-IP limit, CI actions pinned by SHA + llvm-mingw
+  checksum + ci.yml read-only permissions. Evidence in feature_list.json.
+- Current highest-priority unfinished feature: `g-005a` hardening (verifier
+  pending), then `g-006` Launch kit (landing page, demo, releases, 10
+  non-technical user tests) — not started.
 - Current blocker: none.
-- Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  103 Go tests pass (cmd 1, discover 23, server 19, audit 24, probe 3, fix
-  10, watch 15, notify 4, autostart 4), 7 python tool tests pass;
+- Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
+  111 Go tests pass (cmd 1, discover 23, server 21, audit 28, probe 3, fix
+  12, watch 15, notify 4, autostart 4), 7 python tool tests pass;
   `go test -race ./... -count=1` clean separately and in `.github/workflows/ci.yml`.
   Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
 - GitHub: https://github.com/outlander420/guardian (public, AGPL-3.0,
@@ -471,3 +477,33 @@
   clicks, sign-out cycle, tag release publish, Windows arm64 GUI smoke,
   signed installers, fresh-machine checklist).
 - Next best step: owner review; then g-006 launch kit.
+
+### Session 017 — 2026-12-21 — g-005a trust/correctness hardening
+
+- Goal: Harden local API trust boundaries, exposure verdict correctness,
+  UPnP/undo safety, probe Worker limits, and CI supply chain (feature g-005a).
+- Completed:
+  - server: Host allowlist (127.0.0.1, localhost, [::1]; port must match
+    bound listener when present) with 403 before mux; token gate on
+    GET /api/last, /api/history, /api/watch, /api/scan/{id} (401); health
+    stays open; new tests for host allowlist and read auth.
+  - audit: UDP mappings stay suspected regardless of TCP-only probe
+    (closed/open/unprobed tests); LOCATION URL validation (plain http,
+    private/link-local/loopback IPv4 resolved) in DiscoverSSDP/OpenGateway;
+    redirects refused when opening gateway; RemoteHost parsed and passed
+    through Add/Delete SOAP; tests.
+  - fix/model: Action.RemoteHost preserved and restored on Undo; Undo refuses
+    when recorded router is missing with "That router isn't reachable any
+    more."; tests.
+  - probe: Worker rejects Content-Length/body over 4KB (413) and rate-limits
+    each CF-Connecting-IP to 60/min in memory (429); README updated;
+    probe/worker_test.js added (Node unavailable here, not run).
+  - CI: action pins via GitHub API SHAs in ci.yml/release.yml; llvm-mingw
+    sha256 checksum verification; ci.yml permissions contents: read.
+- Verification: ./init.sh exit 0; 111 Go tests + 7 tool tests; race/vet/gofmt
+  clean; fixture smoke on port 18937 proved 401/403/token flows and fix/undo.
+  Worker JS tests documented but not executed (no Node runtime).
+- Known risks: Worker JS tests unrun locally; UDP verdict reasoning relies on
+  probe being TCP-only; verifier review pending. UI/desktop untouched.
+- Next best step: independent verifier for g-005a, then mark passing and start
+  g-006 launch kit.

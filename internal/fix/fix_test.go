@@ -14,12 +14,13 @@ import (
 )
 
 type fakeGateway struct {
-	name     string
-	mappings []audit.PortMapping
-	deleted  []string
-	added    []audit.PortMapping
-	delErr   error
-	addErr   error
+	name          string
+	mappings      []audit.PortMapping
+	deleted       []string
+	deletedRemote []string
+	added         []audit.PortMapping
+	delErr        error
+	addErr        error
 }
 
 func (g *fakeGateway) Name() string { return g.name }
@@ -30,8 +31,9 @@ func (g *fakeGateway) Mappings(ctx context.Context) ([]audit.PortMapping, error)
 	return append([]audit.PortMapping(nil), g.mappings...), nil
 }
 
-func (g *fakeGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int) error {
+func (g *fakeGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int, remoteHost string) error {
 	g.deleted = append(g.deleted, protocol+":"+itoa(externalPort))
+	g.deletedRemote = append(g.deletedRemote, remoteHost)
 	if g.delErr != nil {
 		return g.delErr
 	}
@@ -141,6 +143,9 @@ func TestFixClosesVerifiesAndPersists(t *testing.T) {
 	}
 	if len(gw.deleted) != 1 || gw.deleted[0] != "tcp:554" {
 		t.Errorf("delete calls = %v", gw.deleted)
+	}
+	if len(gw.deletedRemote) != 1 || gw.deletedRemote[0] != "" {
+		t.Errorf("delete remote host calls = %v, want empty", gw.deletedRemote)
 	}
 	if len(gw.mappings) != 1 || gw.mappings[0].ExternalPort != 8080 {
 		t.Errorf("only the matching mapping should be removed: %+v", gw.mappings)
@@ -309,6 +314,61 @@ func TestUndoRestoresMappingAndErrors(t *testing.T) {
 	}
 	if got, _ := m2.Store.Find(a2.ID); got.Status != model.ActionUnverified {
 		t.Errorf("failed undo must not change action status: %+v", got)
+	}
+}
+
+func TestUndoRefusesMissingRecordedRouter(t *testing.T) {
+	gw := cameraGateway()
+	current := []audit.Gateway{gw}
+	m := &Manager{
+		Gateways: func(ctx context.Context) []audit.Gateway { return current },
+		Probe:    &fakeProbe{res: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: false}}},
+	}
+	res := cameraResult()
+	action, err := m.Fix(context.Background(), &res, "exp-tcp-554")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := &fakeGateway{name: "Other Router"}
+	current = []audit.Gateway{other}
+	if _, err := m.Undo(context.Background(), &res, action.ID); err == nil || !strings.Contains(err.Error(), "That router isn't reachable any more.") {
+		t.Fatalf("want plain-language router-missing error, got %v", err)
+	}
+	if len(other.added) != 0 {
+		t.Errorf("undo must not restore onto a different router: %+v", other.added)
+	}
+	if got, _ := m.Store.Find(action.ID); got.Status != model.ActionFixed {
+		t.Errorf("failed undo must keep action fixed: %+v", got)
+	}
+	current = nil
+	if _, err := m.Undo(context.Background(), &res, action.ID); err == nil || !strings.Contains(err.Error(), "That router isn't reachable any more.") {
+		t.Errorf("no reachable routers should also refuse undo, got %v", err)
+	}
+}
+
+func TestFixPreservesAndRestoresRemoteHost(t *testing.T) {
+	gw := cameraGateway()
+	gw.mappings[0].RemoteHost = "203.0.113.5"
+	m := &Manager{
+		Gateways: func(ctx context.Context) []audit.Gateway { return []audit.Gateway{gw} },
+		Probe:    &fakeProbe{res: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: false}}},
+	}
+	res := cameraResult()
+	action, err := m.Fix(context.Background(), &res, "exp-tcp-554")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if action.RemoteHost != "203.0.113.5" {
+		t.Errorf("action RemoteHost = %q, want 203.0.113.5", action.RemoteHost)
+	}
+	if len(gw.deletedRemote) != 1 || gw.deletedRemote[0] != "203.0.113.5" {
+		t.Errorf("delete RemoteHost calls = %v", gw.deletedRemote)
+	}
+	if _, err := m.Undo(context.Background(), &res, action.ID); err != nil {
+		t.Fatalf("undo failed: %v", err)
+	}
+	if len(gw.added) != 1 || gw.added[0].RemoteHost != "203.0.113.5" {
+		t.Fatalf("undo did not restore RemoteHost: %+v", gw.added)
 	}
 }
 

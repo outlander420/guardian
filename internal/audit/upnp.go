@@ -24,6 +24,7 @@ type PortMapping struct {
 	Protocol       string
 	InternalPort   int
 	InternalClient string
+	RemoteHost     string
 	Description    string
 	Enabled        bool
 	LeaseDuration  int
@@ -34,7 +35,7 @@ type Gateway interface {
 	Name() string
 	ExternalIP(ctx context.Context) (string, error)
 	Mappings(ctx context.Context) ([]PortMapping, error)
-	DeleteMapping(ctx context.Context, protocol string, externalPort int) error
+	DeleteMapping(ctx context.Context, protocol string, externalPort int, remoteHost string) error
 	AddMapping(ctx context.Context, m PortMapping) error
 }
 
@@ -152,16 +153,26 @@ func ParseDeviceDescription(location string, body []byte) (*UPnPGateway, error) 
 }
 
 // OpenGateway fetches and parses the device description at location.
+// Only plain-http locations that resolve to a private, link-local or loopback
+// IPv4 address are opened, and redirects are refused.
 func OpenGateway(ctx context.Context, location string, client *http.Client) (*UPnPGateway, error) {
+	u, err := validateLocationURL(ctx, location)
+	if err != nil {
+		return nil, err
+	}
 	if client == nil {
 		client = &http.Client{Timeout: 3 * time.Second}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, location, nil)
+	hc := *client
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Guardian-LAN-Check/0.1")
-	resp, err := client.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -173,12 +184,57 @@ func OpenGateway(ctx context.Context, location string, client *http.Client) (*UP
 	if err != nil {
 		return nil, err
 	}
-	gw, err := ParseDeviceDescription(location, body)
+	gw, err := ParseDeviceDescription(u.String(), body)
 	if err != nil {
 		return nil, err
 	}
-	gw.HTTP = client
+	gw.HTTP = &hc
 	return gw, nil
+}
+
+// validateLocationURL enforces plain HTTP and a link-local, private or
+// loopback IPv4 destination (literal or resolved) before any router request.
+func validateLocationURL(ctx context.Context, raw string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return nil, fmt.Errorf("invalid router address: %w", err)
+	}
+	if !strings.EqualFold(u.Scheme, "http") {
+		return nil, errors.New("router address must use plain http")
+	}
+	if u.User != nil {
+		return nil, errors.New("router address must not include credentials")
+	}
+	host := u.Hostname()
+	if host == "" {
+		return nil, errors.New("router address is missing a host")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if !allowedRouterIP(ip) {
+			return nil, errors.New("router address must be a private or link-local IPv4 address")
+		}
+		return u, nil
+	}
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, fmt.Errorf("router address did not resolve: %w", err)
+	}
+	if len(addrs) == 0 {
+		return nil, errors.New("router address did not resolve")
+	}
+	for _, addr := range addrs {
+		if !allowedRouterIP(addr.IP) {
+			return nil, errors.New("router address must resolve to a private or link-local IPv4 address")
+		}
+	}
+	return u, nil
+}
+
+func allowedRouterIP(ip net.IP) bool {
+	if v4 := ip.To4(); v4 != nil {
+		return v4.IsPrivate() || v4.IsLinkLocalUnicast() || v4.IsLoopback()
+	}
+	return ip.Equal(net.IPv6loopback)
 }
 
 func (g *UPnPGateway) soap(ctx context.Context, action, args string) (string, error) {
@@ -268,6 +324,7 @@ func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 			Protocol:       protocol,
 			InternalPort:   intPort,
 			InternalClient: client,
+			RemoteHost:     xmlField(body, "NewRemoteHost"),
 			Description:    xmlField(body, "NewDescription"),
 			Enabled:        enabled,
 			LeaseDuration:  lease,
@@ -277,10 +334,10 @@ func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 }
 
 // DeleteMapping removes one port-forwarding entry (used by Fix it for me).
-func (g *UPnPGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int) error {
+func (g *UPnPGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int, remoteHost string) error {
 	args := fmt.Sprintf(
-		"<NewRemoteHost></NewRemoteHost><NewExternalPort>%d</NewExternalPort><NewProtocol>%s</NewProtocol>",
-		externalPort, strings.ToUpper(protocol),
+		"<NewRemoteHost>%s</NewRemoteHost><NewExternalPort>%d</NewExternalPort><NewProtocol>%s</NewProtocol>",
+		html.EscapeString(remoteHost), externalPort, strings.ToUpper(protocol),
 	)
 	_, err := g.soap(ctx, "DeletePortMapping", args)
 	return err
@@ -297,12 +354,12 @@ func (g *UPnPGateway) AddMapping(ctx context.Context, m PortMapping) error {
 		lease = 0
 	}
 	args := fmt.Sprintf(
-		"<NewRemoteHost></NewRemoteHost><NewExternalPort>%d</NewExternalPort>"+
+		"<NewRemoteHost>%s</NewRemoteHost><NewExternalPort>%d</NewExternalPort>"+
 			"<NewProtocol>%s</NewProtocol><NewInternalPort>%d</NewInternalPort>"+
 			"<NewInternalClient>%s</NewInternalClient><NewEnabled>1</NewEnabled>"+
 			"<NewPortMappingDescription>%s</NewPortMappingDescription>"+
 			"<NewLeaseDuration>%d</NewLeaseDuration>",
-		m.ExternalPort, protocol, m.InternalPort,
+		html.EscapeString(m.RemoteHost), m.ExternalPort, protocol, m.InternalPort,
 		html.EscapeString(m.InternalClient), html.EscapeString(m.Description), lease,
 	)
 	_, err := g.soap(ctx, "AddPortMapping", args)
@@ -392,6 +449,12 @@ func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) 
 		}
 		resp, ok := ParseSSDPResponse(string(buf[:n]))
 		if !ok || !isGatewayResponse(resp) || seen[resp.Location] {
+			continue
+		}
+		vctx, cancel := context.WithTimeout(ctx, time.Second)
+		_, valid := validateLocationURL(vctx, resp.Location)
+		cancel()
+		if valid != nil {
 			continue
 		}
 		seen[resp.Location] = true

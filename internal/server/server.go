@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -125,8 +127,68 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
+		if !hostAllowed(r) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden host"})
+			return
+		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// hostAllowed accepts only loopback Host headers (127.0.0.1, localhost or
+// [::1]); when a port is present it must match the bound listener. This blocks
+// DNS-rebinding requests that carry an attacker-controlled Host name.
+func hostAllowed(r *http.Request) bool {
+	host, port, ok := parseHostHeader(r.Host)
+	if !ok {
+		return false
+	}
+	switch strings.ToLower(host) {
+	case "127.0.0.1", "localhost", "::1":
+	default:
+		return false
+	}
+	if port == "" {
+		return true
+	}
+	bound := requestLocalPort(r)
+	return bound != "" && port == bound
+}
+
+func parseHostHeader(raw string) (host, port string, ok bool) {
+	if raw == "" || strings.ContainsAny(raw, " \t\r\n/@\\") {
+		return "", "", false
+	}
+	if strings.HasPrefix(raw, "[") {
+		h, p, err := net.SplitHostPort(raw)
+		if err != nil || p == "" {
+			return "", "", false
+		}
+		return h, p, true
+	}
+	if strings.Contains(raw, ":") {
+		h, p, err := net.SplitHostPort(raw)
+		if err != nil || p == "" {
+			return "", "", false
+		}
+		return h, p, true
+	}
+	return raw, "", true
+}
+
+func requestLocalPort(r *http.Request) string {
+	addr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok || addr == nil {
+		return ""
+	}
+	if tcp, ok := addr.(*net.TCPAddr); ok {
+		return strconv.Itoa(tcp.Port)
+	}
+	_, port, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		return ""
+	}
+	return port
 }
 
 const contentSecurityPolicy = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
@@ -243,6 +305,10 @@ func (s *Server) execute(run *runState) {
 }
 
 func (s *Server) handleScanState(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
 	id := r.PathValue("id")
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -264,6 +330,10 @@ func (s *Server) handleScanState(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLast(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.last == nil {
@@ -416,6 +486,10 @@ func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
 	actions := []model.Action{}
 	if s.cfg.Fixer != nil {
 		if list := s.cfg.Fixer.History(); list != nil {
@@ -426,6 +500,10 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleWatchStatus(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
 	if s.cfg.Watcher == nil {
 		writeJSON(w, http.StatusOK, model.WatchStatus{Notifications: []model.Notification{}})
 		return

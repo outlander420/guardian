@@ -135,8 +135,9 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 	action.Router = gw.Name()
 	action.Description = found.Description
 	action.LeaseDuration = found.LeaseDuration
+	action.RemoteHost = found.RemoteHost
 
-	if err := gw.DeleteMapping(ctx, action.Protocol, action.ExternalPort); err != nil {
+	if err := gw.DeleteMapping(ctx, action.Protocol, action.ExternalPort, action.RemoteHost); err != nil {
 		action.Status = model.ActionFailed
 		action.Title = "Couldn't close " + subject
 		action.Detail = "The router did not accept the change. You can close it by hand with the steps shown."
@@ -208,21 +209,14 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 		}
 	}
 	if gw == nil {
-		for _, candidate := range gateways {
-			if candidate != nil {
-				gw = candidate
-				break
-			}
-		}
-	}
-	if gw == nil {
-		return model.Action{}, errors.New("the router is not reachable right now")
+		return model.Action{}, errors.New("That router isn't reachable any more.")
 	}
 	mapping := audit.PortMapping{
 		ExternalPort:   action.ExternalPort,
 		Protocol:       action.Protocol,
 		InternalPort:   action.InternalPort,
 		InternalClient: action.InternalClient,
+		RemoteHost:     action.RemoteHost,
 		Description:    action.Description,
 		Enabled:        true,
 		LeaseDuration:  action.LeaseDuration,

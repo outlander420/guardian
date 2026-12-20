@@ -89,6 +89,7 @@ type Action struct {
 	InternalPort   int       `json:"internal_port,omitempty"`
 	Protocol       string    `json:"protocol,omitempty"`
 	InternalClient string    `json:"internal_client,omitempty"`
+	RemoteHost     string    `json:"remote_host,omitempty"`
 	Description    string    `json:"description,omitempty"`
 	LeaseDuration  int       `json:"lease_duration,omitempty"`
 	Error          string    `json:"error,omitempty"`
