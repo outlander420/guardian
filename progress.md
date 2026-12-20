@@ -3,10 +3,12 @@
 ## Current Verified State
 
 - Stage: pre-MVP (init phase complete). Direction locked in `DECISIONS.md`
-  D-G-001 and `docs/VISION.md`.
+  D-G-001 and `docs/VISION.md`; non-technical-first interface locked in
+  D-G-002 (the app window is the product; CLI is developer-only).
 - Active project: yes — Guardian is the current workspace project.
-- Current highest-priority unfinished feature: `g-001` LAN discovery and
-  device inventory (not started).
+- Current active feature: `g-001` Guided app (window shell, consent, scan
+  flow, plain-language results incl. discovery + AI/risky service detection),
+  in progress. Spec: `docs/SPEC-g001.md`.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — harness files present,
   `feature_list.json` valid, Muse client unit tests pass; no Go module yet
@@ -56,3 +58,27 @@
 - Next best step: activate `g-001` — design the network-layer interface,
     write fixtures, implement `guardian scan` with discovery + AI/risky
     service detection; delegate bulk code to Muse, verify with tests.
+
+### Session 002 — 2026-12-20 — Non-technical-first interface pivot (D-G-002)
+
+- Goal: Apply user feedback that most people are non-technical and need a
+  simple, easy-to-manoeuvre interface — make the UI the product and define the
+  first vertical slice.
+- Completed:
+  - `DECISIONS.md` D-G-002 (UI-first constraint; vertical slices; CLI
+    developer-only; free core never paywalled).
+  - `docs/VISION.md` rewritten: "What the user experiences", experience
+    principles, reordered UI-first MVP table (g-001..g-008), stack note on
+    native window shell + embedded UI.
+  - `AGENTS.md`: UI-first constraints 4-6, module map (`internal/server`,
+    `ui/`), dev run command.
+  - `feature_list.json`: g-001 marked in_progress (guided app vertical
+    slice); g-002..g-005 reordered as UI-first slices (exposure cards, Fix it
+    for me, Keep watch, native packaging); g-006 launch, g-007 Pro, g-008
+    CleanExit.
+  - `docs/SPEC-g001.md`: exact screen copy, dev flags, local API, result JSON
+    schema, discovery scope + fingerprints, acceptance tests, Muse build split.
+- Verification run: ./init.sh (harness + muse tool tests) — see evidence in
+  next session commit.
+- Next best step: implement g-001 (Go module, discovery + fingerprints, local
+  API + embedded UI, fixtures, tests), delegating bulk code to Muse.

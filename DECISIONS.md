@@ -3,6 +3,33 @@
 Append-only decision log. Newest entry first. Format: context, decision,
 alternatives rejected, consequences, evidence.
 
+## D-G-002
+
+- Date: 2026-12-20
+- Status: Accepted
+- Context: User feedback: most people are non-technical and naive; they do
+  not understand a CLI and need a simple, easy-to-manoeuvre interface for
+  everything. The earlier MVP put the UI at g-005 (late) and the CLI first.
+- Decision: Make the app window the product and the UI a first-class
+  constraint: every feature ships as a vertical slice with plain-language
+  screens (g-001 guided app + discovery; g-002 exposure cards; g-003 Fix it
+  for me; g-004 Keep watch; g-005 native desktop packaging/installers). The
+  CLI is developer-only; no terminal steps or jargon in any user flow; the
+  free core (find, fix, verify, undo, manual re-scan) is never paywalled.
+  Release packaging wraps the local UI in a native OS-webview window;
+  development runs the same UI in a browser.
+- Alternatives rejected: CLI-first MVP with a late web UI (fails the
+  non-technical audience); separate late dashboard feature (UI would be
+  bolted on); Electron/Tauri (extra toolchains; Go + embedded vanilla UI keeps
+  one binary and zero build step); paywalling the fix action (breaks trust).
+- Consequences: Feature list restructured g-001..g-008 (g-001 in progress);
+  docs/VISION.md rewritten with experience principles; docs/SPEC-g001.md
+  defines the UI/API contract; every future feature's verification must
+  include a plain-language UI path.
+- Evidence: User message 2026-12-20 ("most people are non technical and
+  naive... simple and easy to manuaver interface for everything");
+  docs/VISION.md "Experience principles"; guardian/AGENTS.md constraints 4-6.
+
 ## D-G-001
 
 - Date: 2026-12-20

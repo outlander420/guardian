@@ -17,28 +17,28 @@
       "id": "g-001",
       "priority": 1,
       "area": "mvp",
-      "title": "LAN discovery and device inventory",
-      "user_visible_behavior": "`guardian scan` discovers devices on the local network (neighbour table, mDNS, SSDP/UPnP), identifies vendor/type where possible, detects AI services (Ollama 11434, Open WebUI 8080, LiteLLM 4000, Jupyter 8888, ComfyUI 8188, OpenClaw gateway) and classic risky services (RTSP 554, telnet 23, FTP 21, SMB 445, admin HTTP), and prints a human report plus JSON.",
-      "status": "not_started",
+      "title": "Guided app: window shell, consent, scan flow, plain-language results (discovery + AI/risky service detection)",
+      "user_visible_behavior": "Launching Guardian opens the local app UI with a welcome screen, one big 'Check my network' button and a plain consent line; scanning shows live progress in everyday words; results render device and service cards with plain titles (AI services: Ollama, Open WebUI, LiteLLM, Jupyter, ComfyUI, OpenClaw gateway; risky services: RTSP/telnet/FTP/SMB/admin HTTP), a collapsed 'Show technical details' disclosure, and no terminal or jargon on screen.",
+      "status": "in_progress",
       "verification": [
-        "go test ./internal/discover/... ./cmd/guardian/...",
+        "go test ./... (discovery, fingerprints, server handlers, UI fixtures)",
         "go vet ./... && gofmt -l . (empty)",
-        "L3 smoke: go run ./cmd/guardian scan --json on a fixture/simulated network produces devices + services without real network access"
+        "L3 smoke: start app with --no-open --port 8787 --fixture <demo fixture>, fetch / and /api/scan, confirm plain-language cards for devices + AI/risky services and no jargon in primary copy"
       ],
       "evidence": [],
-      "notes": "First active feature. Design the network layer behind an interface so tests run against fixtures."
+      "notes": "Active feature (UI-first vertical slice). Spec: docs/SPEC-g001.md. Dev-only flags are allowed; users never need a terminal."
     },
     {
       "id": "g-002",
       "priority": 2,
       "area": "mvp",
-      "title": "Exposure audit with external verification",
-      "user_visible_behavior": "`guardian audit` enumerates UPnP IGD and NAT-PMP port mappings, flags risky/AI services reachable from the LAN, requests an external reachability check through the probe Worker using a one-time HMAC token, and reports plain-language findings with a risk score in human and JSON form.",
+      "title": "Exposure audit and external verification with plain-language problem cards",
+      "user_visible_behavior": "The scan result adds internet-exposure verdicts: UPnP IGD and NAT-PMP port mappings plus a signed external reachability probe produce problem cards in plain words (e.g. 'A camera on your Wi-Fi can be seen from the internet') with technical details hidden behind the disclosure.",
       "status": "not_started",
       "verification": [
         "go test ./internal/audit/... ./internal/probe/...",
         "fixture IGD mock server + mock probe responses",
-        "L3 smoke: audit against local mock gateway produces expected findings JSON"
+        "L3 smoke: fixture scan shows exposure cards with expected plain titles"
       ],
       "evidence": [],
       "notes": "External probe only for the user's own public IP with a token issued by the agent."
@@ -47,13 +47,13 @@
       "id": "g-003",
       "priority": 3,
       "area": "mvp",
-      "title": "Auto-fix with proof and undo",
-      "user_visible_behavior": "`guardian fix` closes risky UPnP/NAT-PMP mappings (and router hardening when credentials are supplied), re-verifies externally that the port is closed, records an undo log, and prints before/after proof; non-actionable findings get exact guided steps.",
+      "title": "Fix it for me: one-click fix, proof, undo, guided router steps",
+      "user_visible_behavior": "Each problem card has one primary button: 'Fix it for me' closes risky UPnP/NAT-PMP mappings and re-verifies from outside showing 'Closed and checked from the internet', with an Undo entry in 'What I did'; non-actionable findings get 'Show me how' exact-click steps.",
       "status": "not_started",
       "verification": [
         "go test ./internal/fix/...",
         "mock IGD verifies DeletePortMapping calls and undo re-adds the mapping",
-        "L3 smoke: fix on mock gateway shows before/after proof"
+        "L3 smoke: fix on mock gateway shows before/after proof in UI state"
       ],
       "evidence": [],
       "notes": "Only risky or user-approved mappings are auto-closed; everything reversible."
@@ -62,58 +62,59 @@
       "id": "g-004",
       "priority": 4,
       "area": "mvp",
-      "title": "Continuous guardian mode",
-      "user_visible_behavior": "`guardian watch` re-scans on a schedule, diffs against the previous state, applies the configured auto-fix policy, sends notifications via ntfy/webhook, and keeps a local history of exposures and actions.",
+      "title": "Keep watch: background guardian, plain notifications, history",
+      "user_visible_behavior": "A 'Keep watching' switch keeps Guardian running in the background, re-scans on a schedule, auto-fixes per policy, sends plain-language notifications, and records every action in a 'What I did' history with undo.",
       "status": "not_started",
       "verification": [
         "go test ./internal/watch/...",
         "fake clock + fixture scans exercise diff, policy, notification and history"
       ],
       "evidence": [],
-      "notes": "Runs in-process on a ticker; no daemon manager dependency."
+      "notes": "Pro feature after a 14-day trial; core find/fix/verify stays free."
     },
     {
       "id": "g-005",
       "priority": 5,
-      "area": "mvp",
-      "title": "Local web dashboard",
-      "user_visible_behavior": "`guardian serve` serves an embedded vanilla HTML/JS dashboard on localhost showing devices, findings, before/after proof, action history and one-click fixes; no build step, no external assets.",
+      "area": "packaging",
+      "title": "Native desktop packaging and installers (Windows/macOS/Linux)",
+      "user_visible_behavior": "Users download one installer per OS, double-click, and Guardian opens in a native window with a tray/menu-bar icon and start-on-login option — no terminal, no browser address, no account.",
       "status": "not_started",
       "verification": [
-        "go test ./internal/webui/...",
-        "L3 smoke: serve + fetch index and API endpoints"
+        "GitHub Actions builds native packages for Windows/macOS/Linux amd64+arm64",
+        "Fresh-machine install smoke per OS (or documented CI runner smoke)",
+        "UI opens without a terminal or visible localhost URL"
       ],
       "evidence": [],
-      "notes": "Bind 127.0.0.1 by default; CSRF-safe local API token."
+      "notes": "Free tiers only: GitHub Releases/Actions. OS webview shell; browser fallback only for dev."
     },
     {
       "id": "g-006",
       "priority": 6,
       "area": "launch",
-      "title": "Launch kit and distribution",
-      "user_visible_behavior": "One-command install, cross-platform release binaries built in GitHub Actions, README with demo GIF, docs site, and the 'AI exposure check' launch wedge; 10 user interviews completed.",
+      "title": "Launch kit: landing page, demo, releases, 10 non-technical user tests",
+      "user_visible_behavior": "A public landing page and README with a 30-second demo, downloadable builds, the 'AI exposure check' wedge, and notes from 10 non-technical users completing scan → understand → fix unaided.",
       "status": "not_started",
       "verification": [
-        "GitHub Actions release workflow builds linux/darwin/windows amd64+arm64",
-        "Fresh-machine install script smoke",
-        "Interview notes recorded (10 users)"
+        "Landing page + README live on free hosting",
+        "Release artifacts downloadable",
+        "Interview notes recorded (10 non-technical users)"
       ],
       "evidence": [],
-      "notes": "Free tiers only: GitHub Releases/Pages/Actions."
+      "notes": "No terminal instructions anywhere in launch material."
     },
     {
       "id": "g-007",
       "priority": 7,
       "area": "monetization",
       "title": "Pro license (offline signed keys) and checkout",
-      "user_visible_behavior": "Pro features unlock with an Ed25519-signed license key; keys are issued after purchase via a pay-per-sale checkout (Gumroad/Lemon Squeezy/Razorpay); validation works offline with the embedded public key.",
+      "user_visible_behavior": "Pro features unlock with an Ed25519-signed license key pasted into the app; keys are issued after purchase via a pay-per-sale checkout; validation works offline with the embedded public key.",
       "status": "not_started",
       "verification": [
         "go test ./internal/license/...",
         "fixture keys: valid, expired, tampered, wrong product"
       ],
       "evidence": [],
-      "notes": "Build only after user interviews show willingness to pay."
+      "notes": "Build only after user tests show willingness to pay."
     },
     {
       "id": "g-008",

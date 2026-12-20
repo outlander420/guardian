@@ -4,6 +4,9 @@
 network. It finds what is exposed to the internet, fixes it, verifies the fix
 from outside, and keeps watching.
 
+**Who it is for:** people who do not know what a port, an IP address or a
+terminal is. If a step needs a command line, it is not finished.
+
 ## The bet
 
 Every home and small office in 2026 has 20–50 internet-connected things:
@@ -15,34 +18,51 @@ port-forwarding, IPv6, DMZ hosts and weak admin defaults. Owners have no idea.
 Existing answers are dashboards, scanners, checklists, or $100+ hardware
 appliances. **People do not want another report. They want the hole closed.**
 
-## What the user gets (outcome, not information)
+## What the user experiences (outcome, not information)
 
-1. Install on any always-on device (laptop, Raspberry Pi, old Android via
-   Termux later) — one command, no account.
-2. In 60 seconds: "3 devices found. 2 problems. I closed 1. The other needs
-   your router login — here is the exact button."
-3. The agent closes what it can (UPnP/NAT-PMP port mappings first; router
-   UPnP/DMZ/WAN-admin when credentials are supplied), then verifies from
-   outside the network that it is really closed and shows before/after proof.
-4. It keeps running: a new exposure appears, it is auto-closed per policy and
-   the owner gets a one-line notification. Every action is logged and
-   undoable.
-5. Local-first, open source, no telemetry, no cloud dependency.
+1. Download one installer, double-click. A window opens. No terminal, no
+   account, no email.
+2. One big button: **Check my network**. One plain consent line: "I own this
+   network or have permission to check it."
+3. A short scan with live progress in everyday words ("Found 9 devices…
+   checking your router… checking for AI servers…").
+4. A single verdict: **All clear**, or a few problem cards such as "A camera
+   on your Wi-Fi can be seen from the internet." Each card has one primary
+   button — **Fix it for me**, or **Show me how** with exact clicks — and a
+   collapsed "Show technical details" link for the curious.
+5. After fixing: **"Closed ✓ Checked from the internet ✓"** with before/after
+   proof. Every action appears in "What I did" with an Undo button.
+6. A **Keep watching** switch: the app stays in the system tray/menu bar and
+   sends plain-language notifications ("I closed a new opening on your
+   camera"). No jargon anywhere.
+
+## Experience principles (non-technical first)
+
+- The app window is the product. The CLI exists only for developers.
+- One screen, one job, one obvious next action.
+- No jargon on screen: say "can be seen from the internet", not "UPnP port
+  mapping". Technical details live behind a disclosure.
+- Every outcome is verified and reversible (undo).
+- Mouse-only must work; keyboard accessible; readable at default zoom.
+- No dead ends: every problem card has a next action or a walk-through.
+- The free core finds, fixes, verifies and undoes — never paywalled.
 
 ## Launch wedge (why now)
 
 **"Your AI is on the internet and you do not know it."** Exposed OpenClaw
-gateways (42k–135k reported in 2026), Ollama/Open WebUI servers, Jupyter and
-ComfyUI on home LANs, plus the decade-old UPnP camera/NAS problem. A free
-one-command "AI exposure check" for the OpenClaw / LocalLLaMA / selfhosted
-crowd gives an immediate, technical, shareable entry point; the same engine
-then covers every home and small office.
+gateways (42,665 reported at `clawctl.com`; 135,000+ at `myopenclaw.cloud` —
+secondary, directional), Ollama/Open WebUI servers, Jupyter and ComfyUI on
+home LANs, plus the decade-old UPnP camera/NAS problem. A free one-command
+"AI exposure check" gives the OpenClaw / LocalLLaMA / selfhosted crowd an
+immediate, shareable entry point; the same app then covers every home and
+small office.
 
 ## Who pays
 
-- Free core agent (open source) — discovery, audit, basic fixes, local UI.
-- **Pro** (~$4–6/mo or one-time $39): continuous guardian mode, auto-fix
-  policies, multiple networks, alerts, history.
+- **Free core (open source):** full scan, plain-language results, Fix it for
+  me, external verification, undo, manual re-scan.
+- **Pro** (~$4–6/mo or one-time $39): Keep watching (continuous background
+  guardian + alerts after a 14-day trial), multiple networks, history export.
 - **Small office** (~$19–29/mo): more devices/networks, priority fix recipes,
   exportable evidence for cyber-insurance/compliance.
 - Later: ISP/router partnerships, B2B2C bundles.
@@ -71,35 +91,36 @@ then covers every home and small office.
   (`github.com/playwjj/wanhound`), internet-monitor
   (`github.com/qmmughal/internet-monitor`), netcheck
   (`github.com/R167/netcheck`) — scripts and partial checks, not an outcome
-  agent. Exposed-OpenClaw counts (42,665 at `clawctl.com`; 135,000+ at
-  `myopenclaw.cloud`) are secondary reports, treated as directional.
+  agent.
 - No one owns "autonomous home exposure agent".
 
-## MVP (first shippable slice)
+## MVP (first shippable slices, UI-first)
 
 | ID | Feature | Outcome |
 |---|---|---|
-| g-001 | `guardian scan` — LAN discovery + device inventory + AI/risky service detection | Know what is on your network |
-| g-002 | Exposure audit — UPnP IGD/NAT-PMP mappings, risky services, external reachability via signed probe | Know what the internet can reach |
-| g-003 | Auto-fix — close risky mappings, guided router fixes, external re-verify, undo log | The hole is actually closed |
-| g-004 | Continuous guardian — scheduled re-scan, diff, policy auto-fix, notifications | It stays closed |
-| g-005 | Local web dashboard (embedded, no build step) | Before/after proof a normal person understands |
-| g-006 | Launch kit — installer, release binaries, README/demo, AI-exposure wedge, 10 user interviews | Real users and feedback |
-| g-007 | Pro licensing (offline signed keys) + checkout | Revenue without infra |
-| g-008 | Roadmap: CleanExit module — accounts & data erasure agent | Same umbrella: personal exposure, fixed for you |
+| g-001 | Guided app: window shell, consent, scan flow, plain-language results (discovery + AI/risky service detection) | Double-click → scan → understand what is on your network |
+| g-002 | Exposure audit + external verification → plain-language problem cards | Know what the internet can reach |
+| g-003 | Fix it for me: one-click fix, proof, undo, guided router steps | The hole is actually closed |
+| g-004 | Keep watch: background guardian, plain notifications, "What I did" history | It stays closed |
+| g-005 | Native desktop packaging + installers (Windows/macOS/Linux) | A real app, no terminal, no browser URL |
+| g-006 | Launch kit: landing page, demo, releases, 10 non-technical user tests | Real users and feedback |
+| g-007 | Pro license (offline signed keys) + checkout | Revenue without infra |
+| g-008 | Roadmap: CleanExit module — accounts and data erasure agent | Same umbrella: personal exposure, fixed for you |
 
 ## Non-goals for v1
 
-No internet-wide scanning; no cloud account requirement; no packet capture or
-DPI; no antivirus; no native mobile apps; no paid infrastructure.
+No command-line steps for users; no internet-wide scanning; no cloud account
+requirement; no packet capture or DPI; no antivirus; no native mobile apps; no
+paid infrastructure.
 
 ## Success metrics
 
-- Time from install to first fix: under 5 minutes.
+- Time from install to first fix: under 5 minutes, with zero terminal use.
+- A non-technical person completes the scan and understands the verdict
+  unaided (tested with 10 users).
 - Share of findings auto-fixed vs guided: track and raise.
 - Re-exposure caught and re-fixed by guardian mode.
 - GitHub stars → installs → weekly active agents → Pro conversion.
-- 10 user interviews completed before the Pro tier is built.
 
 ## Risks and mitigations
 
@@ -108,8 +129,8 @@ DPI; no antivirus; no native mobile apps; no paid infrastructure.
 - **Auto-fix could break something** (e.g., a console needs a port) → only
   auto-close mappings that are risky or user-approved; every action logged and
   undoable; policy modes.
-- **Non-technical users will not use a CLI** → one-line installer, packaged
-  binaries, local web UI; Raspberry Pi image later.
+- **Non-technical users** → desktop window, plain copy, one primary action per
+  screen, user tests with non-technical people before launch.
 - **Legal/ethical** → onboarding consent that the network is the user's;
   external probe requires a one-time token issued by the agent; never scan
   third-party IPs.
@@ -119,7 +140,10 @@ DPI; no antivirus; no native mobile apps; no paid infrastructure.
 ## Zero-cost stack
 
 - **Agent:** Go single static binary (linux/darwin/windows, amd64/arm64),
-  stdlib-first, embedded vanilla HTML/JS UI, `go test` + `go vet` + `gofmt`.
+  stdlib-first; local-only API on 127.0.0.1 with a per-session token.
+- **UI:** embedded vanilla HTML/CSS/JS (no build step); dev runs open the same
+  UI in a browser, release packaging wraps it in a native window (OS webview)
+  so users never see a browser address or terminal.
 - **External probe:** Cloudflare Worker free tier (TCP connect via
   `cloudflare:sockets`), HMAC-signed one-time tokens.
 - **Docs/site:** GitHub Pages / README; releases via GitHub Actions.
