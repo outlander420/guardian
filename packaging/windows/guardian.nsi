@@ -3,6 +3,9 @@ Unicode true
 !ifndef VERSION
   !define VERSION "0.1.0-dev"
 !endif
+!ifndef ROOT
+  !define ROOT "."
+!endif
 !ifndef SOURCE_EXE
   !define SOURCE_EXE "dist\guardian.exe"
 !endif
@@ -29,7 +32,7 @@ SetCompressor /SOLID zlib
 !define MUI_FINISHPAGE_RUN_TEXT "Open Guardian"
 
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_LICENSE "LICENSE"
+!insertmacro MUI_PAGE_LICENSE "${ROOT}\LICENSE"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -42,8 +45,8 @@ SetCompressor /SOLID zlib
 Section "Guardian" SecGuardian
   SetOutPath "$INSTDIR"
   File "${SOURCE_EXE}"
-  File "LICENSE"
-  File "README.md"
+  File "${ROOT}\LICENSE"
+  File "${ROOT}\README.md"
   File "/oname=guardian.ico" "${ICON_FILE}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
