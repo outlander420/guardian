@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"guardian/internal/audit"
+	"guardian/internal/autostart"
 	"guardian/internal/discover"
 	"guardian/internal/fix"
 	"guardian/internal/model"
@@ -28,7 +29,7 @@ import (
 	"guardian/internal/watch"
 )
 
-const version = "0.1.0-dev"
+var version = "0.1.0-dev"
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -44,6 +45,8 @@ func run(args []string) int {
 	stateFile := fs.String("state-file", "", "where to keep the fix history (default: user config dir; fixture mode defaults to memory only)")
 	watchInterval := fs.Duration("watch-interval", 15*time.Minute, "how often keep-watch mode re-checks the network")
 	notifyURL := fs.String("notify-url", os.Getenv("GUARDIAN_NOTIFY_URL"), "optional ntfy topic or webhook URL for keep-watch notifications")
+	autostartLaunch := fs.Bool("autostart", false, "launched by the login entry (desktop builds)")
+	smoke := fs.Bool("smoke", false, "open the native window, confirm the local UI loads, and exit (desktop CI smoke)")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -108,7 +111,18 @@ func run(args []string) int {
 	})
 
 	token := server.RandomToken()
-	srv := server.New(server.Config{Version: version, Token: token, Scanner: scanner, Fixer: fixer, Watcher: watcher})
+	cfg := server.Config{Version: version, Token: token, Scanner: scanner, Fixer: fixer, Watcher: watcher}
+	var auto *autostart.Manager
+	if desktopBuild {
+		if manager, err := autostart.New(); err == nil {
+			auto = manager
+			cfg.Autostart = manager
+			cfg.Desktop = true
+		} else {
+			fmt.Fprintf(os.Stderr, "guardian: start at login unavailable: %v\n", err)
+		}
+	}
+	srv := server.New(cfg)
 
 	ln, actualPort, err := listenLocal(*port)
 	if err != nil {
@@ -133,6 +147,27 @@ func run(args []string) int {
 		errCh <- httpServer.Serve(ln)
 	}()
 
+	shutdown := func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = httpServer.Shutdown(shutdownCtx)
+	}
+
+	if desktopBuild {
+		err := presentDesktop(ctx, desktopOptions{
+			URL:             url,
+			Autostart:       auto,
+			AutostartLaunch: *autostartLaunch,
+			Smoke:           *smoke,
+		})
+		shutdown()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "guardian: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+
 	fmt.Printf("Guardian %s is running at %s\n", version, url)
 	if !*noOpen {
 		openBrowser(url)
@@ -140,9 +175,7 @@ func run(args []string) int {
 
 	select {
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		_ = httpServer.Shutdown(shutdownCtx)
+		shutdown()
 		return 0
 	case err := <-errCh:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {

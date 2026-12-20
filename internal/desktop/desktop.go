@@ -1,0 +1,211 @@
+//go:build desktop
+
+package desktop
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"fmt"
+	"log"
+	"runtime"
+	"time"
+
+	"fyne.io/systray"
+	webview "github.com/GopeedLab/webview_go"
+
+	"guardian/internal/autostart"
+)
+
+//go:embed assets/tray.png
+var trayPNG []byte
+
+//go:embed assets/tray-template.png
+var trayTemplatePNG []byte
+
+//go:embed assets/tray.ico
+var trayICO []byte
+
+// Config holds the desktop shell settings.
+type Config struct {
+	Title     string
+	URL       string
+	Autostart *autostart.Manager
+	Smoke     bool
+}
+
+// Run opens the native window and blocks until the window closes or the
+// user quits from the tray.
+func Run(ctx context.Context, cfg Config) error {
+	runtime.LockOSThread()
+
+	w := webview.New(false)
+	if w == nil {
+		return errors.New("could not open the native window")
+	}
+	defer w.Destroy()
+
+	title := cfg.Title
+	if title == "" {
+		title = "Guardian"
+	}
+	w.SetTitle(title)
+	w.SetSize(1120, 820, webview.HintNone)
+
+	if cfg.Smoke {
+		return runSmoke(w, cfg)
+	}
+
+	loadFailed := make(chan error, 1)
+	w.SetEventHandler(func(event webview.Event) {
+		switch event.Name {
+		case "load-error":
+			select {
+			case loadFailed <- fmt.Errorf("could not load the local app (%s): %s", event.URL, event.Message):
+			default:
+			}
+			log.Printf("guardian: %s %s %s", event.Name, event.URL, event.Message)
+		case "closed":
+			log.Printf("guardian: window closed")
+		}
+	})
+
+	start, end := systray.RunWithExternalLoop(func() {
+		setupTray(w, cfg.Autostart)
+	}, func() {})
+
+	// On macOS AppKit must already be running its event loop before the
+	// status item is created; on Linux and Windows the tray can start first.
+	if runtime.GOOS == "darwin" {
+		go func() {
+			time.Sleep(350 * time.Millisecond)
+			w.Dispatch(start)
+		}()
+	} else {
+		start()
+	}
+
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			w.Terminate()
+		case err := <-loadFailed:
+			log.Printf("guardian: %v", err)
+			w.Terminate()
+		case <-done:
+		}
+	}()
+
+	w.Navigate(cfg.URL)
+	w.Run()
+	close(done)
+	end()
+	return nil
+}
+
+func setupTray(w webview.WebView, auto *autostart.Manager) {
+	if runtime.GOOS == "windows" {
+		systray.SetIcon(trayICO)
+	} else if runtime.GOOS == "darwin" {
+		systray.SetTemplateIcon(trayTemplatePNG, trayPNG)
+	} else {
+		systray.SetIcon(trayPNG)
+	}
+	systray.SetTooltip("Guardian")
+	systray.SetTitle("Guardian")
+
+	openItem := systray.AddMenuItem("Open Guardian", "Bring the Guardian window to the front")
+	systray.AddSeparator()
+
+	var loginItem *systray.MenuItem
+	var loginCh <-chan struct{}
+	autoOn := false
+	if auto != nil && auto.Available() {
+		if on, err := auto.Enabled(); err == nil {
+			autoOn = on
+		}
+		loginItem = systray.AddMenuItemCheckbox("Start Guardian when I sign in", "Open Guardian when you sign in", autoOn)
+		loginCh = loginItem.ClickedCh
+		systray.AddSeparator()
+	}
+	quitItem := systray.AddMenuItem("Quit Guardian", "Stop Guardian and close the window")
+
+	go func() {
+		for {
+			select {
+			case <-openItem.ClickedCh:
+				w.Dispatch(func() {
+					focusWindow(w.Window())
+				})
+			case <-loginCh:
+				next := !autoOn
+				if err := auto.Set(next); err != nil {
+					log.Printf("guardian: could not update start at login: %v", err)
+					continue
+				}
+				autoOn = next
+				if autoOn {
+					loginItem.Check()
+				} else {
+					loginItem.Uncheck()
+				}
+			case <-quitItem.ClickedCh:
+				w.Terminate()
+				return
+			}
+		}
+	}()
+}
+
+// runSmoke loads the real local UI in the webview, waits for the page load
+// callback and exits; used by CI to prove the native window actually renders
+// Guardian.
+func runSmoke(w webview.WebView, cfg Config) error {
+	loaded := make(chan struct{}, 1)
+	failed := make(chan error, 1)
+	if err := w.Bind("guardianSmokeReady", func() {
+		select {
+		case loaded <- struct{}{}:
+		default:
+		}
+	}); err != nil {
+		return fmt.Errorf("bind smoke callback: %w", err)
+	}
+	w.SetEventHandler(func(event webview.Event) {
+		if event.Name == "load-error" {
+			select {
+			case failed <- fmt.Errorf("load error %s: %s", event.URL, event.Message):
+			default:
+			}
+		}
+	})
+	w.Init(`window.addEventListener("load", function () {
+		if (window.guardianSmokeReady) { window.guardianSmokeReady(); }
+	});`)
+
+	result := make(chan error, 1)
+	go func() {
+		select {
+		case <-loaded:
+			time.Sleep(150 * time.Millisecond)
+			result <- nil
+			w.Terminate()
+		case err := <-failed:
+			result <- err
+			w.Terminate()
+		case <-time.After(20 * time.Second):
+			result <- errors.New("timed out waiting for the UI to load in the webview")
+			w.Terminate()
+		}
+	}()
+
+	w.Navigate(cfg.URL)
+	w.Run()
+	select {
+	case err := <-result:
+		return err
+	default:
+		return errors.New("the native window closed before the smoke check finished")
+	}
+}

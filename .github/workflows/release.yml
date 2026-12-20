@@ -1,0 +1,260 @@
+name: Release builds
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label for manual builds (no GitHub Release is created)"
+        required: true
+        default: "0.1.0-dev"
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - id: v
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VERSION="${{ inputs.version }}"
+            TAG=""
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: amd64
+          - runner: ubuntu-22.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: true
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb dbus-x11
+      - name: Build desktop binary
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=1 GOOS=linux GOARCH=${{ matrix.arch }} go build -tags desktop -trimpath \
+            -ldflags "-s -w -X main.version=${VERSION}" -o dist/guardian ./cmd/guardian
+          file dist/guardian
+      - name: Smoke test native window
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 GDK_BACKEND=x11 \
+            timeout 60s dbus-run-session -- xvfb-run -a ./dist/guardian --smoke --port 0 \
+            --fixture docs/fixtures/demo.json --state-file /tmp/guardian-state.json
+      - name: Package tar.gz, deb and rpm
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cp packaging/linux/guardian.desktop dist/
+          mkdir -p dist/icons dist/stage
+          for s in 16 24 32 48 64 128 256 512; do
+            cp "internal/desktop/assets/icon-${s}.png" "dist/icons/guardian-${s}.png"
+          done
+          cp dist/guardian LICENSE README.md dist/stage/
+          tar -C dist/stage -czf "dist/Guardian-${VERSION}-linux-${ARCH}.tar.gz" guardian LICENSE README.md
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          python3 - <<'PY'
+          import os
+          tmpl = open("packaging/linux/nfpm.yaml.tmpl").read()
+          out = (tmpl
+                 .replace("${ARCH}", os.environ["ARCH"])
+                 .replace("${VERSION}", os.environ["VERSION"])
+                 .replace("${DIST}", os.path.abspath("dist")))
+          open("dist/nfpm.yaml", "w").write(out)
+          PY
+          nfpm package --config dist/nfpm.yaml --packager deb \
+            --target "dist/Guardian-${VERSION}-linux-${ARCH}.deb"
+          nfpm package --config dist/nfpm.yaml --packager rpm \
+            --target "dist/Guardian-${VERSION}-linux-${ARCH}.rpm"
+          ls -lh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guardian-linux-${{ matrix.arch }}
+          path: |
+            dist/Guardian-*-linux-${{ matrix.arch }}.tar.gz
+            dist/Guardian-*-linux-${{ matrix.arch }}.deb
+            dist/Guardian-*-linux-${{ matrix.arch }}.rpm
+
+  macos:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            goarch: arm64
+          - runner: macos-15-intel
+            arch: amd64
+            goarch: amd64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: true
+      - name: Build desktop binary
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=1 GOOS=darwin GOARCH=${{ matrix.goarch }} go build -tags desktop -trimpath \
+            -ldflags "-s -w -X main.version=${VERSION}" -o dist/guardian ./cmd/guardian
+          file dist/guardian
+      - name: Smoke test native window
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ./dist/guardian --smoke --port 0 --fixture docs/fixtures/demo.json \
+            --state-file "$RUNNER_TEMP/guardian-state.json"
+      - name: Package Guardian.app and DMG
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          chmod +x packaging/macos/package.sh
+          packaging/macos/package.sh "${VERSION}" "${{ matrix.arch }}" dist
+      - name: Verify DMG contents and signature
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          MOUNT="$RUNNER_TEMP/guardian-dmg"
+          hdiutil attach -nobrowse -mountpoint "$MOUNT" "dist/Guardian-${VERSION}-macos-${{ matrix.arch }}.dmg"
+          test -x "$MOUNT/Guardian.app/Contents/MacOS/guardian"
+          test -f "$MOUNT/Guardian.app/Contents/Resources/icon.icns"
+          codesign --verify --deep --strict "$MOUNT/Guardian.app"
+          hdiutil detach "$MOUNT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guardian-macos-${{ matrix.arch }}
+          path: dist/Guardian-*-macos-${{ matrix.arch }}.dmg
+
+  windows:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            arch: amd64
+            goarch: amd64
+            smoke: true
+          - runner: windows-2025
+            arch: arm64
+            goarch: arm64
+            smoke: false
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: true
+      - name: Install NSIS and (for arm64) llvm-mingw
+        shell: bash
+        run: |
+          choco install nsis -y --no-progress
+          echo "/c/Program Files (x86)/NSIS" >> "$GITHUB_PATH"
+          if [ "${{ matrix.arch }}" = "arm64" ]; then
+            curl -fsSL -o llvm-mingw.zip \
+              https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
+            unzip -q llvm-mingw.zip -d /c/
+            echo "/c/llvm-mingw-20261215-ucrt-x86_64/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Build desktop binary
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p dist
+          if [ "$GOARCH" = "arm64" ]; then
+            export CC=aarch64-w64-mingw32-gcc
+            export CXX=aarch64-w64-mingw32-g++
+          fi
+          CGO_ENABLED=1 GOOS=windows GOARCH="$GOARCH" go build -tags desktop -trimpath \
+            -ldflags "-H=windowsgui -s -w -X main.version=${VERSION}" -o dist/guardian.exe ./cmd/guardian
+          file dist/guardian.exe
+      - name: Smoke test native window (x64)
+        if: matrix.smoke
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\guardian.exe" -ArgumentList @(
+            "--smoke", "--port", "0", "--fixture", "docs/fixtures/demo.json",
+            "--state-file", "$env:TEMP\guardian-state.json"
+          ) -PassThru
+          if (-not $p.WaitForExit(45000)) {
+            $p.Kill()
+            throw "desktop smoke timed out"
+          }
+          $p.Refresh()
+          if ($p.ExitCode -ne 0) { throw "desktop smoke failed with exit code $($p.ExitCode)" }
+      - name: Build Windows installer
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          "/c/Program Files (x86)/NSIS/makensis.exe" \
+            "/DVERSION=${VERSION}" \
+            "/DSOURCE_EXE=dist\\guardian.exe" \
+            "/DOUT_FILE=dist\\Guardian-Setup-${VERSION}-windows-${{ matrix.arch }}.exe" \
+            "/DICON_FILE=internal\\desktop\\assets\\icon.ico" \
+            packaging/windows/guardian.nsi
+          ls -lh dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guardian-windows-${{ matrix.arch }}
+          path: dist/Guardian-Setup-*-windows-${{ matrix.arch }}.exe
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [version, linux, macos, windows]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Add checksums and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          (cd dist && sha256sum Guardian-* > SHA256SUMS)
+          ls -lh dist
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --title "Guardian ${TAG#v}" \
+            --notes "Guardian ${TAG#v} desktop builds for Windows, macOS and Linux (amd64 and arm64).
+
+          These builds are unsigned (zero-budget project): on macOS approve the app once in System Settings > Privacy & Security > Open Anyway; on Windows choose More info > Run anyway if SmartScreen appears. Verify downloads with SHA256SUMS. Manual smoke checklist: README.md."
+          gh release upload "$TAG" dist/* --clobber

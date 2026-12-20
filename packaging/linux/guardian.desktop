@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Guardian
+Comment=Home network monitor
+Exec=guardian
+Icon=guardian
+Terminal=false
+Categories=Network;Security;System;
+StartupWMClass=guardian

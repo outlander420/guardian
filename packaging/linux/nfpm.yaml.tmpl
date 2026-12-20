@@ -1,0 +1,46 @@
+name: guardian
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: net
+priority: optional
+maintainer: Guardian contributors <noreply@users.noreply.github.com>
+description: |
+  Guardian is a local home network monitor that finds devices and services
+  exposed to the internet, closes risky router openings, verifies the fix
+  from outside, and keeps watching.
+vendor: Guardian
+homepage: https://github.com/outlander420/guardian
+license: AGPL-3.0-or-later
+contents:
+  - src: ${DIST}/guardian
+    dst: /usr/bin/guardian
+    file_info:
+      mode: 0755
+  - src: ${DIST}/guardian.desktop
+    dst: /usr/share/applications/guardian.desktop
+  - src: ${DIST}/icons/guardian-16.png
+    dst: /usr/share/icons/hicolor/16x16/apps/guardian.png
+  - src: ${DIST}/icons/guardian-24.png
+    dst: /usr/share/icons/hicolor/24x24/apps/guardian.png
+  - src: ${DIST}/icons/guardian-32.png
+    dst: /usr/share/icons/hicolor/32x32/apps/guardian.png
+  - src: ${DIST}/icons/guardian-48.png
+    dst: /usr/share/icons/hicolor/48x48/apps/guardian.png
+  - src: ${DIST}/icons/guardian-64.png
+    dst: /usr/share/icons/hicolor/64x64/apps/guardian.png
+  - src: ${DIST}/icons/guardian-128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/guardian.png
+  - src: ${DIST}/icons/guardian-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/guardian.png
+  - src: ${DIST}/icons/guardian-512.png
+    dst: /usr/share/icons/hicolor/512x512/apps/guardian.png
+overrides:
+  deb:
+    depends:
+      - libgtk-3-0
+      - libwebkit2gtk-4.1-0
+  rpm:
+    depends:
+      - gtk3
+      - webkit2gtk4.1
