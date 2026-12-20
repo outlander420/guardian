@@ -2,14 +2,14 @@
 
 ## Current Verified State
 
-- Stage: g-001 passing (verifier PASS 2026-12-20); g-002 implemented,
-  awaiting independent verifier. Direction locked in `DECISIONS.md` D-G-001
-  and `docs/VISION.md`; non-technical-first interface locked in D-G-002;
-  license AGPL-3.0 (D-G-003). GitHub repo live at
+- Stage: g-001 and g-002 passing (verifier PASS 2026-12-20). Direction locked
+  in `DECISIONS.md` D-G-001; non-technical-first interface locked in D-G-002;
+  license AGPL-3.0 (D-G-003); probe design requester-IP-only + nonce echo
+  (D-G-004); interface direction in `DESIGN.md`. GitHub repo live at
   https://github.com/outlander420/guardian (master pushed).
 - Active project: yes — Guardian is the current workspace project.
-- Current active feature: `g-002` Exposure audit and external verification
-  with plain-language problem cards, in_progress. Spec: `docs/SPEC-g002.md`.
+- Current highest-priority unfinished feature: `g-003` Fix it for me
+  (one-click fix, proof, undo, guided router steps) — not started.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
   Go tests pass (see latest session for counts; race clean), 7 python tool
@@ -194,7 +194,12 @@
   server 9, audit 23, probe 3, cmd 1) + 7 python tool tests; go vet/gofmt/race
   clean; browser L3 light + dark (welcome, scanning, results, findings,
   devices, details, theme toggle, console clean); clean/not-configured fixture
-  states to be re-checked after final edits.
-- Evidence captured: feature_list.json g-002 (verifier attempt 2 pending).
-- Next best step: verifier attempt 2 on g-002, then mark passing and start
-  g-003 (Fix it for me).
+  states verified in browser (all-clear panel; note with check.note appended).
+- Verifier attempt 2: PASS (all 7 attempt-1 issues fixed; 59 tests, race
+  clean, fixtures verified, /tmp reproduction of >20-mapping and
+  missing-result cases now passes). Non-blocking nits fixed after PASS:
+  SPEC-g001 JSON example refreshed, "four"→"five" fixture wording, privacy
+  copy now says "port numbers and a random code".
+- Evidence captured: feature_list.json g-002 (passing).
+- Next best step: g-003 (Fix it for me: one-click fix, proof, undo, guided
+  router steps).

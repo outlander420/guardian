@@ -65,6 +65,7 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"Devices on your Wi-Fi",
 		"Checking what the internet can see",
 		"Guardian runs on this computer",
+		"port numbers and a random code",
 		"Dark mode",
 	} {
 		if !strings.Contains(body, want) {

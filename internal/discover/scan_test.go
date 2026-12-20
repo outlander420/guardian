@@ -251,7 +251,7 @@ func TestScannerFailsWithoutLocalIP(t *testing.T) {
 	}
 }
 
-func TestFixtureScannerEmitsFourSteps(t *testing.T) {
+func TestFixtureScannerEmitsFiveSteps(t *testing.T) {
 	scanner := &FixtureScanner{
 		Result: model.Result{Devices: []model.Device{{ID: "d1", Name: "This computer", IP: "192.168.1.24", IsSelf: true}}},
 		Now:    func() time.Time { return time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC) },

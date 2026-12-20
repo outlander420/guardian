@@ -84,7 +84,8 @@ served from the app itself; no external font CDN, no tracking.
   ruled findings; "Devices on your Wi-Fi" as compact rows with custom line
   icons for computer, router, camera, and unknown; "Check again" at the end.
 - Footer: one honest privacy sentence: the outside check sends only port
-  numbers to a small probe service; files and device names stay here.
+  numbers and a random code to a small probe service; files and device names
+  stay here.
 
 ## Icons and marks
 

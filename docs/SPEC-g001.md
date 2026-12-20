@@ -18,8 +18,8 @@ verification (internet reachability) is g-002 and is **not** claimed here.
    2. "It checks your router. Some routers quietly share ports with the
    internet. Guardian reads the list of shared ports."
    3. "It looks in from outside. A small probe service tells Guardian whether
-   any of those ports answer from the internet. Only port numbers are sent,
-   never files or device names."
+   any of those ports answer from the internet. Only port numbers and a random
+   code are sent, never files or device names."
 2. **Scanning** — h2 "Checking your network"; live progress line
    ("Looking at your Wi-Fi…", "Found 5 devices…", …), a five-segment progress
    track, and five steps ("Looking at your Wi-Fi", "Finding devices",
@@ -36,8 +36,8 @@ verification (internet reachability) is g-002 and is **not** claimed here.
    you're connected to Wi-Fi." / "The check did not finish" + "Something
    stopped Guardian before it could finish. Nothing was changed on your
    network. Try the check again." + **Try again**. Footer: "Guardian runs on
-   this computer. The outside check sends only port numbers to a small probe
-   service. Files and device names stay here."
+   this computer. The outside check sends only port numbers and a random code
+   to a small probe service. Files and device names stay here."
 
 Visual rules live in DESIGN.md: bundled fonts (Bitter display, Atkinson
 Hyperlegible Next body), sage/paper/pine light theme with brick signal colour,
@@ -68,7 +68,7 @@ go run ./cmd/guardian [--no-open] [--port 8787] [--fixture path.json]
 - `POST /api/scan` (token) → `202 {"scan_id": "..."}`; returns the running id
   if a scan is already in progress
 - `GET /api/scan/{id}` → `{"status": "running|done|error",
-  "progress": {"step": 2, "total": 4, "label": "Found 9 devices…"},
+  "progress": {"step": 2, "total": 5, "label": "Found 9 devices…"},
   "result": {...} | null, "error": "..." }`
 - `GET /api/last` → last completed result or `null`
 
@@ -85,13 +85,16 @@ go run ./cmd/guardian [--no-open] [--port 8787] [--fixture path.json]
      "ip": "192.168.1.10", "mac": "", "vendor": "", "is_self": true,
      "services": [
        {"port": 11434, "protocol": "tcp", "name": "Ollama",
-        "plain_title": "AI server — Ollama", "category": "ai",
-        "why": "This computer is running an AI service. Next we'll check whether the internet can reach it.",
+        "plain_title": "AI server (Ollama)", "category": "ai",
+        "why": "This computer is running an AI service that can answer questions and use your files.",
         "risk": "high", "evidence": "GET /api/tags returned a model list",
         "tech": {"banner": "HTTP 200", "path": "/api/tags"}}
      ]}
   ],
-  "summary": {"device_count": 9, "ai_count": 1, "risky_count": 1, "info_count": 3}
+  "exposures": [],
+  "external_check": {"status": "not_configured"},
+  "summary": {"device_count": 9, "ai_count": 1, "risky_count": 1,
+              "info_count": 3, "exposure_count": 0}
 }
 ```
 

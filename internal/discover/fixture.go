@@ -32,7 +32,7 @@ type FixtureScanner struct {
 	Now       func() time.Time
 }
 
-// Scan emits the four plain-language steps and returns the fixture result.
+// Scan emits the five plain-language progress steps and returns the fixture result.
 func (f *FixtureScanner) Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error) {
 	result := f.Result
 	model.Normalize(&result)
