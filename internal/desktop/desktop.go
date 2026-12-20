@@ -89,10 +89,10 @@ func Run(ctx context.Context, cfg Config) error {
 	go func() {
 		select {
 		case <-ctx.Done():
-			w.Terminate()
+			terminate(w)
 		case err := <-loadFailed:
 			log.Printf("guardian: %v", err)
-			w.Terminate()
+			terminate(w)
 		case <-done:
 		}
 	}()
@@ -102,6 +102,13 @@ func Run(ctx context.Context, cfg Config) error {
 	close(done)
 	end()
 	return nil
+}
+
+// terminate asks the UI thread to stop the event loop. On Windows
+// PostQuitMessage only affects the calling thread, so termination must be
+// dispatched to the UI thread rather than called from a background goroutine.
+func terminate(w webview.WebView) {
+	w.Dispatch(func() { w.Terminate() })
 }
 
 func setupTray(w webview.WebView, auto *autostart.Manager) {
@@ -151,7 +158,7 @@ func setupTray(w webview.WebView, auto *autostart.Manager) {
 					loginItem.Uncheck()
 				}
 			case <-quitItem.ClickedCh:
-				w.Terminate()
+				terminate(w)
 				return
 			}
 		}
@@ -192,13 +199,13 @@ func runSmoke(w webview.WebView, cfg Config) error {
 		case <-loaded:
 			time.Sleep(150 * time.Millisecond)
 			result <- nil
-			w.Terminate()
+			terminate(w)
 		case err := <-failed:
 			result <- err
-			w.Terminate()
+			terminate(w)
 		case <-time.After(20 * time.Second):
 			result <- errors.New("timed out waiting for the UI to load in the webview")
-			w.Terminate()
+			terminate(w)
 		}
 	}()
 
