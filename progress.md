@@ -12,7 +12,7 @@
   with plain-language problem cards, in_progress. Spec: `docs/SPEC-g002.md`.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  55 Go tests pass (discover 22, server 8, audit 20, probe 5; race clean),
+  55 Go tests pass (discover 23, server 8, audit 21, probe 3; race clean),
   7 python tool tests pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in
   `~/.local/bin`).
 - GitHub: local repo has remote `origin git@github.com:outlander420/guardian.git`
