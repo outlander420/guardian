@@ -11,9 +11,8 @@ readout results header, Schibsted Grotesk + IBM Plex Mono), exposure verdicts
 (scheduled re-checks, automatic fixes for new openings, in-app alerts,
 optional ntfy / webhook push, persistent history), and native desktop builds
 with tray icon, start-at-login and installers for Windows, macOS and Linux
-(desktop builds and installers are built and CI-verified on GitHub Actions;
-the tagged release publish path has not yet been exercised, so no GitHub
-Release exists yet).
+(desktop builds and installers are published from the `v0.1.0` GitHub
+Release).
 
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
@@ -87,10 +86,9 @@ checklist below because headless CI only checks that the UI loads.
 
 The packaging pipeline in `.github/workflows/release.yml` builds and
 CI-verifies packages for all six targets: Windows amd64/arm64, macOS
-amd64/arm64 and Linux amd64/arm64. The tagged release publish path (`v*` tag
-→ GitHub Release) has not yet been exercised, so **no GitHub Release exists
-yet**; today the installers are workflow artifacts. When released, the
-packages will be:
+amd64/arm64 and Linux amd64/arm64. The first tagged release is live:
+**[v0.1.0](https://github.com/outlander420/guardian/releases/tag/v0.1.0)**.
+It contains:
 
 - **Windows**: `Guardian-Setup-<version>-windows-amd64.exe` (or `arm64`)
 - **macOS**: `Guardian-<version>-macos-arm64.dmg` (or `amd64`)
