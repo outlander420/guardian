@@ -4,14 +4,16 @@ An autonomous security agent for your home and small-office network: it finds
 what is exposed to the internet, fixes it, verifies the fix from outside, and
 keeps watching.
 
-**Status:** g-001..g-004 passing, g-005 desktop packaging implemented and
-CI-verified — Braun Functionalism interface (split readout results header,
-Schibsted Grotesk + IBM Plex Mono), exposure verdicts (UPnP IGD router
-mappings + requester-IP-only probe), **Fix it for me** (one-click close,
-outside re-check, Undo, guided steps), **Keep watching** (scheduled
-re-checks, automatic fixes for new openings, in-app alerts, optional ntfy /
-webhook push, persistent history), and native desktop builds with tray icon,
-start-at-login and installers for Windows, macOS and Linux.
+**Status:** g-001..g-005 passing — Braun Functionalism interface (split
+readout results header, Schibsted Grotesk + IBM Plex Mono), exposure verdicts
+(UPnP IGD router mappings + requester-IP-only probe), **Fix it for me**
+(one-click close, outside re-check, Undo, guided steps), **Keep watching**
+(scheduled re-checks, automatic fixes for new openings, in-app alerts,
+optional ntfy / webhook push, persistent history), and native desktop builds
+with tray icon, start-at-login and installers for Windows, macOS and Linux
+(desktop builds and installers are built and CI-verified on GitHub Actions;
+the tagged release publish path has not yet been exercised, so no GitHub
+Release exists yet).
 
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
@@ -53,7 +55,12 @@ Release builds wrap the same local UI in a native OS webview window with a
 tray icon and a **Start Guardian when I sign in** option (in the Keep watching
 panel when running the desktop build).
 
-Download from [GitHub Releases](https://github.com/outlander420/guardian/releases):
+The packaging pipeline in `.github/workflows/release.yml` builds and
+CI-verifies packages for all six targets: Windows amd64/arm64, macOS
+amd64/arm64 and Linux amd64/arm64. The tagged release publish path (`v*` tag
+→ GitHub Release) has not yet been exercised, so **no GitHub Release exists
+yet**; today the installers are workflow artifacts. When released, the
+packages will be:
 
 - **Windows**: `Guardian-Setup-<version>-windows-amd64.exe` (or `arm64`)
 - **macOS**: `Guardian-<version>-macos-arm64.dmg` (or `amd64`)
@@ -64,7 +71,7 @@ Download from [GitHub Releases](https://github.com/outlander420/guardian/release
 The builds are unsigned because the project has zero budget. On macOS,
 approve Guardian once in **System Settings > Privacy & Security > Open
 Anyway**. On Windows, if SmartScreen appears choose **More info > Run
-anyway**. Verify downloads against `SHA256SUMS` on the release page.
+anyway**. Verify downloads against `SHA256SUMS` in the release/artifact.
 
 If you enabled **Start Guardian when I sign in**, the per-user login entry is
 removed by the Windows uninstaller; on Linux remove
@@ -82,12 +89,13 @@ CGO_ENABLED=1 go build -tags desktop -o dist/guardian ./cmd/guardian
 
 `--smoke` opens the native window, waits for the embedded UI to load, and
 exits 0 (used by CI). Release packaging lives in `packaging/` and
-`.github/workflows/release.yml`; pushing a `v*` tag publishes all packages.
+`.github/workflows/release.yml`; a `v*` tag is configured to publish all
+packages once that release path has been exercised.
 
 ### Fresh-machine smoke checklist
 
-1. Download the installer for your OS from the release page and check its
-   SHA256 against `SHA256SUMS`.
+1. Use the installer artifact for your OS from the CI run (or a future
+   release) and check its SHA256 against `SHA256SUMS`.
 2. Install and launch from the Start Menu / Applications / app launcher; no
    terminal opens and no localhost URL is shown.
 3. Confirm the Guardian window loads the welcome screen and the tray/menu-bar

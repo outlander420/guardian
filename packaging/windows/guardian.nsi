@@ -47,6 +47,7 @@ Section "Guardian" SecGuardian
   File "${SOURCE_EXE}"
   File "${ROOT}\LICENSE"
   File "${ROOT}\README.md"
+  File "${ROOT}\THIRD-PARTY-NOTICES.md"
   File "/oname=guardian.ico" "${ICON_FILE}"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
@@ -71,6 +72,7 @@ Section "Uninstall"
   Delete "$INSTDIR\guardian.ico"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 

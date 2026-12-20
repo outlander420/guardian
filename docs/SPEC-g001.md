@@ -1,6 +1,6 @@
 # SPEC g-001 — Guided app: window shell, consent, scan flow, plain-language results
 
-Status: active (g-001). Scope: vertical slice from launch to a plain-language
+Status: passing (g-001). Scope: vertical slice from launch to a plain-language
 results screen covering LAN discovery + AI/risky service detection. Exposure
 verification (internet reachability) is g-002 and is **not** claimed here.
 

@@ -36,9 +36,8 @@ appliances. **People do not want another report. They want the hole closed.**
    sends plain-language notifications ("I closed a new opening on your
    camera"). No jargon anywhere.
 
-Visual direction lives in `DESIGN.md` (household safety notice: sage/paper/
-pine palette, bundled Bitter + Atkinson Hyperlegible Next, ruled findings
-ledger, light-first with a working dark toggle).
+Interface direction lives in `DESIGN.md` (Braun Functionalism; tokens,
+typography, components and motion are defined there).
 
 ## Experience principles (non-technical first)
 

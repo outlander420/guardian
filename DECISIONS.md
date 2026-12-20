@@ -69,6 +69,8 @@ alternatives rejected, consequences, evidence.
 
 ## D-G-005
 
+> Superseded (tokens and type): see D-G-006.
+
 - Date: 2026-12-20
 - Status: Accepted
 - Context: The owner rejected two earlier interface directions (editorial

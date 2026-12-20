@@ -24,8 +24,10 @@ a closed hole, not a dashboard to interpret.
 
 ## Surfaces
 
-- Local app window (embedded web UI served on 127.0.0.1 with a per-session
-  token). Native packaging and installers are planned (g-005).
+- Native desktop app with tray/menu-bar icon and start-at-login option
+  (embedded web UI served on 127.0.0.1 with a per-session token), shipped
+  with installers for Windows, macOS and Linux (g-005; built and CI-verified,
+  unsigned).
 
 ## Constraints
 

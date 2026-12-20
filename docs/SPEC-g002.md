@@ -1,6 +1,6 @@
 # SPEC g-002 — Exposure audit and external verification with plain-language problem cards
 
-Status: active (g-002). Builds on g-001 (`docs/SPEC-g001.md`). Scope: find
+Status: passing (g-002). Builds on g-001 (`docs/SPEC-g001.md`). Scope: find
 what the internet can reach on the local network and show it as plain-language
 problem cards. Fixing them is g-003.
 

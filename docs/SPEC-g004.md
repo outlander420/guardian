@@ -1,6 +1,6 @@
 # SPEC g-004 — Keep watch: background guardian, plain alerts, history
 
-Status: active (g-004). Builds on g-001..g-003. Interface: Braun Functionalism
+Status: passing (g-004). Builds on g-001..g-003. Interface: Braun Functionalism
 (`DESIGN.md`).
 
 ## User flow additions

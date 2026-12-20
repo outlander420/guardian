@@ -75,12 +75,13 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           cp packaging/linux/guardian.desktop dist/
+          cp THIRD-PARTY-NOTICES.md dist/
           mkdir -p dist/icons dist/stage
           for s in 16 24 32 48 64 128 256 512; do
             cp "internal/desktop/assets/icon-${s}.png" "dist/icons/guardian-${s}.png"
           done
-          cp dist/guardian LICENSE README.md dist/stage/
-          tar -C dist/stage -czf "dist/Guardian-${VERSION}-linux-${ARCH}.tar.gz" guardian LICENSE README.md
+          cp dist/guardian LICENSE README.md THIRD-PARTY-NOTICES.md dist/stage/
+          tar -C dist/stage -czf "dist/Guardian-${VERSION}-linux-${ARCH}.tar.gz" guardian LICENSE README.md THIRD-PARTY-NOTICES.md
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
           export PATH="$(go env GOPATH)/bin:$PATH"
           python3 - <<'PY'
@@ -152,6 +153,7 @@ jobs:
           hdiutil attach -nobrowse -mountpoint "$MOUNT" "dist/Guardian-${VERSION}-macos-${{ matrix.arch }}.dmg"
           test -x "$MOUNT/Guardian.app/Contents/MacOS/guardian"
           test -f "$MOUNT/Guardian.app/Contents/Resources/icon.icns"
+          test -f "$MOUNT/Guardian.app/Contents/Resources/THIRD-PARTY-NOTICES.md"
           codesign --verify --deep --strict "$MOUNT/Guardian.app"
           hdiutil detach "$MOUNT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

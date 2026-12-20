@@ -69,7 +69,7 @@ Run from the project root:
 - `PRODUCT.md` — product truth (audience, behavior, constraints)
 - `DESIGN.md` — interface direction (Braun Functionalism), tokens, components
 - `docs/VISION.md` — product brief, experience principles, wedge, MVP scope
-- `docs/SPEC-g001.md` … `docs/SPEC-g004.md` — slice contracts
+- `docs/SPEC-g001.md` … `docs/SPEC-g005.md` — slice contracts
 - `DECISIONS.md` — append-only, hard-to-reverse decisions
 - `feature_list.json` — feature states, verification, evidence
 - `progress.md` — current verified state + session log

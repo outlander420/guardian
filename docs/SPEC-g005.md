@@ -1,6 +1,6 @@
 # SPEC-g005 — Native desktop packaging and installers
 
-Status: in progress (2026-12-20)
+Status: passing (g-005).
 
 ## User-visible behavior
 
