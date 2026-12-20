@@ -291,5 +291,11 @@
   g-005); watch toggle not persisted across restarts; push notifications not
   live-tested against ntfy.sh (httptest only); real router still fake-tested;
   mobile CSS-only.
-- Next best step: verifier attempt 2 on g-004, then mark passing and start
+- Verifier attempt 2: FAIL — (1) Stop() during auto-fix still recorded a
+  false alert/check; (2) concurrent Start calls could leave two loops and hang
+  Stop. Fixes: ctx checks around fixer.Fix and before recording; lifeMu
+  serializes Start/Stop including wg.Wait (w.mu stays state-only); tests
+  TestStopDuringAutoFixDoesNotAlert + TestConcurrentLifecycleDoesNotHang.
+  97 Go tests (watch 15), race clean.
+- Next best step: verifier attempt 3 on g-004, then mark passing and start
   g-005 (native packaging + installers).

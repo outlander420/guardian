@@ -408,3 +408,129 @@ func TestStartWhileRunningReconfigures(t *testing.T) {
 		t.Error("stop after reconfigure should stop the watcher")
 	}
 }
+
+type cancelFixer struct {
+	entered chan struct{}
+}
+
+func (f *cancelFixer) Fix(ctx context.Context, result *model.Result, exposureID string) (model.Action, error) {
+	select {
+	case f.entered <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	return model.Action{ExposureID: exposureID, Status: model.ActionFailed, Title: "Couldn't close thing", Detail: "cancelled during fix"}, nil
+}
+
+func TestStopDuringAutoFixDoesNotAlert(t *testing.T) {
+	scanner := &fakeScanner{result: exposureResult()}
+	fixer := &cancelFixer{entered: make(chan struct{}, 4)}
+	notifier := &fakeNotifier{}
+	w := newTestWatcher(scanner, fixer, notifier)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx, nil, nil, 15*time.Millisecond, true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-fixer.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("auto-fix did not start")
+	}
+	done := make(chan struct{})
+	go func() {
+		w.Stop()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Stop hung while an auto-fix was in flight")
+	}
+	status := w.Status()
+	if status.Checks != 0 {
+		t.Errorf("cancelled auto-fix must not count as a check: %+v", status)
+	}
+	if len(status.Notifications) != 0 {
+		t.Errorf("cancelled auto-fix must not create an alert: %+v", status.Notifications)
+	}
+	if len(notifier.got) != 0 {
+		t.Errorf("cancelled auto-fix must not push notifications: %+v", notifier.got)
+	}
+}
+
+func TestConcurrentLifecycleDoesNotHang(t *testing.T) {
+	scanner := &blockingScanner{started: make(chan struct{}, 16)}
+	w := newTestWatcher(scanner, nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if err := w.Start(ctx, nil, nil, 15*time.Millisecond, true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-scanner.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("initial scan did not start")
+	}
+
+	// Two concurrent Start calls while running.
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			interval := time.Duration(30+i) * time.Second
+			errs[i] = w.Start(ctx, nil, nil, interval, i == 0)
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("concurrent start %d failed: %v", i, err)
+		}
+	}
+
+	stopDone := make(chan struct{})
+	go func() {
+		w.Stop()
+		close(stopDone)
+	}()
+	select {
+	case <-stopDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Stop hung after concurrent Start calls")
+	}
+	if w.Status().Running {
+		t.Error("watcher should be stopped")
+	}
+
+	// Start and Stop racing must leave the watcher stopped once both return.
+	for i := 0; i < 5; i++ {
+		var rw sync.WaitGroup
+		rw.Add(2)
+		go func() {
+			defer rw.Done()
+			_ = w.Start(ctx, nil, nil, time.Hour, true)
+		}()
+		go func() {
+			defer rw.Done()
+			w.Stop()
+		}()
+		rw.Wait()
+		finalStop := make(chan struct{})
+		go func() {
+			w.Stop()
+			close(finalStop)
+		}()
+		select {
+		case <-finalStop:
+		case <-time.After(2 * time.Second):
+			t.Fatal("Stop hung after Start/Stop race")
+		}
+		if w.Status().Running {
+			t.Fatal("watcher still running after Stop returned")
+		}
+	}
+}

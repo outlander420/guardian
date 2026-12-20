@@ -45,6 +45,10 @@ type Config struct {
 type Watcher struct {
 	cfg Config
 
+	// lifeMu serializes Start/Stop (including loop teardown); mu guards the
+	// state fields and is never held across wg.Wait.
+	lifeMu sync.Mutex
+
 	mu            sync.Mutex
 	running       bool
 	cancel        context.CancelFunc
@@ -76,40 +80,49 @@ func (w *Watcher) now() time.Time { return w.cfg.Now() }
 
 // Start begins the scheduled loop. seed (usually the result of the last manual
 // scan) sets the baseline so existing findings are not reported as new.
-// An empty interval keeps the configured default.
+// An empty interval keeps the configured default. Calling Start while already
+// running restarts the loop with the requested settings.
 func (w *Watcher) Start(parent context.Context, onResult func(model.Result), seed *model.Result, interval time.Duration, autoFix bool) error {
-	w.mu.Lock()
+	w.lifeMu.Lock()
+	defer w.lifeMu.Unlock()
+
 	if w.cfg.Scanner == nil {
-		w.mu.Unlock()
 		return fmt.Errorf("watch mode is not available")
 	}
-	if w.running {
-		// Reconfigure: stop the current loop first, then start a fresh one with
-		// the requested interval and auto-fix setting.
-		cancel := w.cancel
+
+	w.mu.Lock()
+	running := w.running
+	cancelOld := w.cancel
+	if running {
 		w.running = false
 		w.cancel = nil
-		w.mu.Unlock()
-		if cancel != nil {
-			cancel()
+		w.nextCheck = time.Time{}
+	}
+	w.mu.Unlock()
+	if running {
+		if cancelOld != nil {
+			cancelOld()
 		}
 		w.wg.Wait()
-		w.mu.Lock()
 	}
+
 	if interval <= 0 {
 		interval = w.cfg.Interval
 	}
 	ctx, cancel := context.WithCancel(parent)
+	prev := map[string]string{}
+	if seed != nil {
+		for _, exp := range seed.Exposures {
+			prev[exp.ID] = exp.Title
+		}
+	}
+
+	w.mu.Lock()
 	w.running = true
 	w.cancel = cancel
 	w.interval = interval
 	w.autoFix = autoFix
-	w.prev = map[string]string{}
-	if seed != nil {
-		for _, exp := range seed.Exposures {
-			w.prev[exp.ID] = exp.Title
-		}
-	}
+	w.prev = prev
 	w.nextCheck = w.now().Add(interval)
 	w.mu.Unlock()
 
@@ -132,6 +145,9 @@ func (w *Watcher) Start(parent context.Context, onResult func(model.Result), see
 
 // Stop ends the scheduled loop and waits for it to exit.
 func (w *Watcher) Stop() {
+	w.lifeMu.Lock()
+	defer w.lifeMu.Unlock()
+
 	w.mu.Lock()
 	if !w.running {
 		w.mu.Unlock()
@@ -220,9 +236,15 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 
 	var notes []model.Notification
 	for _, exp := range newOnes {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		subject := shortName(exp.Title)
 		if autoFix && exp.Fixable && fixer != nil {
 			action, ferr := fixer.Fix(ctx, &result, exp.ID)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			if ferr == nil && (action.Status == model.ActionFixed || action.Status == model.ActionUnverified) {
 				removeExposure(&result, exp.ID)
 				tone := "success"
@@ -250,6 +272,10 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 		notes = append(notes, model.Notification{
 			ID: newID(), At: now, Tone: "danger", Title: "Needs attention: " + subject, Message: msg,
 		})
+	}
+
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 
 	// Exposures that are no longer present.
