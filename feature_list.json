@@ -241,14 +241,14 @@
       "area": "launch",
       "title": "Launch kit: landing page, demo, releases, 10 non-technical user tests",
       "user_visible_behavior": "A public landing page and README with a 30-second demo, downloadable builds, the 'AI exposure check' wedge, and notes from 10 non-technical users completing scan → understand → fix unaided.",
-      "status": "not_started",
+      "status": "in_progress",
       "verification": [
         "Landing page + README live on free hosting",
         "Release artifacts downloadable",
         "Interview notes recorded (10 non-technical users)"
       ],
       "evidence": [],
-      "notes": "No terminal instructions anywhere in launch material."
+      "notes": "In progress (2026-12-21): g-006a launch kit part 1 passing (landing page, honest free/Pro boundary, user-test kit, Pages workflow); v0.1.0 release and Pages deployment live. Remaining: run the 10-participant user tests (g-006b) and record notes."
     },
     {
       "id": "g-007",

@@ -51,7 +51,8 @@
 - First tagged release and Pages deployment are live: v0.1.0 published with
   10 installers + SHA256SUMS (release run 50671853227 SUCCESS), landing page
   at https://outlander420.github.io/guardian/ (Pages run 50672241421 SUCCESS).
-  Site/README updated to the real release. Next: real user tests (g-006b).
+  Site/README updated to the real release. g-006 is now in_progress with user
+  tests remaining.
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
   129 Go tests pass (cmd 2, discover 23, server 23, audit 28, probe 3, fix
