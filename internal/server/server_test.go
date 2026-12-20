@@ -124,8 +124,8 @@ func TestAssetsServe(t *testing.T) {
 	js := readAll(t, get(t, ts.URL+"/app.js", nil))
 	for _, want := range []string{
 		"Technical details", "Needs attention", "Worth a look", "This device",
-		"Nothing notable is running here.", "Checked from the internet",
-		"Not double-checked from outside", "Nothing on your network can be seen from the internet.",
+		"Guardian didn't find anything running on it.", "Checked from the internet",
+		"Not double-checked from outside", "All clear. Turn on Keep watching so it stays that way.",
 		"We couldn't check from the internet this time.", "AI service",
 		"Fix it for me", "Show me how", "How to close it yourself", "Undo",
 		"Closing it…", "tone: \"error\"", "? \"success\" : \"warning\"",

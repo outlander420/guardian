@@ -52,11 +52,11 @@
             </li>
             <li>
               <span class="pictogram" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="7" rx="1.5"/><path d="M7 14.5h.01M10.5 14.5h.01M8.5 8.2a5 5 0 0 1 7 0M6.3 6a8 8 0 0 1 11.4 0"/></svg></span>
-              <div><p class="check-title">Shared ports on your router</p><p class="check-note">Ports your router opens to the internet, often without asking.</p></div>
+              <div><p class="check-title">Openings on your router</p><p class="check-note">Routers sometimes leave a door open to the internet. Guardian looks for the common ones.</p></div>
             </li>
             <li>
               <span class="pictogram" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9Z"/></svg></span>
-              <div><p class="check-title">What the internet can see</p><p class="check-note">A small probe service checks from outside. Only port numbers and a random code are sent.</p></div>
+              <div><p class="check-title">What the internet can see</p><p class="check-note">A small checking service on the internet checks from outside. Only port numbers and a random code are sent.</p></div>
             </li>
           </ul>
         </div>
@@ -70,13 +70,13 @@
             <div class="display-figure display-figure-word">Ready</div>
             <div class="display-text">
               <p class="display-heading">Not checked yet</p>
-              <p class="display-sub">Tick the box and press the key to check this network.</p>
+              <p class="display-sub">Tick the box and press Check my network.</p>
             </div>
           </div>
           <dl class="display-stats">
             <div><dt>Wi-Fi devices</dt><dd>Not yet</dd></div>
             <div><dt>Router ports</dt><dd>Not yet</dd></div>
-            <div><dt>Outside view</dt><dd>Not yet</dd></div>
+            <div><dt>From the internet</dt><dd>Not yet</dd></div>
           </dl>
         </aside>
       </div>
@@ -86,7 +86,7 @@
       <div class="display display-scan">
         <div class="display-top">
           <span class="display-label">Checking network</span>
-          <span class="display-index" id="step-index">01 / 05</span>
+          <span class="display-index" id="step-index"></span>
         </div>
         <div class="display-main">
           <div class="display-figure display-figure-word" id="scan-reading">Looking at your Wi-Fi</div>
@@ -94,9 +94,7 @@
             <p id="progress-label" class="display-sub" aria-live="polite"></p>
           </div>
         </div>
-        <div class="progress-track" id="progress-track" role="progressbar" aria-label="Check progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
-          <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
-        </div>
+        <div class="progress-track" id="progress-track" role="progressbar" aria-label="Check progress" aria-valuemin="1" aria-valuenow="1"></div>
       </div>
       <h2 id="scanning-heading" class="sr-only" tabindex="-1">Checking your network</h2>
       <ol class="scan-steps">
@@ -132,7 +130,10 @@
           <p id="results-subline" class="result-sub"></p>
           <div class="result-head-foot">
             <p id="results-summary" class="result-summary"></p>
-            <button type="button" id="rescan-btn" class="btn btn-on-dark">Check again</button>
+            <div class="result-head-keys">
+              <button type="button" id="fix-all-btn" class="btn btn-primary" hidden>Close the ones Guardian can</button>
+              <button type="button" id="rescan-btn" class="btn btn-on-dark">Check again</button>
+            </div>
           </div>
         </div>
       </div>
@@ -213,7 +214,7 @@
 
   <footer class="footer">
     <span class="footer-brand">Guardian</span>
-    <span>Runs on this computer. The outside check sends only port numbers and a random code to a small probe service. Files and device names stay here.</span>
+    <span>Runs on this computer. The outside check sends only port numbers and a random code to a small checking service on the internet. Files and device names stay here.</span>
   </footer>
 </div>
 </body>

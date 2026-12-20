@@ -309,7 +309,7 @@ h1 {
 
 .check input {
   position: absolute;
-  left: -12px;
+  left: 0;
   top: 50%;
   transform: translateY(-50%);
   opacity: 0;
@@ -659,13 +659,14 @@ h1 {
 }
 
 .progress-track {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
   gap: 6px;
   margin-top: 22px;
 }
 
 .progress-track .seg {
+  flex: 1;
+  min-width: 0;
   height: 4px;
   background: #363a33;
   transition: background-color 220ms ease-out;
@@ -923,6 +924,13 @@ h1 {
   color: var(--muted);
 }
 
+.result-head-keys {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .results-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(290px, 0.8fr);
@@ -1051,6 +1059,7 @@ h1 {
   order: 1;
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .finding-status {
@@ -1130,7 +1139,7 @@ h1 {
   font-weight: 600;
   color: var(--ink);
   width: fit-content;
-  min-height: 28px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1348,6 +1357,12 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+.log-more {
+  list-style: none;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 /* Devices */
 
 .device {
@@ -1396,6 +1411,8 @@ h1 {
 .device-name {
   font-size: 0.95rem;
   font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tag {

@@ -37,6 +37,11 @@ let pendingFix = new Set();
 let pendingUndo = new Set();
 let failedFixes = {};
 let openSteps = new Set();
+let openTech = new Set();
+let bulkFixing = false;
+let alertsExpanded = false;
+let historyExpanded = false;
+const LOG_VISIBLE_LIMIT = 5;
 
 const ICONS = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -92,7 +97,7 @@ function formatTime(iso) {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function intervalText(seconds) {
@@ -142,8 +147,17 @@ function clearPoll() {
   }
 }
 
+function initSteps() {
+  const track = $("progress-track");
+  if (!track) return;
+  track.setAttribute("aria-valuemax", String(STEP_NAMES.length));
+  track.replaceChildren();
+  STEP_NAMES.forEach(() => track.appendChild(el("span", null, "seg")));
+}
+
 function setStepState(step) {
-  const clamped = Math.max(1, Math.min(5, step || 1));
+  const total = STEP_NAMES.length;
+  const clamped = Math.max(1, Math.min(total, step || 1));
   document.querySelectorAll(".scan-steps li").forEach((li) => {
     const n = Number(li.dataset.step);
     li.dataset.state = n < clamped ? "done" : n === clamped ? "active" : "";
@@ -154,7 +168,7 @@ function setStepState(step) {
     seg.classList.toggle("active", n === clamped);
   });
   $("progress-track").setAttribute("aria-valuenow", String(clamped));
-  $("step-index").textContent = `0${clamped} / 05`;
+  $("step-index").textContent = `${String(clamped).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
   const reading = $("scan-reading");
   const next = STEP_NAMES[clamped - 1];
   if (reading.textContent !== next) {
@@ -228,10 +242,17 @@ function addTechRow(dl, key, value) {
   dl.appendChild(row);
 }
 
-function buildDetails(rows) {
+function buildDetails(rows, key) {
   const details = document.createElement("details");
   details.className = "tech";
+  if (key && openTech.has(key)) details.open = true;
   details.appendChild(el("summary", "Technical details"));
+  if (key) {
+    details.addEventListener("toggle", () => {
+      if (details.open) openTech.add(key);
+      else openTech.delete(key);
+    });
+  }
   const dl = document.createElement("dl");
   const seen = new Set();
   const add = (key, value) => {
@@ -270,12 +291,14 @@ function renderBanner() {
   if (banner.actionId) {
     const undo = el("button", "Undo", "btn btn-secondary btn-sm");
     undo.type = "button";
+    undo.dataset.focusKey = "undo-banner:" + banner.actionId;
     undo.disabled = pendingUndo.has(banner.actionId);
     undo.addEventListener("click", () => undoAction(banner.actionId));
     actions.appendChild(undo);
   }
   const dismiss = el("button", null, "btn btn-secondary btn-sm");
   dismiss.type = "button";
+  dismiss.dataset.focusKey = "banner-dismiss";
   dismiss.setAttribute("aria-label", "Dismiss message");
   dismiss.appendChild(svgIcon(ICONS.close));
   dismiss.addEventListener("click", () => {
@@ -300,13 +323,14 @@ function summaryLine(result, confirmed, suspected) {
   if (exposures.length) {
     const fixable = exposures.filter((e) => e.fixable).length;
     const manual = exposures.length - fixable;
+    const lead = confirmed === 0 && suspected > 0 ? "Not double-checked from outside yet. " : "";
     if (manual === 0) {
-      return fixable === 1 ? "Guardian can close this for you." : "Guardian can close these for you.";
+      return lead + (fixable === 1 ? "Guardian can close this for you." : "Guardian can close these for you.");
     }
     if (fixable === 0) {
-      return manual === 1 ? "One quick walk-through closes it." : "A quick walk-through closes each one.";
+      return lead + (manual === 1 ? "One quick walk-through closes it." : "A quick walk-through closes each one.");
     }
-    return `${fixable} can be closed for you · ${manual} ${plural(manual, "needs", "need")} a quick walk-through.`;
+    return `${lead}${fixable} can be closed for you · ${manual} ${plural(manual, "needs", "need")} a quick walk-through.`;
   }
   if (check.status === "checked") return "Guardian checks from outside again after any change.";
   if (dc === 0) return "Make sure you're connected to Wi-Fi and try again.";
@@ -324,13 +348,15 @@ function reading(result) {
   const devices = `${dc} ${plural(dc, "device", "devices")} on your Wi-Fi`;
 
   if (confirmed > 0) {
+    let subline = devices + (check.status === "checked" ? ` · checked from the internet${time ? " at " + time : ""}` : "");
+    if (suspected > 0) subline += ` · and ${suspected} more to double-check.`;
     return {
       figure: String(confirmed),
       tone: "tone-problem",
       lamp: "lamp-orange",
       caption: confirmed === 1 ? "problem found" : "problems found",
       heading: `${numberWord(confirmed)} ${confirmed === 1 ? "thing is" : "things are"} open to the internet.`,
-      subline: devices + (check.status === "checked" ? ` · checked from the internet${time ? " at " + time : ""}` : ""),
+      subline,
       summary: summaryLine(result, confirmed, suspected),
     };
   }
@@ -402,9 +428,16 @@ function renderStatus() {
   const summary = result.summary || {};
   const check = result.external_check || {};
   $("stat-devices").textContent = String(summary.device_count || 0);
-  $("stat-outside").textContent = check.status === "checked" ? "Done" : check.status === "error" ? "Failed" : "Not set up";
+  $("stat-outside").textContent = check.status === "checked" ? "Done" : check.status === "error" ? "Didn't run this time" : "Not available";
   $("stat-watch").textContent = watchStatus.running ? "On" : "Off";
   $("devices-count").textContent = `${summary.device_count || 0} ${plural(summary.device_count || 0, "device", "devices")}`;
+  const fixableCount = (result.exposures || []).filter((e) => e.fixable).length;
+  const fixAll = $("fix-all-btn");
+  if (fixAll) {
+    fixAll.dataset.focusKey = "fix-all";
+    fixAll.hidden = fixableCount < 2;
+    fixAll.disabled = bulkFixing || pendingFix.size > 0;
+  }
 }
 
 /* ---------- Findings ---------- */
@@ -449,6 +482,8 @@ function buildFinding(exp) {
   if (exp.fixable) {
     const fix = el("button", pendingFix.has(exp.id) ? "Closing it…" : "Fix it for me", "btn btn-primary btn-sm");
     fix.type = "button";
+    fix.dataset.focusKey = "fix:" + exp.id;
+    fix.dataset.findingId = exp.id;
     fix.disabled = pendingFix.has(exp.id);
     fix.addEventListener("click", () => fixExposure(exp.id));
     actions.appendChild(fix);
@@ -456,6 +491,8 @@ function buildFinding(exp) {
   if (steps.length) {
     const toggle = el("button", "Show me how", "btn btn-secondary btn-sm");
     toggle.type = "button";
+    toggle.dataset.focusKey = "steps:" + exp.id;
+    toggle.dataset.findingId = exp.id;
     toggle.setAttribute("aria-expanded", String(openSteps.has(exp.id)));
     toggle.addEventListener("click", () => {
       if (openSteps.has(exp.id)) openSteps.delete(exp.id);
@@ -481,7 +518,7 @@ function buildFinding(exp) {
   rows.push(["Service", exp.plain_service || exp.service_name]);
   rows.push(["Evidence", exp.evidence]);
   appendTechRows(rows, exp.tech);
-  card.appendChild(buildDetails(rows));
+  card.appendChild(buildDetails(rows, "exp:" + exp.id));
   return card;
 }
 
@@ -495,7 +532,7 @@ function renderExposures() {
   const result = currentResult;
   const exposures = result.exposures || [];
   const check = result.external_check || {};
-  count.textContent = exposures.length ? `${exposures.length} open` : check.status === "checked" ? "All clear" : "Not checked";
+  count.textContent = exposures.length ? `${exposures.length} to review` : check.status === "checked" ? "All clear" : "Not checked";
 
   if (exposures.length) {
     exposures.forEach((exp) => list.appendChild(buildFinding(exp)));
@@ -508,7 +545,7 @@ function renderExposures() {
   if (check.status === "checked") {
     const clear = el("div", null, "all-clear");
     clear.appendChild(svgIcon(ICONS.check));
-    clear.appendChild(el("span", "Nothing on your network can be seen from the internet."));
+    clear.appendChild(el("span", "All clear. Turn on Keep watching so it stays that way."));
     list.appendChild(clear);
     if (check.note) {
       note.hidden = false;
@@ -597,7 +634,8 @@ function renderAlerts() {
     return;
   }
   section.hidden = false;
-  notes.forEach((note) => {
+  const visible = alertsExpanded ? notes : notes.slice(0, LOG_VISIBLE_LIMIT);
+  visible.forEach((note) => {
     const item = el("li", null, "log-item");
     let lamp = "lamp-idle";
     if (note.tone === "success") lamp = "lamp-green";
@@ -610,6 +648,20 @@ function renderAlerts() {
     item.appendChild(copy);
     list.appendChild(item);
   });
+  if (notes.length > LOG_VISIBLE_LIMIT) {
+    const more = el("li", null, "log-more");
+    const toggle = el("button", alertsExpanded ? "Show fewer" : "Show older", "btn btn-secondary btn-sm");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", String(alertsExpanded));
+    toggle.addEventListener("click", () => {
+      alertsExpanded = !alertsExpanded;
+      renderAlerts();
+      const next = $("alert-list").querySelector(".log-more button");
+      if (next) next.focus({ preventScroll: true });
+    });
+    more.appendChild(toggle);
+    list.appendChild(more);
+  }
 }
 
 async function loadWatch() {
@@ -682,7 +734,8 @@ function renderHistory() {
     return;
   }
   section.hidden = false;
-  historyActions.forEach((action) => {
+  const visible = historyExpanded ? historyActions : historyActions.slice(0, LOG_VISIBLE_LIMIT);
+  visible.forEach((action) => {
     const item = el("div", null, "log-item");
     let lamp = "lamp-green";
     if (action.status === "undone") lamp = "lamp-idle";
@@ -696,12 +749,27 @@ function renderHistory() {
     if (action.status === "fixed" || action.status === "unverified") {
       const undo = el("button", "Undo", "btn btn-secondary btn-sm");
       undo.type = "button";
+      undo.dataset.focusKey = "undo-history:" + action.id;
       undo.disabled = pendingUndo.has(action.id);
       undo.addEventListener("click", () => undoAction(action.id));
       item.appendChild(undo);
     }
     list.appendChild(item);
   });
+  if (historyActions.length > LOG_VISIBLE_LIMIT) {
+    const more = el("div", null, "log-more");
+    const toggle = el("button", historyExpanded ? "Show fewer" : "Show older", "btn btn-secondary btn-sm");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", String(historyExpanded));
+    toggle.addEventListener("click", () => {
+      historyExpanded = !historyExpanded;
+      renderHistory();
+      const next = $("history-list").querySelector(".log-more button");
+      if (next) next.focus({ preventScroll: true });
+    });
+    more.appendChild(toggle);
+    list.appendChild(more);
+  }
 }
 
 /* ---------- Devices ---------- */
@@ -746,12 +814,13 @@ function renderDevices() {
     const head = el("div", null, "device-head");
     const icon = Object.hasOwn(ICONS, device.kind) ? ICONS[device.kind] : ICONS.unknown;
     head.appendChild(iconTile(icon, "device-icon"));
-    head.appendChild(el("h4", device.name || "Unknown device", "device-name"));
+    const name = device.name || "Unknown device";
+    head.appendChild(el("h4", device.ip ? `${name} · ${device.ip}` : name, "device-name"));
     if (device.is_self) head.appendChild(el("span", "This device", "tag"));
     row.appendChild(head);
     const services = device.services || [];
     if (!services.length) {
-      row.appendChild(el("p", "Nothing notable is running here.", "device-empty"));
+      row.appendChild(el("p", "Guardian didn't find anything running on it.", "device-empty"));
     } else {
       services.forEach((service) => row.appendChild(buildService(device, service)));
     }
@@ -761,8 +830,59 @@ function renderDevices() {
 
 /* ---------- Render all + actions ---------- */
 
+function captureFocus() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return null;
+  const key = active.dataset ? active.dataset.focusKey : "";
+  if (!key) return null;
+  const fixes = Array.from(document.querySelectorAll('[data-focus-key^="fix:"]'));
+  return {
+    key,
+    findingId: active.dataset.findingId || "",
+    fixIndex: fixes.indexOf(active),
+  };
+}
+
+function restoreFocus(target) {
+  if (!target) return;
+  const nodes = Array.from(document.querySelectorAll("[data-focus-key]"));
+  let node = nodes.find((n) => n.dataset.focusKey === target.key);
+  if (node && !node.disabled) {
+    node.focus({ preventScroll: true });
+    return;
+  }
+  if (target.findingId) {
+    node = nodes.find((n) => n.dataset.focusKey === "steps:" + target.findingId);
+    if (node && !node.disabled) {
+      node.focus({ preventScroll: true });
+      return;
+    }
+    const fixes = nodes.filter((n) => n.dataset.focusKey.startsWith("fix:") && !n.disabled);
+    if (fixes.length) {
+      const index = Math.max(0, Math.min(target.fixIndex, fixes.length - 1));
+      fixes[index].focus({ preventScroll: true });
+      return;
+    }
+  }
+  if (target.key.startsWith("undo")) {
+    node = nodes.find((n) => n.dataset.focusKey.startsWith("undo") && !n.disabled);
+    if (node) {
+      node.focus({ preventScroll: true });
+      return;
+    }
+  }
+  node = $("rescan-btn");
+  if (node && !node.disabled) {
+    node.focus({ preventScroll: true });
+    return;
+  }
+  const heading = $("results-heading");
+  if (heading) heading.focus({ preventScroll: true });
+}
+
 function renderAll() {
   if (!currentResult) return;
+  const focus = captureFocus();
   renderBanner();
   renderStatus();
   renderExposures();
@@ -770,6 +890,7 @@ function renderAll() {
   renderAlerts();
   renderHistory();
   renderDevices();
+  restoreFocus(focus);
 }
 
 async function loadHistory() {
@@ -782,7 +903,7 @@ async function loadHistory() {
 }
 
 async function fixExposure(exposureId) {
-  if (pendingFix.has(exposureId)) return;
+  if (pendingFix.has(exposureId)) return "skipped";
   pendingFix.add(exposureId);
   delete failedFixes[exposureId];
   renderAll();
@@ -801,20 +922,59 @@ async function fixExposure(exposureId) {
         text: action.title + ". " + action.detail,
         actionId: action.id,
       };
-    } else {
-      const message = action.detail || "The router did not accept the change. You can close it by hand with the steps below.";
-      failedFixes[exposureId] = message;
-      openSteps.add(exposureId);
-      banner = { tone: "error", text: action.title ? action.title + ". " + message : message };
+      renderAll();
+      return action.status;
     }
+    const message = action.detail || "The router did not accept the change. You can close it by hand with the steps below.";
+    failedFixes[exposureId] = message;
+    openSteps.add(exposureId);
+    banner = { tone: "error", text: action.title ? action.title + ". " + message : message };
     renderAll();
+    return "failed";
   } catch (err) {
     pendingFix.delete(exposureId);
     failedFixes[exposureId] = err.message;
     openSteps.add(exposureId);
     banner = { tone: "error", text: err.message };
     renderAll();
+    return "failed";
   }
+}
+
+async function fixAllFixable() {
+  if (bulkFixing || !currentResult) return;
+  const ids = (currentResult.exposures || [])
+    .filter((e) => e.fixable && !pendingFix.has(e.id))
+    .map((e) => e.id);
+  if (ids.length < 2) return;
+  bulkFixing = true;
+  renderAll();
+  const outcomes = [];
+  for (const id of ids) {
+    const stillFixable = (currentResult.exposures || []).some((e) => e.id === id && e.fixable);
+    if (!stillFixable) continue;
+    outcomes.push(await fixExposure(id));
+  }
+  const closed = outcomes.filter((s) => s === "fixed" || s === "unverified").length;
+  const failed = outcomes.length - closed;
+  if (failed === 0) {
+    banner = {
+      tone: "success",
+      text: `Guardian closed all ${closed} ${plural(closed, "opening", "openings")}.`,
+    };
+  } else if (closed > 0) {
+    banner = {
+      tone: "warning",
+      text: `Guardian closed ${closed} of ${outcomes.length} openings. ${failed} ${plural(failed, "needs", "need")} a quick walk-through below.`,
+    };
+  } else {
+    banner = {
+      tone: "error",
+      text: `Guardian couldn't close those this time. The steps below show how to close ${plural(failed, "it", "them")} by hand.`,
+    };
+  }
+  bulkFixing = false;
+  renderAll();
 }
 
 async function undoAction(actionId) {
@@ -846,6 +1006,7 @@ $("consent").addEventListener("change", (event) => {
 });
 $("start-btn").addEventListener("click", startScan);
 $("rescan-btn").addEventListener("click", startScan);
+$("fix-all-btn").addEventListener("click", fixAllFixable);
 $("retry-btn").addEventListener("click", startScan);
 $("watch-toggle").addEventListener("change", (event) => {
   toggleWatch(event.target.checked);
@@ -854,6 +1015,7 @@ $("autostart-toggle").addEventListener("change", (event) => {
   toggleAutostart(event.target.checked);
 });
 
+initSteps();
 setStepState(1);
 
 (async function loadInitial() {
