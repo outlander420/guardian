@@ -76,6 +76,8 @@ class MuseClient:
                         raise MuseError(f"unexpected response type from {url}")
                     return parsed
             except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError, MuseError) as exc:
+                if isinstance(exc, urllib.error.HTTPError):
+                    exc.close()
                 last_error = exc
                 if attempt < self.retries:
                     time.sleep(0.5 * (attempt + 1))
