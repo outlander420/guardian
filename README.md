@@ -10,6 +10,7 @@ Cloudflare Worker probe, and shows plain-language problem cards ("Camera
 stream can be seen from the internet"). One-click fixing is next (`g-003`).
 
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
+- Interface direction: [`DESIGN.md`](DESIGN.md)
 - Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
@@ -33,7 +34,10 @@ picks a free port), `--fixture path.json` (replay a saved result),
 the outside check).
 
 The app is local-only: the UI and API are bound to `127.0.0.1` and the API
-requires a per-session token embedded in the page. Nothing is uploaded.
+requires a per-session token embedded in the page. If a probe URL is
+configured, the agent sends only the candidate port numbers and a random nonce
+to that probe service; files, device names and local addresses stay on the
+machine. The probe only ever checks the requester's own public address.
 
 ## Verify
 
@@ -49,7 +53,7 @@ requires a per-session token embedded in the page. Nothing is uploaded.
 - `internal/probe/` — external reachability probe client
 - `internal/server/` — local-only HTTP API and UI handlers
 - `internal/model/` — shared JSON contract
-- `ui/` — embedded vanilla HTML/CSS/JS interface
+- `ui/` — embedded vanilla HTML/CSS/JS interface + bundled OFL fonts (Bitter, Atkinson Hyperlegible Next)
 - `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (never shipped)
 - `docs/` — vision, specs, demo fixture

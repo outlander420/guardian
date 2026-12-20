@@ -59,7 +59,7 @@ func TestOllamaFingerprint(t *testing.T) {
 	if evidence == "" || tech.Path != "/api/tags" {
 		t.Errorf("unexpected evidence/tech: %q %+v", evidence, tech)
 	}
-	if spec.Category != "ai" || spec.PlainTitle != "AI server — Ollama" {
+	if spec.Category != "ai" || spec.PlainTitle != "AI server (Ollama)" {
 		t.Errorf("unexpected spec metadata: %+v", spec)
 	}
 }

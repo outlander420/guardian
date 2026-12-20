@@ -41,6 +41,7 @@ type wireResult struct {
 
 type checkResponse struct {
 	ClientIP  string       `json:"client_ip"`
+	Nonce     string       `json:"nonce"`
 	Results   []wireResult `json:"results"`
 	CheckedAt string       `json:"checked_at"`
 	Error     string       `json:"error"`
@@ -66,7 +67,8 @@ func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return Result{}, fmt.Errorf("generate nonce: %w", err)
 	}
-	payload, err := json.Marshal(checkRequest{Ports: cleaned, Nonce: hex.EncodeToString(nonce)})
+	nonceHex := hex.EncodeToString(nonce)
+	payload, err := json.Marshal(checkRequest{Ports: cleaned, Nonce: nonceHex})
 	if err != nil {
 		return Result{}, err
 	}
@@ -103,6 +105,9 @@ func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
 	}
 	if parsed.ClientIP == "" {
 		return Result{}, errors.New("probe response missing client address")
+	}
+	if parsed.Nonce != nonceHex {
+		return Result{}, errors.New("probe response did not match this request")
 	}
 	result := Result{
 		ClientIP: parsed.ClientIP,

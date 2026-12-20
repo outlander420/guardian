@@ -10,15 +10,21 @@ came from** on the ports you ask for, and returns whether each port answered.
   never accepts a target address, so it cannot be used to scan third parties.
 - Ports are validated, deduplicated and capped at 20 per request.
 - Each connection attempt times out after 2 seconds.
+- The request's random `nonce` is echoed in the response; the agent rejects
+  responses whose nonce does not match (request/response binding). There is no
+  shared secret: the safety property is the requester-IP-only rule, not a
+  token.
 - No logs, no storage, no account data.
 
 ## Contract
 
-`POST /check` with `{"ports": [554, 11434], "nonce": "..."}` returns:
+`POST /check` with `{"ports": [554, 11434], "nonce": "<random hex>"}` returns
+the same nonce:
 
 ```json
 {
   "client_ip": "203.0.113.10",
+  "nonce": "<same random hex>",
   "results": [
     {"port": 554, "open": true},
     {"port": 11434, "open": false, "error": "timeout"}

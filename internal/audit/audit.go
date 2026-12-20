@@ -64,32 +64,40 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 		}
 	}
 
-	// Candidate ports: external ports from router mappings plus the ports of
-	// risky/AI services found on the LAN (catches DMZ hosts and manual forwards).
-	portSet := map[int]bool{}
+	// Candidate ports: external ports from router mappings first (they are
+	// known exposures), then the ports of risky/AI services found on the LAN
+	// (catches DMZ hosts and manual forwards). Capped at the probe limit.
+	mappedSet := map[int]bool{}
 	for _, ref := range mappings {
 		if validPort(ref.m.ExternalPort) {
-			portSet[ref.m.ExternalPort] = true
+			mappedSet[ref.m.ExternalPort] = true
 		}
 	}
+	serviceSet := map[int]bool{}
 	for _, d := range res.Devices {
 		for _, svc := range d.Services {
-			if (svc.Category == model.CategoryRisky || svc.Category == model.CategoryAI) && validPort(svc.Port) {
-				portSet[svc.Port] = true
+			if (svc.Category == model.CategoryRisky || svc.Category == model.CategoryAI) && validPort(svc.Port) && !mappedSet[svc.Port] {
+				serviceSet[svc.Port] = true
 			}
 		}
 	}
-	ports := make([]int, 0, len(portSet))
-	for p := range portSet {
-		ports = append(ports, p)
+	var mappedPorts, servicePorts []int
+	for p := range mappedSet {
+		mappedPorts = append(mappedPorts, p)
 	}
-	sort.Ints(ports)
+	for p := range serviceSet {
+		servicePorts = append(servicePorts, p)
+	}
+	sort.Ints(mappedPorts)
+	sort.Ints(servicePorts)
+	ports := append(mappedPorts, servicePorts...)
 	if len(ports) > probe.MaxPorts {
 		ports = ports[:probe.MaxPorts]
 	}
 
 	check := model.ExternalCheck{Status: model.CheckNotConfigured}
 	open := map[int]bool{}
+	probed := map[int]bool{}
 	probeChecked := false
 	if opts.Probe != nil && len(ports) > 0 {
 		pr, err := opts.Probe.Check(ctx, ports)
@@ -102,6 +110,11 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 		} else {
 			probeChecked = true
 			open = pr.Open
+			for _, p := range ports {
+				if _, ok := pr.Open[p]; ok {
+					probed[p] = true
+				}
+			}
 			check = model.ExternalCheck{
 				Status:       model.CheckChecked,
 				PublicIP:     pr.ClientIP,
@@ -123,7 +136,7 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 		}
 	}
 
-	exposures := buildExposures(res, devByIP, mappings, probeChecked, open)
+	exposures := buildExposures(res, devByIP, mappings, probeChecked, probed, open)
 	res.Exposures = exposures
 	res.ExternalCheck = check
 	res.Summary.ExposureCount = len(exposures)
@@ -132,7 +145,7 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 	}
 }
 
-func buildExposures(res *model.Result, devByIP map[string]*model.Device, mappings []mappingRef, probeChecked bool, open map[int]bool) []model.Exposure {
+func buildExposures(res *model.Result, devByIP map[string]*model.Device, mappings []mappingRef, probeChecked bool, probed map[int]bool, open map[int]bool) []model.Exposure {
 	var out []model.Exposure
 	coveredInternal := map[string]bool{}
 
@@ -141,9 +154,11 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 		if !validPort(m.ExternalPort) || !validPort(m.InternalPort) {
 			continue
 		}
-		// The router is configured to forward the port, but the outside probe
-		// could not reach it: not an exposure right now.
-		if probeChecked && !open[m.ExternalPort] {
+		// The router is configured to forward the port and the outside probe
+		// actually checked it and could not reach it: not an exposure now.
+		// A port that was never checked (over the probe cap, or missing from
+		// the probe response) stays a cautious "suspected" card.
+		if probeChecked && probed[m.ExternalPort] && !open[m.ExternalPort] {
 			continue
 		}
 		status := model.ExposureSuspected
@@ -247,10 +262,6 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 					Tech: model.TechInfo{
 						Banner: svc.Tech.Banner,
 						Path:   svc.Tech.Path,
-						Extra: map[string]string{
-							"Port":           fmt.Sprintf("%d/tcp", svc.Port),
-							"Device address": d.IP,
-						},
 					},
 					Fixable: false,
 				})

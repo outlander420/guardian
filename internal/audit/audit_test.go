@@ -55,7 +55,7 @@ func demoResult() model.Result {
 		Devices: []model.Device{
 			{ID: "dev-router", Name: "Router", Kind: "router", IP: "192.168.1.1", Services: []model.Service{}},
 			{ID: "dev-self", Name: "This computer", Kind: "computer", IP: "192.168.1.24", IsSelf: true, Services: []model.Service{
-				{Port: 11434, Protocol: "tcp", Name: "Ollama", PlainTitle: "AI server — Ollama", Category: model.CategoryAI, Risk: model.RiskHigh,
+				{Port: 11434, Protocol: "tcp", Name: "Ollama", PlainTitle: "AI server (Ollama)", Category: model.CategoryAI, Risk: model.RiskHigh,
 					Why: "This computer is running an AI service.", Evidence: "GET /api/tags returned a model list", Tech: model.TechInfo{Banner: "HTTP 200", Path: "/api/tags"}},
 				{Port: 22, Protocol: "tcp", Name: "SSH", PlainTitle: "Remote login (SSH)", Category: model.CategoryInfo, Risk: model.RiskLow, Why: "Remote login is switched on."},
 			}},
@@ -324,5 +324,67 @@ func TestExposureSubjectMapping(t *testing.T) {
 	}
 	if got := exposureWhy(nil, model.ExposureConfirmed); !strings.Contains(got, "open to the internet") {
 		t.Errorf("unexpected unknown confirmed why: %q", got)
+	}
+}
+
+func TestAuditMoreThanTwentyMappingsStillReported(t *testing.T) {
+	res := demoResult()
+	var mappings []PortMapping
+	for i := 0; i < 21; i++ {
+		mappings = append(mappings, PortMapping{
+			ExternalPort: 2000 + i, Protocol: "TCP", InternalPort: 9000,
+			InternalClient: "192.168.1.99", Enabled: true,
+		})
+	}
+	open := map[int]bool{}
+	for i := 0; i < 20; i++ {
+		open[2000+i] = true
+	}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: open}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{&fakeGateway{mappings: mappings}}, Probe: pr})
+
+	if len(res.Exposures) != 21 {
+		t.Fatalf("want 21 exposures (20 confirmed + 1 unprobed suspected), got %d", len(res.Exposures))
+	}
+	confirmed, suspected := 0, 0
+	for _, e := range res.Exposures {
+		switch e.Status {
+		case model.ExposureConfirmed:
+			confirmed++
+		case model.ExposureSuspected:
+			suspected++
+		}
+		if e.ExternalPort == 2020 && e.Status != model.ExposureSuspected {
+			t.Errorf("unprobed mapping 2020 must stay suspected, got %+v", e)
+		}
+	}
+	if confirmed != 20 || suspected != 1 {
+		t.Errorf("confirmed=%d suspected=%d, want 20/1", confirmed, suspected)
+	}
+	// Mapping ports are prioritized; service ports (80, 554, 11434) must not
+	// displace known mapping ports under the 20-port probe cap.
+	if len(pr.gotPorts) != 20 {
+		t.Fatalf("probe got %d ports, want 20", len(pr.gotPorts))
+	}
+	for _, p := range pr.gotPorts {
+		if p < 2000 || p > 2019 {
+			t.Errorf("service port %d displaced a mapping port", p)
+		}
+	}
+}
+
+func TestAuditMissingProbeResultStaysSuspected(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	// Probe answered, but omitted port 554 from its results.
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{11434: false}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 1 || res.Exposures[0].Status != model.ExposureSuspected {
+		t.Fatalf("mapping whose port was not in the probe response must stay suspected, got %+v", res.Exposures)
+	}
+	if res.Exposures[0].ExternalPort != 554 {
+		t.Errorf("unexpected exposure: %+v", res.Exposures[0])
 	}
 }

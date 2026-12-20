@@ -74,13 +74,15 @@ export default {
     }
     const requested = Array.isArray(body && body.ports) ? body.ports : [];
     const ports = [...new Set(requested.filter(validPort))].slice(0, MAX_PORTS);
+    const nonce = typeof body.nonce === "string" ? body.nonce.slice(0, 64) : "";
     if (ports.length === 0) {
-      return json({ client_ip: clientIP, results: [], checked_at: new Date().toISOString() });
+      return json({ client_ip: clientIP, nonce, results: [], checked_at: new Date().toISOString() });
     }
     // Only the requester's own address is ever probed.
     const results = await Promise.all(ports.map((port) => checkPort(clientIP, port)));
     return json({
       client_ip: clientIP,
+      nonce,
       results,
       checked_at: new Date().toISOString(),
     });

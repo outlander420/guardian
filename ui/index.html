@@ -5,65 +5,122 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="guardian-token" content="{{TOKEN}}">
 <title>Guardian</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 28 7v9c0 7.5-5 12.5-12 14C9 28.5 4 23.5 4 16V7l12-5Z' fill='%231d5fd6'/%3E%3Cpath d='m11 16 3.2 3.2L21.5 12' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%231E5B45'/%3E%3Cpath d='M8 22V10.5L14 6l6 4.5V22' fill='none' stroke='%23FBFBF7' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 22v-7h4v7' fill='none' stroke='%23FBFBF7' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='15' cy='18' r='.9' fill='%23FBFBF7'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/bitter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-next-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
-<main class="app">
-  <header class="brand">
-    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 2 28 7v9c0 7.5-5 12.5-12 14C9 28.5 4 23.5 4 16V7l12-5Z" fill="currentColor" opacity=".15"/><path d="M16 2 28 7v9c0 7.5-5 12.5-12 14C9 28.5 4 23.5 4 16V7l12-5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m11 16 3.2 3.2L21.5 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span class="wordmark">Guardian</span>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="page">
+  <header class="site-header">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <rect x="1" y="1" width="26" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M8 22V10.5L14 6l6 4.5V22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 22v-7h4v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="15" cy="18" r=".9" fill="currentColor"/>
+      </svg>
+      <span class="wordmark">Guardian</span>
+    </div>
+    <button type="button" id="theme-toggle" class="text-button">Dark mode</button>
   </header>
 
-  <section id="screen-welcome" aria-labelledby="welcome-heading">
-    <h1 id="welcome-heading" tabindex="-1">Check your home network</h1>
-    <p class="lead">See what's on your Wi-Fi and whether anything shouldn't be open.</p>
-    <label class="consent"><input type="checkbox" id="consent"> <span>I own this network or have permission to check it.</span></label>
-    <button type="button" id="start-btn" class="primary" disabled>Check my network</button>
-    <details class="how">
-      <summary>How this works</summary>
-      <ol>
-        <li>Guardian looks at the devices connected to your Wi-Fi.</li>
-        <li>It checks what's running on them, including AI servers.</li>
-        <li>Nothing leaves this computer.</li>
+  <main id="main">
+    <section id="screen-welcome" class="screen" aria-labelledby="welcome-heading">
+      <h1 id="welcome-heading" tabindex="-1">See what your home shows the internet.</h1>
+      <p class="lead">Guardian checks the devices on your Wi-Fi and the router they use. If something inside can be reached from outside, it tells you in plain words.</p>
+
+      <div class="consent-block">
+        <label class="consent" for="consent">
+          <input type="checkbox" id="consent">
+          <span>I own this network or have permission to check it.</span>
+        </label>
+        <button type="button" id="start-btn" class="primary-button" disabled>Check my network</button>
+      </div>
+
+      <div class="explainer">
+        <h2 class="explainer-title">What happens when you press the button</h2>
+        <ol class="numbered-list">
+          <li>
+            <span class="num" aria-hidden="true">1</span>
+            <div><strong>Guardian looks at your Wi-Fi.</strong> It finds the devices connected to it and checks what is running on them, including AI servers.</div>
+          </li>
+          <li>
+            <span class="num" aria-hidden="true">2</span>
+            <div><strong>It checks your router.</strong> Some routers quietly share ports with the internet. Guardian reads the list of shared ports.</div>
+          </li>
+          <li>
+            <span class="num" aria-hidden="true">3</span>
+            <div><strong>It looks in from outside.</strong> A small probe service tells Guardian whether any of those ports answer from the internet. Only port numbers are sent, never files or device names.</div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="screen-scanning" class="screen" hidden aria-labelledby="scanning-heading">
+      <h2 id="scanning-heading" tabindex="-1">Checking your network</h2>
+      <p id="progress-label" class="scan-live" aria-live="polite"></p>
+      <div class="progress-track" id="progress-track" role="progressbar" aria-label="Check progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
+        <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
+      </div>
+      <ol class="scan-steps">
+        <li data-step="1">
+          <span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+          <span class="step-text">Looking at your Wi-Fi</span>
+        </li>
+        <li data-step="2">
+          <span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+          <span class="step-text">Finding devices</span>
+        </li>
+        <li data-step="3">
+          <span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+          <span class="step-text">Checking what's running on them</span>
+        </li>
+        <li data-step="4">
+          <span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+          <span class="step-text">Checking for AI servers</span>
+        </li>
+        <li data-step="5">
+          <span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+          <span class="step-text">Checking what the internet can see</span>
+        </li>
       </ol>
-    </details>
-  </section>
+    </section>
 
-  <section id="screen-scanning" hidden aria-labelledby="scanning-heading">
-    <h2 id="scanning-heading" tabindex="-1">Checking your network…</h2>
-    <p class="muted">This usually takes a little while. Please keep this window open.</p>
-    <ol class="steps">
-      <li data-step="1">Looking at your Wi-Fi</li>
-      <li data-step="2">Finding devices</li>
-      <li data-step="3">Checking what's running on them</li>
-      <li data-step="4">Checking for AI servers</li>
-      <li data-step="5">Checking what the internet can see</li>
-    </ol>
-    <p id="progress-label" aria-live="polite"></p>
-  </section>
+    <section id="screen-results" class="screen" hidden aria-labelledby="results-heading">
+      <div class="verdict">
+        <h2 id="results-heading" tabindex="-1"></h2>
+        <p id="results-subline" class="results-subline"></p>
+      </div>
 
-  <section id="screen-results" hidden aria-labelledby="results-heading">
-    <h2 id="results-heading" tabindex="-1">Here's what's on your network</h2>
-    <p id="summary-line" class="summary"></p>
-    <div id="internet-section" class="internet-section">
-      <h3 class="section-title">What the internet can see</h3>
-      <div id="exposure-list"></div>
-      <p id="internet-note" class="muted" hidden></p>
-    </div>
-    <h3 class="section-title devices-title">Devices on your Wi-Fi</h3>
-    <div id="device-list"></div>
-    <button type="button" id="rescan-btn" class="primary">Check again</button>
-  </section>
+      <div id="internet-section" class="result-section">
+        <h3 class="section-heading">What the internet can see</h3>
+        <div id="exposure-list" class="findings"></div>
+        <p id="internet-note" class="note-line" hidden></p>
+      </div>
 
-  <section id="screen-error" hidden aria-labelledby="error-heading">
-    <h2 id="error-heading" tabindex="-1">Something went wrong</h2>
-    <p>We couldn't finish the check. Please try again.</p>
-    <button type="button" id="retry-btn" class="primary">Try again</button>
-  </section>
+      <div id="devices-section" class="result-section">
+        <h3 class="section-heading">Devices on your Wi-Fi</h3>
+        <div id="device-list" class="devices"></div>
+      </div>
 
-  <footer class="footer">Guardian runs only on this computer. Nothing is uploaded.</footer>
-</main>
+      <div class="results-actions">
+        <button type="button" id="rescan-btn" class="primary-button">Check again</button>
+      </div>
+    </section>
+
+    <section id="screen-error" class="screen" aria-labelledby="error-heading" hidden>
+      <h2 id="error-heading" tabindex="-1">The check did not finish</h2>
+      <p class="lead">Something stopped Guardian before it could finish. Nothing was changed on your network. Try the check again.</p>
+      <button type="button" id="retry-btn" class="primary-button">Try again</button>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Guardian runs on this computer. The outside check sends only port numbers to a small probe service. Files and device names stay here.</p>
+  </footer>
+</div>
 </body>
 </html>

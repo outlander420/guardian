@@ -36,6 +36,10 @@ appliances. **People do not want another report. They want the hole closed.**
    sends plain-language notifications ("I closed a new opening on your
    camera"). No jargon anywhere.
 
+Visual direction lives in `DESIGN.md` (household safety notice: sage/paper/
+pine palette, bundled Bitter + Atkinson Hyperlegible Next, ruled findings
+ledger, light-first with a working dark toggle).
+
 ## Experience principles (non-technical first)
 
 - The app window is the product. The CLI exists only for developers.
@@ -131,9 +135,9 @@ paid infrastructure.
   undoable; policy modes.
 - **Non-technical users** → desktop window, plain copy, one primary action per
   screen, user tests with non-technical people before launch.
-- **Legal/ethical** → onboarding consent that the network is the user's;
-  external probe requires a one-time token issued by the agent; never scan
-  third-party IPs.
+- **Legal/ethical** → onboarding consent that the network is the user's; the
+  probe Worker only connects to the requester's own address and never scans
+  third-party IPs; the agent sends a nonce the Worker echoes.
 - **Open-core boundary** → core agent stays useful and open; Pro features are
   clearly separated, no dark patterns.
 
@@ -145,7 +149,9 @@ paid infrastructure.
   UI in a browser, release packaging wraps it in a native window (OS webview)
   so users never see a browser address or terminal.
 - **External probe:** Cloudflare Worker free tier (TCP connect via
-  `cloudflare:sockets`), HMAC-signed one-time tokens.
+  `cloudflare:sockets`); probes only the requester's own address
+  (`CF-Connecting-IP`) and echoes a per-request nonce (D-G-004; no shared
+  secret in an open-source binary).
 - **Docs/site:** GitHub Pages / README; releases via GitHub Actions.
 - **Payments:** Gumroad/Lemon Squeezy/Razorpay pay-per-sale; offline keys.
 - **Build-time AI:** Muse Glimmer 30B via `tools/muse.py` — temporary and

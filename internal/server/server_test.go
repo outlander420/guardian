@@ -58,14 +58,14 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 	body := readAll(t, resp)
 	for _, want := range []string{
 		`name="guardian-token" content="test-token"`,
-		"Check your home network",
+		"See what your home shows the internet.",
 		"Check my network",
 		"I own this network or have permission to check it.",
-		"Here's what's on your network",
 		"What the internet can see",
 		"Devices on your Wi-Fi",
 		"Checking what the internet can see",
-		"Guardian runs only on this computer",
+		"Guardian runs on this computer",
+		"Dark mode",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("index missing %q", want)
@@ -75,10 +75,10 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 	if strings.Contains(body, "{{TOKEN}}") {
 		t.Error("index still contains {{TOKEN}} placeholder")
 	}
-	// Primary HTML copy must stay jargon-free.
-	for _, banned := range []string{"UPnP", "NAT-PMP", "port mapping", "TCP", "CLI", "terminal", "localhost"} {
+	// Primary HTML copy must stay jargon-free and free of em dashes.
+	for _, banned := range []string{"UPnP", "NAT-PMP", "port mapping", "TCP", "CLI", "terminal", "localhost", "—"} {
 		if strings.Contains(body, banned) {
-			t.Errorf("index primary copy contains jargon %q", banned)
+			t.Errorf("index primary copy contains %q", banned)
 		}
 	}
 	if csp := resp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") {
@@ -102,15 +102,20 @@ func TestAssetsServe(t *testing.T) {
 	}
 	js := readAll(t, get(t, ts.URL+"/app.js", nil))
 	for _, want := range []string{
-		"Show technical details", "Needs attention", "This device", "Nothing notable is running here.",
-		"Checked from the internet ✓", "Not double-checked from outside",
-		"Nothing on your network can be seen from the internet.",
-		"We couldn't check from the internet this time.",
-		"Worth a look",
+		"Show technical details", "Needs attention", "Worth a look", "This device",
+		"Nothing notable is running here.", "Checked from the internet",
+		"Not double-checked from outside", "Nothing on your network can be seen from the internet.",
+		"We couldn't check from the internet this time.", "AI service", "Dark mode", "Light mode",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js missing %q", want)
 		}
+	}
+	if strings.Contains(js, "—") {
+		t.Error("app.js copy must not contain em dashes")
+	}
+	if strings.Count(js, "check.note") < 3 {
+		t.Error("app.js should surface check.note in the exposures, all-clear and not-checked branches")
 	}
 	// API data must be rendered with textContent; innerHTML may only be used
 	// for hard-coded static icon markup.
@@ -120,6 +125,27 @@ func TestAssetsServe(t *testing.T) {
 		}
 		if strings.Contains(line, "${") || strings.Contains(line, "device.") || strings.Contains(line, "service.") || strings.Contains(line, "exp.") {
 			t.Errorf("app.js assigns dynamic data via innerHTML: %s", strings.TrimSpace(line))
+		}
+	}
+	for name, contentType := range map[string]string{
+		"/fonts/bitter-latin.woff2":        "font/woff2",
+		"/fonts/atkinson-next-latin.woff2": "font/woff2",
+	} {
+		resp := get(t, ts.URL+name, nil)
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s status %d", name, resp.StatusCode)
+		}
+		if ct := resp.Header.Get("Content-Type"); ct != contentType {
+			t.Errorf("GET %s content-type %q", name, ct)
+		}
+		if len(readAll(t, resp)) < 1000 {
+			t.Errorf("GET %s body too small", name)
+		}
+	}
+	for _, path := range []string{"/fonts/unknown.woff2", "/fonts/..%2findex.html"} {
+		resp := get(t, ts.URL+path, nil)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s: want 404, got %d", path, resp.StatusCode)
 		}
 	}
 }
@@ -186,6 +212,9 @@ func TestScanLifecycleAndLast(t *testing.T) {
 	if state.Status != "done" || state.Result == nil {
 		t.Fatalf("unexpected final state: %+v", state)
 	}
+	if state.Progress == nil || state.Progress.Total != 5 || state.Progress.Step != 5 {
+		t.Errorf("final progress = %+v, want step 5 of 5", state.Progress)
+	}
 	if state.Result.Summary.DeviceCount != 5 || state.Result.Summary.AICount != 1 || state.Result.Summary.RiskyCount != 2 {
 		t.Errorf("unexpected result summary: %+v", state.Result.Summary)
 	}
@@ -229,6 +258,24 @@ func TestConcurrentScanReturnsSameID(t *testing.T) {
 	second := startScan(t, ts.URL)
 	if first != second {
 		t.Errorf("concurrent POST should reuse running scan: %q vs %q", first, second)
+	}
+	close(blocker.release)
+}
+
+func TestInitialProgressReportsFiveSteps(t *testing.T) {
+	blocker := &blockingScanner{started: make(chan struct{}), release: make(chan struct{})}
+	_, ts := newTestServer(t, blocker)
+	id := startScan(t, ts.URL)
+	select {
+	case <-blocker.started:
+	case <-time.After(time.Second):
+		t.Fatal("scanner did not start")
+	}
+	resp := get(t, ts.URL+"/api/scan/"+id, nil)
+	var state model.ScanState
+	decode(t, resp, &state)
+	if state.Progress == nil || state.Progress.Total != 5 || state.Progress.Step != 1 {
+		t.Errorf("initial progress = %+v, want step 1 of 5", state.Progress)
 	}
 	close(blocker.release)
 }

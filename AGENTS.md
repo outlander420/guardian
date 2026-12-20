@@ -45,8 +45,10 @@ Run from the project root:
 1. Local-first: no telemetry, no cloud account required, no paid runtime
    service. Nothing in the shipped product may call the Muse endpoint.
 2. Only scan networks the user owns or is explicitly authorised to test.
-   External probing requires a one-time token issued by the agent; never scan
-   third-party IPs.
+   The external probe Worker only connects to the requester's own public
+   address (CF-Connecting-IP) and accepts no target address; the agent sends a
+   random per-request nonce that the Worker echoes and the client verifies.
+   Never scan third-party IPs.
 3. Every auto-fix must be logged, reversible (undo), and limited to risky or
    user-approved items.
 4. UI-first: every user-facing capability is reachable in the app window with
@@ -62,6 +64,7 @@ Run from the project root:
 
 ## Docs
 
+- `DESIGN.md` — interface direction, dials, palette, typography, reasons
 - `docs/VISION.md` — product brief, experience principles, wedge, MVP scope
 - `docs/SPEC-g001.md` — first vertical slice contract
 - `DECISIONS.md` — append-only, hard-to-reverse decisions

@@ -4,34 +4,45 @@ Status: active (g-001). Scope: vertical slice from launch to a plain-language
 results screen covering LAN discovery + AI/risky service detection. Exposure
 verification (internet reachability) is g-002 and is **not** claimed here.
 
-## User flow (exact copy)
+## User flow (copy as of the DESIGN.md redesign)
 
-1. **Welcome** — brand "Guardian"; h1 "Check your home network"; lead
-   "See what's on your Wi-Fi and whether anything shouldn't be open.";
-   checkbox "I own this network or have permission to check it." (primary
-   button disabled until ticked); primary button **Check my network**;
-   details "How this works" with three plain steps ("Guardian looks at the
-   devices connected to your Wi-Fi." / "It checks what's running on them,
-   including AI servers." / "Nothing leaves this computer.").
-2. **Scanning** — h2 "Checking your network…"; four steps ("Looking at your
-   Wi-Fi", "Finding devices", "Checking what's running on them", "Checking
-   for AI servers") with done/active states and a live progress line
-   ("Looking at your Wi-Fi…", "Found 5 devices…", …).
-3. **Results** — h2 "Here's what's on your network"; summary line
-   ("5 devices · 1 AI service · 2 things to look at", or "… · Nothing to
-   worry about yet" when there is nothing to look at); device cards with
-   friendly names ("This computer", "Router", "Camera", "Unknown device"),
-   a "This device" chip on the machine running Guardian, and per-service rows
-   with a plain title, one-sentence why, and a chip ("AI", "Needs attention",
-   "Info"). Technical details (address, port, evidence, banner, path, extra
-   fields) live behind a collapsed **Show technical details** disclosure.
+1. **Welcome** — brand "Guardian" with doorway mark and a "Dark mode" /
+   "Light mode" theme toggle; h1 "See what your home shows the internet.";
+   lead "Guardian checks the devices on your Wi-Fi and the router they use.
+   If something inside can be reached from outside, it tells you in plain
+   words."; checkbox "I own this network or have permission to check it."
+   (primary button disabled until ticked); primary button **Check my
+   network**; "What happens when you press the button" numbered list:
+   1. "Guardian looks at your Wi-Fi. It finds the devices connected to it and
+   checks what is running on them, including AI servers."
+   2. "It checks your router. Some routers quietly share ports with the
+   internet. Guardian reads the list of shared ports."
+   3. "It looks in from outside. A small probe service tells Guardian whether
+   any of those ports answer from the internet. Only port numbers are sent,
+   never files or device names."
+2. **Scanning** — h2 "Checking your network"; live progress line
+   ("Looking at your Wi-Fi…", "Found 5 devices…", …), a five-segment progress
+   track, and five steps ("Looking at your Wi-Fi", "Finding devices",
+   "Checking what's running on them", "Checking for AI servers", "Checking
+   what the internet can see") with done/active states.
+3. **Results** — verdict heading and subline (see SPEC-g002), "What the
+   internet can see" findings (g-002), then "Devices on your Wi-Fi" rows with
+   friendly names ("This computer", "Router", "Camera", "Unknown device"), a
+   "This device" tag, per-service plain title, why, category label ("AI
+   service", "Needs attention", "Info") and technical details (address, port,
+   evidence, banner, path, extra fields) behind a collapsed **Show technical
+   details** disclosure; **Check again** button.
 4. **Empty / error states** — "We couldn't find other devices. Make sure
-   you're connected to Wi-Fi." / "Something went wrong" + "We couldn't finish
-   the check. Please try again." + **Try again**. Footer: "Guardian runs only
-   on this computer. Nothing is uploaded."
+   you're connected to Wi-Fi." / "The check did not finish" + "Something
+   stopped Guardian before it could finish. Nothing was changed on your
+   network. Try the check again." + **Try again**. Footer: "Guardian runs on
+   this computer. The outside check sends only port numbers to a small probe
+   service. Files and device names stay here."
 
-Rules: no terminal, no jargon on screen, no raw JSON in primary UI, one
-obvious next action per screen, mouse-only must work.
+Visual rules live in DESIGN.md: bundled fonts (Bitter display, Atkinson
+Hyperlegible Next body), sage/paper/pine light theme with brick signal colour,
+working light/dark toggle, ruled findings ledger instead of cards and pills,
+no em dashes in UI copy, AA contrast, visible focus states.
 
 ## Dev-only launch
 

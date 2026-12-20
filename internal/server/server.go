@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"guardian/internal/discover"
 	"guardian/internal/model"
 	"guardian/ui"
 )
@@ -77,6 +78,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /style.css", s.handleAsset("style.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /app.js", s.handleAsset("app.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /fonts/{name}", s.handleFont)
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/scan", s.handleStartScan)
 	mux.HandleFunc("GET /api/scan/{id}", s.handleScanState)
@@ -118,6 +120,28 @@ func (s *Server) handleAsset(name, contentType string) http.HandlerFunc {
 	}
 }
 
+// allowedFonts is the fixed allow-list of bundled font files.
+var allowedFonts = map[string]bool{
+	"bitter-latin.woff2":        true,
+	"atkinson-next-latin.woff2": true,
+}
+
+func (s *Server) handleFont(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !allowedFonts[name] {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := fs.ReadFile(ui.Files, "fonts/"+name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "font/woff2")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write(data)
+}
+
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": s.cfg.Version})
 }
@@ -145,7 +169,7 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 	run := &runState{
 		id:       newScanID(),
 		status:   "running",
-		progress: &model.Progress{Step: 1, Total: 4, Label: "Looking at your Wi-Fi…"},
+		progress: &model.Progress{Step: 1, Total: discover.ScanSteps, Label: "Looking at your Wi-Fi…"},
 	}
 	s.current = run
 	s.mu.Unlock()

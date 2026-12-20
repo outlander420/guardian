@@ -112,7 +112,7 @@ func TestScannerDetectsServicesAndNamesCamera(t *testing.T) {
 		byIP[d.IP] = d
 	}
 	self := byIP["192.168.1.24"]
-	if len(self.Services) != 1 || self.Services[0].PlainTitle != "AI server — Ollama" || self.Services[0].Category != "ai" {
+	if len(self.Services) != 1 || self.Services[0].PlainTitle != "AI server (Ollama)" || self.Services[0].Category != "ai" {
 		t.Errorf("expected Ollama service on self, got %+v", self.Services)
 	}
 	cam := byIP["192.168.1.31"]

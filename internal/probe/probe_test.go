@@ -27,6 +27,7 @@ func TestCheckMapsResults(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"client_ip":  "203.0.113.10",
+			"nonce":      got.Nonce,
 			"checked_at": "2026-12-20T10:00:00Z",
 			"results": []map[string]any{
 				{"port": 554, "open": true},
@@ -97,6 +98,22 @@ func TestCheckErrors(t *testing.T) {
 	defer empty.Close()
 	if _, err := (&Client{BaseURL: empty.URL}).Check(context.Background(), []int{80}); err == nil {
 		t.Error("missing client_ip must fail")
+	}
+
+	echo := func(nonce string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"client_ip": "203.0.113.10", "nonce": nonce, "results": []any{}})
+		}
+	}
+	missing := httptest.NewServer(echo(""))
+	defer missing.Close()
+	if _, err := (&Client{BaseURL: missing.URL}).Check(context.Background(), []int{80}); err == nil || !strings.Contains(err.Error(), "did not match") {
+		t.Errorf("missing nonce echo must fail, got %v", err)
+	}
+	wrong := httptest.NewServer(echo("not-the-nonce"))
+	defer wrong.Close()
+	if _, err := (&Client{BaseURL: wrong.URL}).Check(context.Background(), []int{80}); err == nil || !strings.Contains(err.Error(), "did not match") {
+		t.Errorf("wrong nonce echo must fail, got %v", err)
 	}
 }
 

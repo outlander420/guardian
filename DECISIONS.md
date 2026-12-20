@@ -3,6 +3,31 @@
 Append-only decision log. Newest entry first. Format: context, decision,
 alternatives rejected, consequences, evidence.
 
+## D-G-004
+
+- Date: 2026-12-20
+- Status: Accepted
+- Context: D-G-001, VISION.md and AGENTS.md originally described
+  "HMAC-signed one-time tokens" for the external probe. A shared secret inside
+  an open-source client binary is public and adds no protection; the real
+  safety property is that the probe Worker only ever connects to the
+  requester's own public address (CF-Connecting-IP) and accepts no target
+  address. Verifier attempt 1 on g-002 flagged the docs/code mismatch.
+- Decision: The probe Worker probes only CF-Connecting-IP (never a
+  client-supplied address), caps ports at 20 and uses a 2s connect timeout.
+  The agent sends a random per-request nonce; the Worker echoes it and the
+  client rejects responses whose nonce does not match (request/response
+  binding, not a security boundary). This supersedes the signed-token wording
+  in D-G-001, VISION.md and AGENTS.md.
+- Alternatives rejected: shared HMAC secret in the open-source binary (not
+  secret); server-issued tokens (anyone can request one; no stronger than IP
+  binding); accounts (breaks the zero-cost, no-account promise).
+- Consequences: AGENTS.md constraint 2, VISION.md stack/risks, probe/README.md,
+  SPEC-g002 and feature_list g-002 wording updated to requester-IP-only plus
+  nonce echo; probe client rejects missing/wrong nonce echoes.
+- Evidence: internal/probe/probe.go, probe/worker.js, probe_test.go,
+  verifier g-002 attempt 1 issue 2.
+
 ## D-G-003
 
 - Date: 2026-12-20

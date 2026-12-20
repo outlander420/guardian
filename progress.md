@@ -12,15 +12,10 @@
   with plain-language problem cards, in_progress. Spec: `docs/SPEC-g002.md`.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  55 Go tests pass (discover 23, server 8, audit 21, probe 3; race clean),
-  7 python tool tests pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in
-  `~/.local/bin`).
-- GitHub: local repo has remote `origin git@github.com:outlander420/guardian.git`
-  (SSH auth works as outlander420); repo not created yet — `gh` is not logged
-  in, so creation needs `gh auth login` or a repo created on github.com.
-- Baseline (2026-12-20): `./init.sh` exits 0 — harness files present,
-  `feature_list.json` valid, Muse client unit tests pass; no Go module yet
-  (init phase, Go 1.27.5 toolchain installed at `~/.local/go1.27.5`).
+  Go tests pass (see latest session for counts; race clean), 7 python tool
+  tests pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
+- GitHub: repo live at https://github.com/outlander420/guardian (public,
+  AGPL-3.0, master pushed).
 - Build-time model: Muse at `http://192.168.224.245:8080/v1`, model
   `muse-glimmer-1.5-30b-uncensored` (temporary, build-time only). Client:
   `tools/muse.py`; smoke: `python3 tools/muse.py --check`.
@@ -167,3 +162,39 @@
   router UPnP only covered by httptest fake router (no physical router test
   yet); Windows gateway detection still empty; g-003 fix flow not built yet.
 - Next best step: verifier review of g-002, then g-003 (Fix it for me).
+
+### Session 005 — 2026-12-20 — UI redesign (DESIGN.md) + g-002 verifier fixes
+
+- Goal: Replace the first-pass UI (user feedback: looked like AI slop) with a
+  directed interface using the frontend-design + antislop skills; fix all
+  seven issues from g-002 verifier attempt 1.
+- Completed (UI):
+  - `DESIGN.md`: household safety notice direction, dials ENERGY 2 / RHYTHM 2
+    / MOTION 1, palette, type choices, layout, signature findings ledger.
+  - Bundled OFL fonts (Bitter 34 KB, Atkinson Hyperlegible Next 34 KB) served
+    from `/fonts` via allow-list; CSP unchanged.
+  - Rewrote `ui/index.html`, `ui/style.css`, `ui/app.js` in source: doorway
+    mark, theme toggle with persistence, open editorial welcome, consent
+    block, numbered explainer with honest probe privacy copy, 5-step scan
+    screen with progress track, verdict header + ruled findings ledger +
+    compact device rows, deduplicated technical details, custom line icons,
+    AA-checked contrast in light and dark (contrast-check.py).
+  - Removed em dashes from service plain titles ("AI server (Ollama)" etc.)
+    and updated fixtures/tests.
+- Completed (g-002 verifier attempt 1 fixes):
+  - Audit: mapping ports prioritized under the 20-port probe cap; unprobed or
+    missing-result mappings stay suspected (never silently dropped); tests
+    added for >20 mappings and missing probe result.
+  - D-G-004: probe is requester-IP-only + nonce echo (supersedes signed-token
+    wording); Worker echoes nonce; client verifies it; tests for missing/wrong
+    nonce; AGENTS/VISION/probe README/SPEC/feature text updated.
+  - Initial scan progress total now 5; check.note appended in the not-checked
+    branch; direct-exposure tech duplicates removed.
+- Verification run: ./init.sh exit 0; go test ./... (59 Go tests: discover 23,
+  server 9, audit 23, probe 3, cmd 1) + 7 python tool tests; go vet/gofmt/race
+  clean; browser L3 light + dark (welcome, scanning, results, findings,
+  devices, details, theme toggle, console clean); clean/not-configured fixture
+  states to be re-checked after final edits.
+- Evidence captured: feature_list.json g-002 (verifier attempt 2 pending).
+- Next best step: verifier attempt 2 on g-002, then mark passing and start
+  g-003 (Fix it for me).

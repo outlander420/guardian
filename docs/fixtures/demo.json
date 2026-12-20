@@ -5,7 +5,7 @@
     "interface": "wlan0",
     "local_ip": "192.168.1.24",
     "gateway": "192.168.1.1",
-    "public_ip": ""
+    "public_ip": "203.0.113.10"
   },
   "devices": [
     {
@@ -31,7 +31,7 @@
           "port": 11434,
           "protocol": "tcp",
           "name": "Ollama",
-          "plain_title": "AI server — Ollama",
+          "plain_title": "AI server (Ollama)",
           "category": "ai",
           "why": "This computer is running an AI service that can answer questions and use your files.",
           "risk": "high",
@@ -69,7 +69,7 @@
           "name": "RTSP camera",
           "plain_title": "Camera stream",
           "category": "risky",
-          "why": "Cameras often have weak passwords. If this stream can be reached from the internet, strangers could watch it.",
+          "why": "Cameras often have weak passwords, so a stream that is reachable from the internet can be watched by strangers.",
           "risk": "high",
           "evidence": "Camera stream answered",
           "tech": {
@@ -131,7 +131,7 @@
       "device_name": "This computer",
       "device_ip": "192.168.1.24",
       "service_name": "Ollama",
-      "plain_service": "AI server — Ollama",
+      "plain_service": "AI server (Ollama)",
       "internal_port": 11434,
       "external_port": 11434,
       "protocol": "tcp",
@@ -150,7 +150,7 @@
     {
       "id": "exp-tcp-554",
       "title": "Camera stream can be seen from the internet",
-      "why": "Cameras often have weak passwords. If this stream can be reached from the internet, strangers could watch it.",
+      "why": "Cameras often have weak passwords, so a stream that is reachable from the internet can be watched by strangers.",
       "severity": "high",
       "status": "confirmed",
       "device_name": "Camera",

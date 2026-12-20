@@ -4,18 +4,30 @@ Status: active (g-002). Builds on g-001 (`docs/SPEC-g001.md`). Scope: find
 what the internet can reach on the local network and show it as plain-language
 problem cards. Fixing them is g-003.
 
-## User flow additions
+## User flow additions (copy as of the DESIGN.md redesign)
 
 1. **Scanning** gains a fifth step: "Checking what the internet can see"
    (progress total = 5: steps 1-4 come from discovery, step 5 from the audit
-   pipeline).
-2. **Results** gain a "What the internet can see" block above the device list:
-   - Problem cards (worst first): plain title, one-sentence why, chip
-     ("Needs attention" = high, "Worth a look" = medium, "Info" = low), status
-     line ("Checked from the internet ✓" when confirmed, "Not double-checked
-     from outside" when suspected), and a collapsed **Show technical details**
-     disclosure (external port, inside address, device, service, evidence,
-     banner/path/extra).
+   pipeline; the initial API state also reports total 5).
+2. **Results** show a verdict header and subline:
+   - confirmed > 0 → heading "{n} problem(s) found"; subline "{d} device(s) on
+     your Wi-Fi · checked from the internet at HH:MM"
+   - else suspected > 0 → heading "{n} thing(s) to double-check"; subline
+     "{d} device(s) on your Wi-Fi · not checked from outside"
+   - else outside check ran → heading "Nothing can be seen from the
+     internet"; subline "{d} device(s) on your Wi-Fi · checked at HH:MM"
+   - else no devices → heading "No devices found"; subline "Make sure you're
+     connected to Wi-Fi and try again."
+   - else → heading "{d} device(s) on your Wi-Fi"; subline "The outside check
+     did not run this time."
+3. **"What the internet can see"** (ruled findings, worst first):
+   - Severity label: "Needs attention" (high, brick), "Worth a look" (medium,
+     amber), "Info" (low, muted), with a small square state marker.
+   - Plain title, one-sentence why, proof line "Checked from the internet"
+     (confirmed) or "Not double-checked from outside" (suspected), and a
+     collapsed **Show technical details** disclosure with deduplicated rows:
+     External port, Inside address, Device, Service, Evidence, Banner, Path,
+     and any extra router fields.
    - Titles: confirmed → "<subject> can be seen from the internet"; suspected
      → "<subject> may be seen from the internet". Subjects: "Camera stream",
      "AI server (Ollama)", "AI chat server (Open WebUI)", "AI gateway
@@ -23,28 +35,27 @@ problem cards. Fixing them is g-003.
      "AI agent gateway (OpenClaw)", "Device control page", other services use
      their plain title; unknown mappings → "Something on <device>" or
      "Something on your network".
-   - Nothing found and the outside check ran → all-clear line "Nothing on your
-     network can be seen from the internet."
+   - Nothing found and the outside check ran → all-clear panel "Nothing on
+     your network can be seen from the internet."
    - No outside check → muted note "We couldn't check from the internet this
-     time." (plus the check note when present, e.g. shared-address warning).
-3. **Summary line**:
-   - confirmed > 0 → "{n} problem(s) found · {d} device(s)"
-   - else suspected > 0 → "{n} thing(s) to double-check · {d} device(s)"
-   - else outside check ran → "{d} device(s) · Nothing can be seen from the internet"
-   - else the g-001 summary (AI services / things to look at).
+     time." with `external_check.note` appended when present (e.g.
+     shared-address warning).
 
 ## How exposure is decided
 
 - **Router port-forwards (UPnP IGD)**: enumerate `GetGenericPortMappingEntry`
   until the router returns error 713/714. Enabled mappings only.
 - **Outside check**: probe the caller's own public address on candidate ports
-  = mapped external ports ∪ risky/AI service ports found on the LAN (sorted,
-  deduped, capped at 20).
+  = mapped external ports first, then risky/AI service ports found on the LAN
+  (sorted, deduped, capped at 20). Mapping ports are prioritized so known
+  exposures are never displaced by service ports under the cap.
 - **Verdicts**:
   - Mapping + outside port answers → `confirmed` card ("can be seen").
-  - Mapping + outside check ran and port did not answer → no card.
+  - Mapping + outside port was probed and did not answer → no card.
   - Mapping + outside check not configured or failed → `suspected` card
     ("may be seen").
+  - Mapping + port was not probed (over the 20-port cap, or missing from the
+    probe response) → `suspected` card (never silently dropped).
   - Risky/AI service port answers from outside with no mapping (DMZ host,
     manual forward) → `confirmed` direct card, `fixable=false`.
   - If the router's WAN address differs from the address the probe saw, the
@@ -53,6 +64,11 @@ problem cards. Fixing them is g-003.
 - **NAT-PMP** (RFC 6886): the protocol cannot enumerate mappings, so it is
   implemented for the external address and for deleting a known mapping
   (used by g-003), not for discovery.
+- **Probe contract**: the Worker probes only `CF-Connecting-IP` (never a
+  client-supplied address), validates/dedupes/caps ports at 20 and times out
+  after 2s. The agent sends a random per-request nonce; the Worker echoes it
+  and the client rejects responses whose nonce is missing or different
+  (D-G-004; no shared secret).
 - **Safety**: probe candidates include only ports of services found on the
   local subnet; the Worker only probes the requester's own address.
 
