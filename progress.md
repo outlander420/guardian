@@ -48,8 +48,10 @@
   honest free/Pro boundary (D-G-009), 10-participant user-test script/notes
   template, Pages workflow, demo script. Real user tests and first tag release
   still pending.
-- Current highest-priority unfinished feature: exercise the tagged release
-  publish path (v0.1.0), then real user tests (g-006b).
+- First tagged release and Pages deployment are live: v0.1.0 published with
+  10 installers + SHA256SUMS (release run 50671853227 SUCCESS), landing page
+  at https://outlander420.github.io/guardian/ (Pages run 50672241421 SUCCESS).
+  Site/README updated to the real release. Next: real user tests (g-006b).
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
   129 Go tests pass (cmd 2, discover 23, server 23, audit 28, probe 3, fix
@@ -600,3 +602,10 @@
   with SHA-pinned actions; 10 participant slots; no new runtime deps.
 - Next: exercise the tagged release publish path, then real user tests
   (g-006b).
+
+### Session 026 — 2026-12-21 — release and landing page live
+
+- v0.1.0 release path exercised and successful; GitHub Pages deployment
+  successful. Release job needed GH_REPO because it runs without a checkout;
+  Pages needed one-time API enablement plus workflow enablement.
+- Next: real user tests (g-006b) and feedback loop.
