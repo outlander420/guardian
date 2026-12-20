@@ -10,8 +10,8 @@
 - Active project: yes — Guardian is the current workspace project.
 - Stage: g-001..g-004 passing (verifier PASS 2026-12-20). Specs:
   docs/SPEC-g001..g004.md; interface direction DESIGN.md (Braun Functionalism
-  in Operate mode, D-G-005; refreshed UI v4 with Barlow type and reading
-  display).
+  in Operate mode, D-G-005; UI v4 with Barlow type and reading display,
+  verifier attempt 5 PASS 2026-12-20).
 - Current highest-priority unfinished feature: `g-005` Native desktop
   packaging and installers (Windows/macOS/Linux) — not started.
 - Current blocker: none.
@@ -351,3 +351,11 @@
   label 44px (input 44x44), switch label 44px (input 46x44), display gradient
   rgb(39,45,41)->rgb(30,35,32), rescan border rgb(114,126,119), fix flow and
   watch toggle still work, console clean.
+
+### Session 010 — 2026-12-20 — UI v4 verified PASS
+
+- Independent verifier attempt 5: PASS. All four attempt-4 accessibility
+  issues fixed and reproduced in Chromium desktop + mobile; functional
+  lifecycle, fonts, CSP, contrast, docs and repo state pass.
+- HEAD d68850f pushed; g-004 remains passing; g-005 not started (awaiting
+  owner acceptance of UI v4).
