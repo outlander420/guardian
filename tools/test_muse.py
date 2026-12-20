@@ -13,7 +13,8 @@ import muse
 class _StubHandler(BaseHTTPRequestHandler):
     requests: list[dict] = []
     response: dict = {}
-    status: int = 200
+    responses_by_path: dict[str, dict] = {}
+    fail_times: int = 0
 
     def log_message(self, *args):  # keep test output quiet
         return
@@ -29,8 +30,15 @@ class _StubHandler(BaseHTTPRequestHandler):
                 "body": json.loads(body) if body else None,
             }
         )
-        payload = json.dumps(type(self).response).encode("utf-8")
-        self.send_response(type(self).status)
+        if type(self).fail_times > 0:
+            type(self).fail_times -= 1
+            payload = json.dumps({"error": "transient"}).encode("utf-8")
+            self.send_response(500)
+        else:
+            payload = json.dumps(
+                type(self).responses_by_path.get(self.path, type(self).response)
+            ).encode("utf-8")
+            self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
@@ -56,7 +64,8 @@ class MuseClientTest(unittest.TestCase):
 
     def setUp(self):
         _StubHandler.requests = []
-        _StubHandler.status = 200
+        _StubHandler.responses_by_path = {}
+        _StubHandler.fail_times = 0
 
     def test_list_models(self):
         _StubHandler.response = {"object": "list", "data": [{"id": "muse-glimmer-1.5-30b-uncensored"}]}
@@ -105,25 +114,53 @@ class MuseClientTest(unittest.TestCase):
         self.assertEqual(result.reasoning, "thinking...")
         self.assertEqual(result.finish_reason, "length")
 
-    def test_retries_then_raises(self):
+    def test_retries_until_success(self):
+        _StubHandler.response = {"object": "list", "data": []}
+        _StubHandler.fail_times = 1
         original = muse.time.sleep
         muse.time.sleep = lambda _: None
         try:
-            client = muse.MuseClient(base_url="http://127.0.0.1:1/v1", retries=1, timeout=1)
+            client = muse.MuseClient(base_url=self.base_url, retries=1)
+            self.assertEqual(client.list_models(), {"object": "list", "data": []})
+        finally:
+            muse.time.sleep = original
+        self.assertEqual(len(_StubHandler.requests), 2)
+
+    def test_retries_exhausted_raises(self):
+        _StubHandler.fail_times = 5
+        original = muse.time.sleep
+        muse.time.sleep = lambda _: None
+        try:
+            client = muse.MuseClient(base_url=self.base_url, retries=1)
             with self.assertRaises(muse.MuseError):
                 client.list_models()
         finally:
             muse.time.sleep = original
+        self.assertEqual(len(_StubHandler.requests), 2)
 
-    def test_cli_check_requires_non_empty_reply(self):
-        _StubHandler.response = {
-            "object": "list",
-            "data": [{"id": muse.DEFAULT_MODEL}],
-            "model": muse.DEFAULT_MODEL,
-            "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "MUSE_OK"}}],
+    def test_cli_check_calls_both_endpoints(self):
+        _StubHandler.responses_by_path = {
+            "/v1/models": {"object": "list", "data": [{"id": muse.DEFAULT_MODEL}]},
+            "/v1/chat/completions": {
+                "model": muse.DEFAULT_MODEL,
+                "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "MUSE_OK"}}],
+            },
         }
         code = muse.main(["--check", "--base-url", self.base_url])
         self.assertEqual(code, 0)
+        self.assertEqual([r["path"] for r in _StubHandler.requests], ["/v1/models", "/v1/chat/completions"])
+
+    def test_cli_check_fails_on_empty_reply(self):
+        _StubHandler.responses_by_path = {
+            "/v1/models": {"object": "list", "data": [{"id": muse.DEFAULT_MODEL}]},
+            "/v1/chat/completions": {
+                "model": muse.DEFAULT_MODEL,
+                "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "", "reasoning_content": ""}}],
+            },
+        }
+        code = muse.main(["--check", "--base-url", self.base_url])
+        self.assertEqual(code, 1)
+        self.assertEqual([r["path"] for r in _StubHandler.requests], ["/v1/models", "/v1/chat/completions"])
 
 
 if __name__ == "__main__":

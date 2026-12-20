@@ -30,7 +30,9 @@ alternatives rejected, consequences, evidence.
   always-on host (laptop, Raspberry Pi); auto-fix limited to UPnP/NAT-PMP
   first with guided fixes otherwise; external probe bounded by free-tier
   Worker limits; product name is a working title.
-- Evidence: `docs/VISION.md`; Dec 2026 landscape research (exposed OpenClaw
-  instances 42k–135k reported; OSS pieces lastpatch, wanhound,
-  internet-monitor, netcheck; no consumer outcome agent found); user message
-  2026-12-20.
+- Evidence: `docs/VISION.md`; Dec 2026 search-level landscape research —
+  exposed OpenClaw instances reported as 42,665 (`clawctl.com`) and 135,000+
+  (`myopenclaw.cloud`), secondary sources; OSS pieces
+  `github.com/Enigmacker/lastpatch`, `github.com/playwjj/wanhound`,
+  `github.com/qmmughal/internet-monitor`, `github.com/R167/netcheck`; no
+  consumer outcome agent found; user message 2026-12-20.

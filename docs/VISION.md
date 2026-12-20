@@ -67,8 +67,12 @@ then covers every home and small office.
 - Fing / router apps: device inventory, not external exposure fixing.
 - Firewalla / Eero Plus: hardware or ecosystem-locked subscriptions.
 - Shodan / Censys: raw internet scans, not personal and not fixable.
-- Scattered OSS: lastpatch, wanhound, internet-monitor, netcheck — scripts
-  and partial checks, not an outcome agent.
+- Scattered OSS: lastpatch (`github.com/Enigmacker/lastpatch`), wanhound
+  (`github.com/playwjj/wanhound`), internet-monitor
+  (`github.com/qmmughal/internet-monitor`), netcheck
+  (`github.com/R167/netcheck`) — scripts and partial checks, not an outcome
+  agent. Exposed-OpenClaw counts (42,665 at `clawctl.com`; 135,000+ at
+  `myopenclaw.cloud`) are secondary reports, treated as directional.
 - No one owns "autonomous home exposure agent".
 
 ## MVP (first shippable slice)
