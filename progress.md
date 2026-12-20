@@ -12,7 +12,9 @@
   docs/SPEC-g001..g004.md; interface direction DESIGN.md (Braun Functionalism
   in Operate mode, D-G-005; UI v5 with Schibsted Grotesk + IBM Plex Mono,
   flat matte cool grey-green palette, ruled report layout and readout motion;
-  verifier attempt 6 PASS 2026-12-20).
+  verifier attempt 6 PASS 2026-12-20; UI v6 split results header
+  Subframe-assisted; desktop autostart + native shell/installers CI-verified
+  pending verifier).
 - Current highest-priority unfinished feature: `g-005` Native desktop
   packaging and installers (Windows/macOS/Linux) — not started.
 - Current blocker: none.
@@ -412,3 +414,27 @@
 - Verification: 101 Go tests + 7 tool tests, race/vet/gofmt clean,
   ./init.sh exit 0; browser L3 results split header, fix, undo, watch clean.
 - Next: g-005 native shell (webview + tray), release CI, installers, smoke.
+
+### Session 014 — 2026-12-20 — Subframe UI v6 + g-005 native shell/installers
+
+- Subframe: project 9c6a3254975d (Guardian, empty), imported UI tokens as
+  theme tokens, built "Results — split readout" page; screenshot compared and
+  split results header adopted in vanilla UI (compact graphite readout tile +
+  oversized editorial verdict, dynamic caption/heading/summary, figure roll
+  from previous value, hover gated to @media (hover: hover)); DESIGN/PRODUCT
+  updated; browser L3 clean.
+- g-005: internal/autostart (Linux/macOS/Windows + tests), server
+  /api/desktop + /api/autostart + tests, hidden UI start-at-login row;
+  internal/desktop native shell (GopeedLab/webview_go pinned + fyne systray,
+  tray menu, per-OS focus helper, --smoke page-load self-test); cmd/guardian
+  build-tagged desktop present path; packaging for Linux (nfpm deb/rpm +
+  tar.gz), macOS (.app + ad-hoc codesign + dmg), Windows (NSIS per-user);
+  release.yml 6-target matrix + smoke + artifacts; ci.yml baseline.
+- CI: release run 50658649574 SUCCESS (linux amd64/arm64, macos arm64/amd64,
+  windows amd64/arm64; smoke passed linux/macos/windows x64; arm64 PE
+  verified; 10 artifacts); ci run 50659255126 triggered. Artifacts downloaded
+  and inspected locally. DECISIONS D-G-006/D-G-007, SPEC-g005, README manual
+  smoke checklist.
+- Local: 103 Go tests + 7 tool tests, race/vet/gofmt clean, ./init.sh exit 0.
+- Next: independent verifier for g-005 + UI v6; fix anything flagged; mark
+  g-005 passing; then owner review / g-006 launch kit.

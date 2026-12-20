@@ -98,7 +98,7 @@ dependency), MSI/MSIX, Windows arm64 GUI smoke, and installer signing.
 
 ## Verification
 
-- `./init.sh` (101 Go tests incl. `internal/autostart` and server desktop
+- `./init.sh` (103 Go tests incl. `internal/autostart` and server desktop
   endpoints, 7 Python tool tests, gofmt, vet, race).
 - GitHub Actions run of `release.yml` (workflow_dispatch) builds all six
   targets, runs smoke on Linux/macOS/Windows x64, verifies DMG signature and
