@@ -1,0 +1,123 @@
+{
+  "scanned_at": "2026-12-20T10:00:00Z",
+  "duration_ms": 1840,
+  "network": {
+    "interface": "wlan0",
+    "local_ip": "192.168.1.24",
+    "gateway": "192.168.1.1",
+    "public_ip": ""
+  },
+  "devices": [
+    {
+      "id": "dev-192-168-1-1",
+      "name": "Router",
+      "kind": "router",
+      "ip": "192.168.1.1",
+      "mac": "a4:2b:8c:11:02:10",
+      "vendor": "",
+      "is_self": false,
+      "services": []
+    },
+    {
+      "id": "dev-192-168-1-24",
+      "name": "This computer",
+      "kind": "computer",
+      "ip": "192.168.1.24",
+      "mac": "3c:22:fb:9a:44:01",
+      "vendor": "",
+      "is_self": true,
+      "services": [
+        {
+          "port": 11434,
+          "protocol": "tcp",
+          "name": "Ollama",
+          "plain_title": "AI server — Ollama",
+          "category": "ai",
+          "why": "This computer is running an AI service. Next we'll check whether the internet can reach it.",
+          "risk": "high",
+          "evidence": "GET /api/tags returned a model list",
+          "tech": {
+            "banner": "HTTP 200",
+            "path": "/api/tags"
+          }
+        },
+        {
+          "port": 22,
+          "protocol": "tcp",
+          "name": "SSH",
+          "plain_title": "Remote login (SSH)",
+          "category": "info",
+          "why": "Remote login is switched on for this device. That is normal for computers you set up.",
+          "risk": "low",
+          "evidence": "SSH is switched on",
+          "tech": {}
+        }
+      ]
+    },
+    {
+      "id": "dev-192-168-1-31",
+      "name": "Camera",
+      "kind": "camera",
+      "ip": "192.168.1.31",
+      "mac": "b0:4e:26:71:aa:09",
+      "vendor": "",
+      "is_self": false,
+      "services": [
+        {
+          "port": 554,
+          "protocol": "tcp",
+          "name": "RTSP camera",
+          "plain_title": "Camera stream",
+          "category": "risky",
+          "why": "Cameras often have weak passwords. If this stream can be reached from the internet, strangers could watch it.",
+          "risk": "high",
+          "evidence": "Camera stream answered",
+          "tech": {
+            "banner": "RTSP/1.0 200 OK"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dev-192-168-1-40",
+      "name": "Unknown device",
+      "kind": "unknown",
+      "ip": "192.168.1.40",
+      "mac": "00:1a:79:5c:2d:11",
+      "vendor": "",
+      "is_self": false,
+      "services": [
+        {
+          "port": 80,
+          "protocol": "tcp",
+          "name": "Device admin page",
+          "plain_title": "Device control page",
+          "category": "risky",
+          "why": "This looks like a control page for a device. If it can be reached from the internet, someone could try to log in.",
+          "risk": "medium",
+          "evidence": "Login prompt (Basic auth)",
+          "tech": {
+            "banner": "HTTP 401",
+            "path": "/"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dev-192-168-1-52",
+      "name": "Unknown device",
+      "kind": "unknown",
+      "ip": "192.168.1.52",
+      "mac": "d8:3a:dd:0f:1c:77",
+      "vendor": "",
+      "is_self": false,
+      "services": []
+    }
+  ],
+  "summary": {
+    "device_count": 5,
+    "ai_count": 1,
+    "risky_count": 2,
+    "info_count": 1
+  }
+}

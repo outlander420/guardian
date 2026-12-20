@@ -1,0 +1,152 @@
+// Command guardian starts the local Guardian app (UI + API on 127.0.0.1).
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"guardian/internal/discover"
+	"guardian/internal/server"
+)
+
+const version = "0.1.0-dev"
+
+func main() {
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(args []string) int {
+	fs := flag.NewFlagSet("guardian", flag.ContinueOnError)
+	noOpen := fs.Bool("no-open", false, "do not open the browser automatically")
+	port := fs.Int("port", 8787, "local port on 127.0.0.1 (0 picks a free port)")
+	fixture := fs.String("fixture", "", "replay a saved scan result JSON instead of scanning the network")
+	openclawPorts := fs.String("openclaw-ports", "18789", "comma-separated ports to check for an OpenClaw gateway")
+	showVersion := fs.Bool("version", false, "print version and exit")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *showVersion {
+		fmt.Println("guardian", version)
+		return 0
+	}
+
+	var scanner server.Scanner
+	if *fixture != "" {
+		result, err := discover.LoadFixture(*fixture)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "guardian: %v\n", err)
+			return 1
+		}
+		scanner = &discover.FixtureScanner{Result: result, StepDelay: 300 * time.Millisecond}
+	} else {
+		scanner = &discover.Scanner{
+			Net:           discover.SystemSelfInfo{},
+			Neighbors:     discover.SystemNeighborSource{},
+			Prober:        discover.NetProber{},
+			OpenClawPorts: parsePorts(*openclawPorts),
+		}
+	}
+
+	token := server.RandomToken()
+	srv := server.New(server.Config{Version: version, Token: token, Scanner: scanner})
+
+	ln, actualPort, err := listenLocal(*port)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "guardian: cannot listen on 127.0.0.1: %v\n", err)
+		return 1
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d", actualPort)
+
+	httpServer := &http.Server{
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- httpServer.Serve(ln)
+	}()
+
+	fmt.Printf("Guardian %s is running at %s\n", version, url)
+	if !*noOpen {
+		openBrowser(url)
+	}
+
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = httpServer.Shutdown(shutdownCtx)
+		return 0
+	case err := <-errCh:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			fmt.Fprintf(os.Stderr, "guardian: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+}
+
+func parsePorts(raw string) []int {
+	var ports []int
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 1 || n > 65535 {
+			continue
+		}
+		ports = append(ports, n)
+	}
+	return ports
+}
+
+// listenLocal binds 127.0.0.1, trying the next few ports when the default is busy.
+func listenLocal(port int) (net.Listener, int, error) {
+	if port == 0 {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return nil, 0, err
+		}
+		return ln, ln.Addr().(*net.TCPAddr).Port, nil
+	}
+	var lastErr error
+	for candidate := port; candidate < port+10 && candidate <= 65535; candidate++ {
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", candidate))
+		if err == nil {
+			return ln, candidate, nil
+		}
+		lastErr = err
+	}
+	return nil, 0, lastErr
+}
+
+func openBrowser(url string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", url)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	_ = cmd.Start()
+}

@@ -6,21 +6,29 @@ verification (internet reachability) is g-002 and is **not** claimed here.
 
 ## User flow (exact copy)
 
-1. **Welcome** — title "Guardian"; line "Check your home network for anything
-   that shouldn't be open."; primary button **Check my network**; checkbox
-   "I own this network or have permission to check it." (button disabled until
-   ticked); small link "How this works".
-2. **Scanning** — spinner + live plain progress lines: "Looking at your
-   Wi-Fi…", "Found 9 devices…", "Checking what's running on them…",
-   "Checking for AI servers…".
-3. **Results** — header "Here's what's on your network"; summary "9 devices ·
-   1 AI service · 1 thing to look at"; device cards with friendly names
-   ("This computer", "Router", "Camera", "Unknown device") and service cards
+1. **Welcome** — brand "Guardian"; h1 "Check your home network"; lead
+   "See what's on your Wi-Fi and whether anything shouldn't be open.";
+   checkbox "I own this network or have permission to check it." (primary
+   button disabled until ticked); primary button **Check my network**;
+   details "How this works" with three plain steps ("Guardian looks at the
+   devices connected to your Wi-Fi." / "It checks what's running on them,
+   including AI servers." / "Nothing leaves this computer.").
+2. **Scanning** — h2 "Checking your network…"; four steps ("Looking at your
+   Wi-Fi", "Finding devices", "Checking what's running on them", "Checking
+   for AI servers") with done/active states and a live progress line
+   ("Looking at your Wi-Fi…", "Found 5 devices…", …).
+3. **Results** — h2 "Here's what's on your network"; summary line
+   ("5 devices · 1 AI service · 2 things to look at", or "… · Nothing to
+   worry about yet" when there is nothing to look at); device cards with
+   friendly names ("This computer", "Router", "Camera", "Unknown device"),
+   a "This device" chip on the machine running Guardian, and per-service rows
    with a plain title, one-sentence why, and a chip ("AI", "Needs attention",
-   "Info"). Technical details (IP, port, protocol, evidence, banner) live
-   behind a collapsed **Show technical details** disclosure.
+   "Info"). Technical details (address, port, evidence, banner, path, extra
+   fields) live behind a collapsed **Show technical details** disclosure.
 4. **Empty / error states** — "We couldn't find other devices. Make sure
-   you're connected to Wi-Fi." / "Something went wrong. Try again."
+   you're connected to Wi-Fi." / "Something went wrong" + "We couldn't finish
+   the check. Please try again." + **Try again**. Footer: "Guardian runs only
+   on this computer. Nothing is uploaded."
 
 Rules: no terminal, no jargon on screen, no raw JSON in primary UI, one
 obvious next action per screen, mouse-only must work.

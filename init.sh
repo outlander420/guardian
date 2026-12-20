@@ -36,5 +36,5 @@ if [ -f tools/test_muse.py ]; then
 fi
 
 echo "==> Startup command"
-printf '    go run ./cmd/guardian scan\n'
+printf '    go run ./cmd/guardian --no-open   (or --fixture docs/fixtures/demo.json for the demo)\n'
 echo "==> Baseline OK"

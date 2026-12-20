@@ -3,6 +3,25 @@
 Append-only decision log. Newest entry first. Format: context, decision,
 alternatives rejected, consequences, evidence.
 
+## D-G-003
+
+- Date: 2026-12-20
+- Status: Accepted
+- Context: The project needs a public open-source license before the first
+  GitHub push (open-core model; free core must stay open, competitors should
+  not be able to ship closed hosted forks).
+- Decision: License the project AGPL-3.0 (`LICENSE` fetched from the GitHub
+  license API, SPDX `AGPL-3.0`). Revisit only before the first public launch
+  if a permissive license is preferred; after launch it needs contributor
+  consent.
+- Alternatives rejected: MIT/Apache-2.0 (allows closed hosted forks of the
+  free core); no license (not open source).
+- Consequences: Every distributed modified version must stay AGPL; the
+  offline Pro license keys (g-007) live in clearly separated Pro features
+  while the core stays free.
+- Evidence: `guardian/LICENSE`; `docs/VISION.md` "Who pays"; user request to
+  create a public GitHub repo (2026-12-20).
+
 ## D-G-002
 
 - Date: 2026-12-20

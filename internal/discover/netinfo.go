@@ -1,0 +1,132 @@
+package discover
+
+import (
+	"context"
+	"errors"
+	"net"
+	"os/exec"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// NetInfo describes the network this machine is attached to.
+type NetInfo struct {
+	Interface string
+	LocalIP   string
+	Gateway   string
+}
+
+// SelfInfo reports the current machine's network attachment.
+type SelfInfo interface {
+	Current() (NetInfo, error)
+}
+
+// SystemSelfInfo reads real interfaces and the default gateway.
+type SystemSelfInfo struct {
+	GOOS string
+}
+
+// Current finds the first non-loopback IPv4 interface and the default gateway.
+func (s SystemSelfInfo) Current() (NetInfo, error) {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return NetInfo{}, err
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip4 := ipNet.IP.To4()
+			if ip4 == nil || !IsLocalIP(ip4) {
+				continue
+			}
+			goos := s.GOOS
+			if goos == "" {
+				goos = runtime.GOOS
+			}
+			return NetInfo{
+				Interface: iface.Name,
+				LocalIP:   ip4.String(),
+				Gateway:   detectGateway(goos),
+			}, nil
+		}
+	}
+	return NetInfo{}, errors.New("no local network interface found")
+}
+
+// IsLocalIP reports whether ip is a private or link-local address that is
+// safe to probe on the user's own network. Public IPs are never probed.
+func IsLocalIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	if ip4 := ip.To4(); ip4 != nil {
+		ip = ip4
+	}
+	if ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() {
+		return false
+	}
+	return ip.IsPrivate() || ip.IsLinkLocalUnicast()
+}
+
+// IsLocalIPString is the string form used by the scanner safety checks.
+func IsLocalIPString(raw string) bool {
+	return IsLocalIP(net.ParseIP(strings.TrimSpace(raw)))
+}
+
+func detectGateway(goos string) string {
+	switch goos {
+	case "linux":
+		return linuxGateway()
+	case "darwin":
+		return darwinGateway()
+	default:
+		return ""
+	}
+}
+
+func linuxGateway() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ip", "route", "show", "default").Output()
+	if err != nil {
+		return ""
+	}
+	// default via 192.168.1.1 dev wlan0 proto dhcp ...
+	fields := strings.Fields(string(out))
+	for i := 0; i < len(fields)-1; i++ {
+		if fields[i] == "via" && validIPv4(fields[i+1]) {
+			return fields[i+1]
+		}
+	}
+	return ""
+}
+
+func darwinGateway() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "route", "-n", "get", "default").Output()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "gateway:") {
+			gw := strings.TrimSpace(strings.TrimPrefix(line, "gateway:"))
+			if validIPv4(gw) {
+				return gw
+			}
+		}
+	}
+	return ""
+}

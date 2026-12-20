@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="guardian-token" content="{{TOKEN}}">
+<title>Guardian</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 28 7v9c0 7.5-5 12.5-12 14C9 28.5 4 23.5 4 16V7l12-5Z' fill='%231d5fd6'/%3E%3Cpath d='m11 16 3.2 3.2L21.5 12' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main class="app">
+  <header class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 2 28 7v9c0 7.5-5 12.5-12 14C9 28.5 4 23.5 4 16V7l12-5Z" fill="currentColor" opacity=".15"/><path d="M16 2 28 7v9c0 7.5-5 12.5-12 14C9 28.5 4 23.5 4 16V7l12-5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m11 16 3.2 3.2L21.5 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="wordmark">Guardian</span>
+  </header>
+
+  <section id="screen-welcome" aria-labelledby="welcome-heading">
+    <h1 id="welcome-heading" tabindex="-1">Check your home network</h1>
+    <p class="lead">See what's on your Wi-Fi and whether anything shouldn't be open.</p>
+    <label class="consent"><input type="checkbox" id="consent"> <span>I own this network or have permission to check it.</span></label>
+    <button type="button" id="start-btn" class="primary" disabled>Check my network</button>
+    <details class="how">
+      <summary>How this works</summary>
+      <ol>
+        <li>Guardian looks at the devices connected to your Wi-Fi.</li>
+        <li>It checks what's running on them, including AI servers.</li>
+        <li>Nothing leaves this computer.</li>
+      </ol>
+    </details>
+  </section>
+
+  <section id="screen-scanning" hidden aria-labelledby="scanning-heading">
+    <h2 id="scanning-heading" tabindex="-1">Checking your network…</h2>
+    <p class="muted">This usually takes a little while. Please keep this window open.</p>
+    <ol class="steps">
+      <li data-step="1">Looking at your Wi-Fi</li>
+      <li data-step="2">Finding devices</li>
+      <li data-step="3">Checking what's running on them</li>
+      <li data-step="4">Checking for AI servers</li>
+    </ol>
+    <p id="progress-label" aria-live="polite"></p>
+  </section>
+
+  <section id="screen-results" hidden aria-labelledby="results-heading">
+    <h2 id="results-heading" tabindex="-1">Here's what's on your network</h2>
+    <p id="summary-line" class="summary"></p>
+    <div id="device-list"></div>
+    <button type="button" id="rescan-btn" class="primary">Check again</button>
+  </section>
+
+  <section id="screen-error" hidden aria-labelledby="error-heading">
+    <h2 id="error-heading" tabindex="-1">Something went wrong</h2>
+    <p>We couldn't finish the check. Please try again.</p>
+    <button type="button" id="retry-btn" class="primary">Try again</button>
+  </section>
+
+  <footer class="footer">Guardian runs only on this computer. Nothing is uploaded.</footer>
+</main>
+</body>
+</html>
