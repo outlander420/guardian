@@ -145,7 +145,12 @@
           "Router": "Home Router"
         }
       },
-      "fixable": true
+      "fixable": true,
+      "steps": [
+        "Open your router's settings page in a browser. The address is usually printed on the router.",
+        "Find Port forwarding or Virtual server, and remove the entry for port 11434.",
+        "Come back to Guardian and press Check again."
+      ]
     },
     {
       "id": "exp-tcp-554",
@@ -169,7 +174,12 @@
           "Router": "Home Router"
         }
       },
-      "fixable": true
+      "fixable": true,
+      "steps": [
+        "Open your router's settings page in a browser. The address is usually printed on the router.",
+        "Find Port forwarding or Virtual server, and remove the entry for port 554.",
+        "Come back to Guardian and press Check again."
+      ]
     }
   ],
   "external_check": {

@@ -4,45 +4,39 @@ Status: active (g-001). Scope: vertical slice from launch to a plain-language
 results screen covering LAN discovery + AI/risky service detection. Exposure
 verification (internet reachability) is g-002 and is **not** claimed here.
 
-## User flow (copy as of the DESIGN.md redesign)
+## User flow (copy as of the DESIGN.md v2 consumer-app UI)
 
-1. **Welcome** — brand "Guardian" with doorway mark and a "Dark mode" /
-   "Light mode" theme toggle; h1 "See what your home shows the internet.";
-   lead "Guardian checks the devices on your Wi-Fi and the router they use.
-   If something inside can be reached from outside, it tells you in plain
-   words."; checkbox "I own this network or have permission to check it."
-   (primary button disabled until ticked); primary button **Check my
-   network**; "What happens when you press the button" numbered list:
-   1. "Guardian looks at your Wi-Fi. It finds the devices connected to it and
-   checks what is running on them, including AI servers."
-   2. "It checks your router. Some routers quietly share ports with the
-   internet. Guardian reads the list of shared ports."
-   3. "It looks in from outside. A small probe service tells Guardian whether
-   any of those ports answer from the internet. Only port numbers and a random
-   code are sent, never files or device names."
-2. **Scanning** — h2 "Checking your network"; live progress line
-   ("Looking at your Wi-Fi…", "Found 5 devices…", …), a five-segment progress
-   track, and five steps ("Looking at your Wi-Fi", "Finding devices",
-   "Checking what's running on them", "Checking for AI servers", "Checking
-   what the internet can see") with done/active states.
-3. **Results** — verdict heading and subline (see SPEC-g002), "What the
-   internet can see" findings (g-002), then "Devices on your Wi-Fi" rows with
-   friendly names ("This computer", "Router", "Camera", "Unknown device"), a
-   "This device" tag, per-service plain title, why, category label ("AI
-   service", "Needs attention", "Info") and technical details (address, port,
-   evidence, banner, path, extra fields) behind a collapsed **Show technical
-   details** disclosure; **Check again** button.
+1. **Welcome** — app bar with blue shield mark, "Guardian" and a "Dark mode" /
+   "Light mode" toggle; blue app icon; h1 "Check your home network"; lead
+   "See which devices are on your Wi-Fi, what they are running, and whether
+   anything inside can be reached from the internet."; consent card with
+   checkbox "I own this network or have permission to check it." and primary
+   button **Check my network** (disabled until ticked); "What Guardian checks"
+   card with three icon rows: "Devices on your Wi-Fi" / "Shared ports on your
+   router" / "What the internet can see" ("A small probe service checks from
+   outside. Only port numbers and a random code are sent.").
+2. **Scanning** — one card with spinner, h2 "Checking your network", live
+   progress line ("Looking at your Wi-Fi…", "Found 5 devices…", …), a
+   five-segment progress track, and five steps ("Looking at your Wi-Fi",
+   "Finding devices", "Checking what's running on them", "Checking for AI
+   servers", "Checking what the internet can see") with done/active markers.
+3. **Results** — status card with icon, headline and subline (see SPEC-g002
+   and SPEC-g003), "Check again" button; "What the internet can see" finding
+   cards; optional "What I did" activity card; "Devices on your Wi-Fi" list
+   card with friendly names ("This computer", "Router", "Camera", "Unknown
+   device"), a "This device" badge, service rows with plain title, why,
+   category badge ("AI service", "Needs attention", "Info") and collapsed
+   **Technical details**; **Check again**.
 4. **Empty / error states** — "We couldn't find other devices. Make sure
-   you're connected to Wi-Fi." / "The check did not finish" + "Something
+   you're connected to Wi-Fi." / "The check didn't finish" + "Something
    stopped Guardian before it could finish. Nothing was changed on your
-   network. Try the check again." + **Try again**. Footer: "Guardian runs on
-   this computer. The outside check sends only port numbers and a random code
-   to a small probe service. Files and device names stay here."
+   network." + **Try again**. Footer: "Guardian runs on this computer. The
+   outside check sends only port numbers and a random code to a small probe
+   service. Files and device names stay here."
 
-Visual rules live in DESIGN.md: bundled fonts (Bitter display, Atkinson
-Hyperlegible Next body), sage/paper/pine light theme with brick signal colour,
-working light/dark toggle, ruled findings ledger instead of cards and pills,
-no em dashes in UI copy, AA contrast, visible focus states.
+Visual rules live in DESIGN.md: system font stack, cool-grey canvas, white
+cards, single blue accent, semantic green/amber/red states, working light/dark
+toggle, no em dashes in UI copy, AA contrast, visible focus states.
 
 ## Dev-only launch
 

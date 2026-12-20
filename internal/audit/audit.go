@@ -230,6 +230,7 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 			Evidence:     evidence,
 			Tech:         tech,
 			Fixable:      true,
+			Steps:        manualSteps(subject, m.ExternalPort, false),
 		})
 		coveredInternal[m.InternalClient+":"+fmt.Sprint(m.InternalPort)] = true
 	}
@@ -245,9 +246,10 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 				if !open[svc.Port] || coveredInternal[d.IP+":"+fmt.Sprint(svc.Port)] {
 					continue
 				}
+				directSubject := exposureSubject(&svc)
 				out = append(out, model.Exposure{
 					ID:           fmt.Sprintf("exp-direct-%s-%d", strings.ReplaceAll(d.IP, ".", "-"), svc.Port),
-					Title:        exposureSubject(&svc) + " can be seen from the internet",
+					Title:        directSubject + " can be seen from the internet",
 					Why:          svc.Why,
 					Severity:     svc.Risk,
 					Status:       model.ExposureConfirmed,
@@ -264,22 +266,46 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 						Path:   svc.Tech.Path,
 					},
 					Fixable: false,
+					Steps:   manualSteps(directSubject, svc.Port, true),
 				})
 			}
 		}
 	}
 
-	sort.SliceStable(out, func(i, j int) bool {
-		ri, rj := severityRank(out[i].Severity), severityRank(out[j].Severity)
-		if ri != rj {
-			return ri < rj
-		}
-		return out[i].Title < out[j].Title
-	})
+	SortExposures(out)
 	if out == nil {
 		out = []model.Exposure{}
 	}
 	return out
+}
+
+// SortExposures orders findings by severity (high first), then title.
+func SortExposures(list []model.Exposure) {
+	sort.SliceStable(list, func(i, j int) bool {
+		ri, rj := severityRank(list[i].Severity), severityRank(list[j].Severity)
+		if ri != rj {
+			return ri < rj
+		}
+		return list[i].Title < list[j].Title
+	})
+}
+
+// manualSteps gives plain-language instructions for closing an exposure by
+// hand (used as the primary path for non-fixable findings and as a fallback).
+func manualSteps(subject string, port int, direct bool) []string {
+	if direct {
+		return []string{
+			fmt.Sprintf("Stop %s, or set it so it only answers on this computer.", subject),
+			"Open your router's settings page in a browser. The address is usually printed on the router.",
+			fmt.Sprintf("Turn off DMZ, or remove any port forwarding that mentions port %d.", port),
+			"Come back to Guardian and press Check again.",
+		}
+	}
+	return []string{
+		"Open your router's settings page in a browser. The address is usually printed on the router.",
+		fmt.Sprintf("Find Port forwarding or Virtual server, and remove the entry for port %d.", port),
+		"Come back to Guardian and press Check again.",
+	}
 }
 
 func exposureWhy(svc *model.Service, status string) string {

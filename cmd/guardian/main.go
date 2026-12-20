@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 
 	"guardian/internal/audit"
 	"guardian/internal/discover"
+	"guardian/internal/fix"
 	"guardian/internal/probe"
 	"guardian/internal/server"
 )
@@ -36,6 +38,7 @@ func run(args []string) int {
 	fixture := fs.String("fixture", "", "replay a saved scan result JSON instead of scanning the network")
 	openclawPorts := fs.String("openclaw-ports", "18789", "comma-separated ports to check for an OpenClaw gateway")
 	probeURL := fs.String("probe-url", os.Getenv("GUARDIAN_PROBE_URL"), "external reachability probe URL (Cloudflare Worker); empty skips the outside check")
+	stateFile := fs.String("state-file", "", "where to keep the fix history (default: user config dir; fixture mode defaults to memory only)")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -46,6 +49,7 @@ func run(args []string) int {
 	}
 
 	var scanner server.Scanner
+	var fixer server.Fixer
 	if *fixture != "" {
 		result, err := discover.LoadFixture(*fixture)
 		if err != nil {
@@ -53,6 +57,13 @@ func run(args []string) int {
 			return 1
 		}
 		scanner = &discover.FixtureScanner{Result: result, StepDelay: 300 * time.Millisecond}
+		store := fix.NewMemoryStore()
+		if strings.TrimSpace(*stateFile) != "" {
+			if loaded, err := fix.NewStore(*stateFile); err == nil {
+				store = loaded
+			}
+		}
+		fixer = &fix.Simulated{Store: store}
 	} else {
 		base := &discover.Scanner{
 			Net:           discover.SystemSelfInfo{},
@@ -64,17 +75,20 @@ func run(args []string) int {
 		if strings.TrimSpace(*probeURL) != "" {
 			prober = &probe.Client{BaseURL: *probeURL}
 		}
-		scanner = &audit.Pipeline{
-			Base: base,
-			FindGateways: func(ctx context.Context) []audit.Gateway {
-				return audit.FindGateways(ctx, 2*time.Second)
-			},
-			Probe: prober,
+		findGateways := func(ctx context.Context) []audit.Gateway {
+			return audit.FindGateways(ctx, 2*time.Second)
 		}
+		scanner = &audit.Pipeline{Base: base, FindGateways: findGateways, Probe: prober}
+		store := historyStore(*stateFile)
+		var fixProber fix.Prober
+		if prober != nil {
+			fixProber = prober
+		}
+		fixer = &fix.Manager{Gateways: findGateways, Probe: fixProber, Store: store}
 	}
 
 	token := server.RandomToken()
-	srv := server.New(server.Config{Version: version, Token: token, Scanner: scanner})
+	srv := server.New(server.Config{Version: version, Token: token, Scanner: scanner, Fixer: fixer})
 
 	ln, actualPort, err := listenLocal(*port)
 	if err != nil {
@@ -117,6 +131,25 @@ func run(args []string) int {
 		}
 		return 0
 	}
+}
+
+// historyStore opens the persisted fix history, falling back to memory when
+// the file cannot be used.
+func historyStore(explicit string) *fix.Store {
+	path := strings.TrimSpace(explicit)
+	if path == "" {
+		if dir, err := os.UserConfigDir(); err == nil && dir != "" {
+			path = filepath.Join(dir, "guardian", "history.json")
+		}
+	}
+	if path == "" {
+		return fix.NewMemoryStore()
+	}
+	store, err := fix.NewStore(path)
+	if err != nil {
+		return fix.NewMemoryStore()
+	}
+	return store
 }
 
 func parsePorts(raw string) []int {

@@ -51,6 +51,8 @@ var indexRe = regexp.MustCompile(`<NewPortMappingIndex>(\d+)</NewPortMappingInde
 func newFakeRouter(t *testing.T) (*httptest.Server, *[]string) {
 	t.Helper()
 	var deleted []string
+	added := []string{}
+	_ = added
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/desc.xml":
@@ -79,6 +81,9 @@ func newFakeRouter(t *testing.T) (*httptest.Server, *[]string) {
 			case strings.Contains(text, "DeletePortMapping"):
 				deleted = append(deleted, text)
 				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:DeletePortMappingResponse xmlns:u="`+testServiceType+`"></u:DeletePortMappingResponse></s:Body></s:Envelope>`)
+			case strings.Contains(text, "AddPortMapping"):
+				added = append(added, text)
+				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:AddPortMappingResponse xmlns:u="`+testServiceType+`"></u:AddPortMappingResponse></s:Body></s:Envelope>`)
 			default:
 				http.Error(w, "unknown action", http.StatusBadRequest)
 			}
@@ -220,5 +225,43 @@ func TestParseDeviceDescriptionRelativeControlURL(t *testing.T) {
 	}
 	if gw.Name() != "Router" {
 		t.Errorf("unexpected name: %q", gw.Name())
+	}
+}
+
+func TestGatewayAddMappingSOAP(t *testing.T) {
+	var added string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/desc.xml":
+			fmt.Fprint(w, testDescription)
+		case "/ctl/IPConn":
+			body, _ := io.ReadAll(r.Body)
+			added = string(body)
+			fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:AddPortMappingResponse xmlns:u="`+testServiceType+`"></u:AddPortMappingResponse></s:Body></s:Envelope>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ts.Close()
+	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = gw.AddMapping(context.Background(), PortMapping{
+		ExternalPort: 554, Protocol: "tcp", InternalPort: 554,
+		InternalClient: "192.168.1.31", Description: "front & back camera", Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("add mapping: %v", err)
+	}
+	for _, want := range []string{
+		"<NewExternalPort>554</NewExternalPort>", "<NewProtocol>TCP</NewProtocol>",
+		"<NewInternalPort>554</NewInternalPort>", "<NewInternalClient>192.168.1.31</NewInternalClient>",
+		"<NewEnabled>1</NewEnabled>", "<NewPortMappingDescription>front &amp; back camera</NewPortMappingDescription>",
+		"<NewLeaseDuration>0</NewLeaseDuration>", "AddPortMapping",
+	} {
+		if !strings.Contains(added, want) {
+			t.Errorf("AddMapping body missing %q: %s", want, added)
+		}
 	}
 }

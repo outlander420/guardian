@@ -29,11 +29,13 @@ type PortMapping struct {
 	LeaseDuration  int
 }
 
-// Gateway is a router that can list its port-forwarding entries.
+// Gateway is a router that can list, remove and restore port-forwarding entries.
 type Gateway interface {
 	Name() string
 	ExternalIP(ctx context.Context) (string, error)
 	Mappings(ctx context.Context) ([]PortMapping, error)
+	DeleteMapping(ctx context.Context, protocol string, externalPort int) error
+	AddMapping(ctx context.Context, m PortMapping) error
 }
 
 // UPnPError is a SOAP fault returned by a router.
@@ -281,6 +283,29 @@ func (g *UPnPGateway) DeleteMapping(ctx context.Context, protocol string, extern
 		externalPort, strings.ToUpper(protocol),
 	)
 	_, err := g.soap(ctx, "DeletePortMapping", args)
+	return err
+}
+
+// AddMapping restores a port-forwarding entry (used by Undo).
+func (g *UPnPGateway) AddMapping(ctx context.Context, m PortMapping) error {
+	protocol := strings.ToUpper(m.Protocol)
+	if protocol != "UDP" {
+		protocol = "TCP"
+	}
+	lease := m.LeaseDuration
+	if lease < 0 {
+		lease = 0
+	}
+	args := fmt.Sprintf(
+		"<NewRemoteHost></NewRemoteHost><NewExternalPort>%d</NewExternalPort>"+
+			"<NewProtocol>%s</NewProtocol><NewInternalPort>%d</NewInternalPort>"+
+			"<NewInternalClient>%s</NewInternalClient><NewEnabled>1</NewEnabled>"+
+			"<NewPortMappingDescription>%s</NewPortMappingDescription>"+
+			"<NewLeaseDuration>%d</NewLeaseDuration>",
+		m.ExternalPort, protocol, m.InternalPort,
+		html.EscapeString(m.InternalClient), html.EscapeString(m.Description), lease,
+	)
+	_, err := g.soap(ctx, "AddPortMapping", args)
 	return err
 }
 

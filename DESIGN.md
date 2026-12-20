@@ -1,102 +1,98 @@
 # DESIGN.md — Guardian interface direction
 
-This is the design direction for Guardian's app window. It is a proposal by
-the build team for the product owner to confirm or override before launch.
+Direction for Guardian's app window. First version (editorial "notice") was
+rejected as too much of a design concept; this is the shipped direction: a
+mainstream consumer security app.
 
 ## Reading
 
-Reading this as: a home safety check app for non-technical households, in a
-printed household-safety-notice language, dial ENERGY 2 / RHYTHM 2 / MOTION 1.
+Reading this as: a household security companion app for everyday people, in
+the visual language of mainstream consumer apps (router, password manager,
+smart-home companion apps), dial ENERGY 2 / RHYTHM 1 / MOTION 1.
 
 ## Idea
 
-Guardian should feel like a careful inspector's written notice left on your
-kitchen table: calm, legible, plain-spoken, and specific. Not a hacker
-dashboard, not a SaaS landing page, not a dark "cyber" console.
+Guardian should look like an app a real product team ships: a calm cool-grey
+canvas, white cards with soft borders and 14px radius, one clear blue accent
+for actions, semantic green/amber/red only for states, and a system font
+stack. Familiar patterns, no gimmicks: a top app bar, a status card at the
+top of the results, a list of finding cards with a primary action, a device
+list card, and a "What I did" activity list.
 
-The one memorable device is the **findings ledger**: results are ruled entries
-on paper-like ground with a clear verdict line, a severity word, the plain
-sentence, and a short proof line. No floating cards, no glow, no pills.
+The goal is authenticity, not novelty. Someone should believe this is an
+installed consumer app they can trust with their home network.
 
 ## Dials
 
-- **ENERGY 2**: confident editorial headline and a clear verdict, kept quiet
+- **ENERGY 2**: a clear status card with an icon and one headline; quiet
   everywhere else.
-- **RHYTHM 2**: welcome is an open invitation with a numbered explanation;
-  results switch to a verdict header, a ruled findings ledger, and compact
-  device rows. Sections differ by what they carry.
-- **MOTION 1**: hover and focus transitions only; no ambient loops. The scan
-  screen communicates progress through real state (current step, progress
-  track), not perpetual animation.
+- **RHYTHM 1**: consistent app surfaces (cards on a grey canvas) with the
+  same spacing rhythm across screens.
+- **MOTION 1**: short color/transform transitions (150–200ms), button press
+  scale, and a spinner only while work is running. Respects reduced motion.
 
 ## Color
 
-Two themes, both checked against WCAG AA with the contrast checker.
-
 Light (default):
-- `--bg #E9EDE6` soft sage plaster ground
-- `--surface #FBFBF7` paper
-- `--ink #16201B` green-black text
-- `--muted #4C5B53` secondary text
-- `--rule #C6CFC7` hairline rules, `--rule-strong #6B7F74` control borders
-  (3.6:1 on the ground, meets the 3:1 non-text bar)
-- `--accent #1E5B45` pine green (primary action, focus, AI labels)
-- `--signal #A63A1F` brick red (needs attention)
-- `--caution #7A5600` dark amber (worth a look)
-- `--ok #1D6A47` deep green (checked and clear)
+- `--bg #F4F6F9` cool grey canvas
+- `--surface #FFFFFF` cards, `--surface-2 #F8FAFC` subtle rows
+- `--border #E2E8F0` hairline, `--border-strong #6B7A90` control borders (4:1+)
+- `--text #0F172A`, `--muted #475467`
+- `--primary #2563EB`, hover `#1D4ED8`, soft `#EFF6FF`
+- success `#067647` on `#ECFDF3`; warning `#B54708` on `#FFFAEB`;
+  danger `#B42318` on `#FEF3F2`
 
 Dark:
-- `--bg #111815`, `--surface #18221D`, `--ink #EDF1EC`, `--muted #A8B6AD`
-- `--rule #33443A`, `--accent #2F7A5B` (button) / `#7FC8A5` (labels, links)
-- `--signal #F08A6C`, `--caution #E0B052`, `--ok #7CD3A3`
+- `--bg #0B1220`, `--surface #111A2C`, `--surface-2 #16233A`
+- `--border #23324B`, `--border-strong #6E819C`
+- `--text #E6EDF7`, `--muted #98A6BA`
+- `--primary #2563EB` (white text), links/labels `#60A5FA`
+- success `#75E0A7` on `#10291F`; warning `#FEC84B` on `#2A1F0A`;
+  danger `#FDA29B` on `#2A1215`
 
-Why this palette: sage and paper read as household materials rather than a
-tech product; pine is the single working accent; brick appears only where
-something is actually wrong. No blue-purple gradients, no neon, no glow.
+All pairs were checked with the contrast checker (AA; non-text borders ≥3:1).
+Blue is the single action accent; green/amber/red appear only on real states.
 
 ## Typography
 
-- **Display: Bitter** (bundled, OFL). A sturdy slab serif with warmth: it
-  carries headlines and verdicts like a printed notice, and keeps a human
-  voice without looking like a luxury magazine.
-- **Body: Atkinson Hyperlegible Next** (bundled, OFL). Drawn for readers who
-  need maximum legibility. Guardian is for non-technical and low-vision users,
-  so the body face is a functional choice, not a style pick.
-- **Technical details: system monospace**, used only inside the collapsed
-  technical details disclosure.
+System UI stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+"Helvetica Neue", Arial, sans-serif`) with a compact scale: 32px page title,
+22px status headline, 17px card titles, 16px body, 14px secondary, 13px
+badges. Monospace only inside collapsed technical details. No web fonts, no
+external requests.
 
-Both fonts are bundled as latin-subset WOFF2 files (about 48 KB total) and
-served from the app itself; no external font CDN, no tracking.
+## Layout
 
-## Layout and signature
+- Top app bar: blue rounded-square shield mark + "Guardian", and a plain
+  "Dark mode" / "Light mode" toggle on the right.
+- Column max-width 680px, 20px gutters on phones, 24–32px on desktop.
+- Welcome: app mark, "Check your home network", short lead, consent + primary
+  button card, then a "What Guardian checks" card with three icon rows.
+- Scanning: one card with a spinner, live progress text, a five-segment
+  progress bar, and the five steps with done/active markers.
+- Results: status card (icon, headline, subline, "Check again"), then
+  "What the internet can see" finding cards (severity label, title,
+  verification badge, why, actions, optional steps panel, technical details),
+  optional "What I did" activity card with Undo, and a "Devices on your Wi-Fi"
+  list card.
+- Footer: one honest privacy sentence.
 
-- Single column, max-width 760px, generous margins, fluid type that holds at
-  360px wide and at 200% zoom.
-- Header: a small custom doorway mark (a door inside a frame with a handle)
-  plus the wordmark, and a plain text theme toggle ("Dark mode" / "Light
-  mode").
-- Welcome: headline, one plain paragraph, the consent line and primary button
-  together in a tinted block, then a numbered explanation of what will happen
-  (the order is real, so numbering carries information).
-- Scanning: heading, live progress sentence, a five-segment progress track,
-  and the five real steps. Done steps show a tick, the current step is bold.
-- Results: verdict heading and meta line; "What the internet can see" as
-  ruled findings; "Devices on your Wi-Fi" as compact rows with custom line
-  icons for computer, router, camera, and unknown; "Check again" at the end.
-- Footer: one honest privacy sentence: the outside check sends only port
-  numbers and a random code to a small probe service; files and device names
-  stay here.
+## Components and states
 
-## Icons and marks
-
-Custom, simple line drawings made for this app: a doorway mark, a monitor, a
-router, a camera, an unknown-device badge, and a tick. They describe real
-things in the UI; no sparkles, stars, robots, or generic icon-library look.
+- Buttons: 10px radius, 44px min height, blue primary with white text,
+  white secondary with border, pressed scale 0.98, visible focus ring.
+- Badges: small rounded pills for real states only ("Checked from the
+  internet", "Not double-checked from outside", "This device", "AI service",
+  "Needs attention", "Info").
+- Icons: one consistent 24px stroke set drawn for this app (shield-check,
+  wifi, router, monitor, camera, help, globe, alert, check, undo, close).
+- Fix feedback: a banner above the status card after Fix it for me / Undo,
+  with an Undo button when a fix succeeded; failures stay on the finding card
+  with a plain message and open the manual steps.
+- Empty, loading and error states each say what happened and what to do next.
 
 ## What is deliberately avoided
 
-- Dark-only "cyber" styling, blue-purple gradients, glow, glass, neon.
-- Pill buttons and pill chips; cards with large radii and soft shadows.
-- Colored left stripes, uppercase wide-tracked labels, emoji decoration.
-- Floating card grids where ruled entries read more clearly.
-- Any claim on screen that the product cannot back up.
+Blue-purple gradients, glow, glass, dark-only "cyber" styling, custom serif
+or display fonts, decorative left stripes, fake stats, fabricated quotes,
+em dashes in UI copy, and privacy claims the probe does not keep.

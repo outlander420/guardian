@@ -4,14 +4,14 @@ An autonomous security agent for your home and small-office network: it finds
 what is exposed to the internet, fixes it, verifies the fix from outside, and
 keeps watching.
 
-**Status:** g-002 — the guided app window plus exposure verdicts: finds
-router port-forwards (UPnP IGD), checks from the internet through a free
-Cloudflare Worker probe, and shows plain-language problem cards ("Camera
-stream can be seen from the internet"). One-click fixing is next (`g-003`).
+**Status:** g-003 — guided app window, exposure verdicts (router port-forwards
+via UPnP IGD plus a requester-IP-only probe), and **Fix it for me**: one-click
+close of risky mappings, outside re-check, Undo, and plain-language steps for
+what cannot be fixed automatically.
 
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
 - Interface direction: [`DESIGN.md`](DESIGN.md)
-- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md)
+- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
 
@@ -53,7 +53,8 @@ machine. The probe only ever checks the requester's own public address.
 - `internal/probe/` — external reachability probe client
 - `internal/server/` — local-only HTTP API and UI handlers
 - `internal/model/` — shared JSON contract
-- `ui/` — embedded vanilla HTML/CSS/JS interface + bundled OFL fonts (Bitter, Atkinson Hyperlegible Next)
+- `internal/fix/` — one-click fixes, outside verification, undo history
+- `ui/` — embedded vanilla HTML/CSS/JS interface (system fonts, no external assets)
 - `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (never shipped)
 - `docs/` — vision, specs, demo fixture

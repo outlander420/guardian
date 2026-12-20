@@ -70,6 +70,29 @@ type Exposure struct {
 	Evidence     string   `json:"evidence"`
 	Tech         TechInfo `json:"tech"`
 	Fixable      bool     `json:"fixable"`
+	Steps        []string `json:"steps,omitempty"`
+}
+
+// Action is one thing Guardian did to fix (or undo) an exposure.
+type Action struct {
+	ID             string    `json:"id"`
+	ExposureID     string    `json:"exposure_id"`
+	Subject        string    `json:"subject"`
+	Title          string    `json:"title"`
+	Detail         string    `json:"detail"`
+	Status         string    `json:"status"`
+	Verified       bool      `json:"verified"`
+	Method         string    `json:"method"`
+	At             time.Time `json:"at"`
+	Router         string    `json:"router,omitempty"`
+	ExternalPort   int       `json:"external_port,omitempty"`
+	InternalPort   int       `json:"internal_port,omitempty"`
+	Protocol       string    `json:"protocol,omitempty"`
+	InternalClient string    `json:"internal_client,omitempty"`
+	Description    string    `json:"description,omitempty"`
+	LeaseDuration  int       `json:"lease_duration,omitempty"`
+	Error          string    `json:"error,omitempty"`
+	Exposure       *Exposure `json:"exposure,omitempty"`
 }
 
 // ExternalCheck reports whether the outside reachability probe ran.
@@ -135,6 +158,14 @@ const (
 	CheckError         = "error"
 )
 
+// Action status values.
+const (
+	ActionFixed      = "fixed"
+	ActionUnverified = "unverified"
+	ActionFailed     = "failed"
+	ActionUndone     = "undone"
+)
+
 // Summarize counts devices and services by category.
 func Summarize(devices []Device) Summary {
 	s := Summary{DeviceCount: len(devices)}
@@ -160,6 +191,11 @@ func Normalize(r *Result) {
 	}
 	if r.Exposures == nil {
 		r.Exposures = []Exposure{}
+	}
+	for i := range r.Exposures {
+		if r.Exposures[i].Steps == nil {
+			r.Exposures[i].Steps = []string{}
+		}
 	}
 	if r.ExternalCheck.Status == "" {
 		r.ExternalCheck.Status = CheckNotConfigured

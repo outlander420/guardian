@@ -8,8 +8,9 @@
   (D-G-004); interface direction in `DESIGN.md`. GitHub repo live at
   https://github.com/outlander420/guardian (master pushed).
 - Active project: yes — Guardian is the current workspace project.
-- Current highest-priority unfinished feature: `g-003` Fix it for me
-  (one-click fix, proof, undo, guided router steps) — not started.
+- Current active feature: `g-003` Fix it for me (one-click fix, proof, undo,
+  guided router steps), implemented; awaiting independent verifier. Spec:
+  docs/SPEC-g003.md; interface direction DESIGN.md v2 (consumer app).
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
   Go tests pass (see latest session for counts; race clean), 7 python tool
@@ -203,3 +204,35 @@
 - Evidence captured: feature_list.json g-002 (passing).
 - Next best step: g-003 (Fix it for me: one-click fix, proof, undo, guided
   router steps).
+
+### Session 006 — 2026-12-20 — g-003 Fix it for me + UI direction v2
+
+- Goal: Build g-003 (one-click fix, outside proof, undo, guided steps) and
+  move the UI to a mainstream consumer-app look after user feedback that the
+  editorial direction still felt AI-generated ("more generic and authentic").
+- Completed:
+  - `internal/fix`: Manager (delete exact UPnP mapping → re-verify via probe →
+    action status fixed/unverified/failed; Undo restores mapping), Simulated
+    for fixture mode, JSON Store (0600 atomic writes).
+  - `internal/audit`: Gateway DeleteMapping/AddMapping (+ AddPortMapping
+    SOAP), manual Steps on every exposure, exported SortExposures.
+  - `internal/server`: POST /api/fix, POST /api/undo, GET /api/history;
+    token checks; result removal/restore + summary recalc.
+  - `cmd/guardian`: --state-file; fixture mode uses Simulated; real mode
+    wires Manager with gateway finder + probe.
+  - UI v2 per DESIGN.md: system fonts, cool-grey canvas, white cards, blue
+    accent, status card, finding cards with Fix it for me / Show me how,
+    steps panel, Technical details, What I did history with Undo, banner,
+    all-clear panel; bundled fonts and /fonts route removed.
+  - Docs: docs/SPEC-g003.md; SPEC-g001/g002 copy updated; README updated.
+- Verification run: ./init.sh exit 0; 73 Go tests (discover 23, server 12,
+  audit 24, probe 3, fix 10, cmd 1) + 7 tool tests; vet/gofmt/race clean;
+  browser L3 fixture: welcome → scan → results → Show me how → Fix it for me
+  (banner + 1 problem found + What I did) → Undo (2 problems found, Put back
+  row); dark theme; console clean.
+- Evidence captured: feature_list.json g-003 (verifier pending).
+- Known risks: real router Add/Delete SOAP only tested against httptest fake
+  router; Undo via NAT-PMP not wired; direct exposures remain manual steps;
+  mobile visual check still CSS-only.
+- Next best step: verifier review of g-003, then mark passing and start g-004
+  (Keep watch).

@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -14,7 +15,9 @@ import (
 	"sync"
 	"time"
 
+	"guardian/internal/audit"
 	"guardian/internal/discover"
+	"guardian/internal/fix"
 	"guardian/internal/model"
 	"guardian/ui"
 )
@@ -24,11 +27,19 @@ type Scanner interface {
 	Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error)
 }
 
+// Fixer closes exposures and keeps the undo history.
+type Fixer interface {
+	Fix(ctx context.Context, result *model.Result, exposureID string) (model.Action, error)
+	Undo(ctx context.Context, result *model.Result, actionID string) (model.Action, error)
+	History() []model.Action
+}
+
 // Config holds the server dependencies.
 type Config struct {
 	Version string
 	Token   string
 	Scanner Scanner
+	Fixer   Fixer
 	Timeout time.Duration // overall scan timeout; defaults to 3 minutes
 }
 
@@ -78,11 +89,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /style.css", s.handleAsset("style.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /app.js", s.handleAsset("app.js", "text/javascript; charset=utf-8"))
-	mux.HandleFunc("GET /fonts/{name}", s.handleFont)
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/scan", s.handleStartScan)
 	mux.HandleFunc("GET /api/scan/{id}", s.handleScanState)
 	mux.HandleFunc("GET /api/last", s.handleLast)
+	mux.HandleFunc("POST /api/fix", s.handleFix)
+	mux.HandleFunc("POST /api/undo", s.handleUndo)
+	mux.HandleFunc("GET /api/history", s.handleHistory)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -118,28 +131,6 @@ func (s *Server) handleAsset(name, contentType string) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(data)
 	}
-}
-
-// allowedFonts is the fixed allow-list of bundled font files.
-var allowedFonts = map[string]bool{
-	"bitter-latin.woff2":        true,
-	"atkinson-next-latin.woff2": true,
-}
-
-func (s *Server) handleFont(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	if !allowedFonts[name] {
-		http.NotFound(w, r)
-		return
-	}
-	data, err := fs.ReadFile(ui.Files, "fonts/"+name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "font/woff2")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
-	_, _ = w.Write(data)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -232,6 +223,133 @@ func (s *Server) handleLast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.last)
+}
+
+func removeExposure(result *model.Result, exposureID string) {
+	if result == nil {
+		return
+	}
+	kept := result.Exposures[:0]
+	for _, exp := range result.Exposures {
+		if exp.ID != exposureID {
+			kept = append(kept, exp)
+		}
+	}
+	result.Exposures = kept
+}
+
+func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.Fixer == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "fixing is not available"})
+		return
+	}
+	var body struct {
+		ExposureID string `json:"exposure_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || body.ExposureID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing exposure"})
+		return
+	}
+	s.mu.Lock()
+	result := s.last
+	s.mu.Unlock()
+	if result == nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Run a check first."})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	action, err := s.cfg.Fixer.Fix(ctx, result, body.ExposureID)
+	if err != nil {
+		switch {
+		case errors.Is(err, fix.ErrNotFound):
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "That finding is no longer part of the last check."})
+		case errors.Is(err, fix.ErrNotFixable):
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "This one needs a manual step."})
+		default:
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not close this one."})
+		}
+		return
+	}
+	s.mu.Lock()
+	if s.last != nil && (action.Status == model.ActionFixed || action.Status == model.ActionUnverified) {
+		removeExposure(s.last, action.ExposureID)
+		model.Normalize(s.last)
+	}
+	updated := s.last
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"action": action, "result": updated})
+}
+
+func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.Fixer == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "fixing is not available"})
+		return
+	}
+	var body struct {
+		ActionID string `json:"action_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || body.ActionID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing action"})
+		return
+	}
+	s.mu.Lock()
+	result := s.last
+	s.mu.Unlock()
+	if result == nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Run a check first."})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	action, err := s.cfg.Fixer.Undo(ctx, result, body.ActionID)
+	if err != nil {
+		switch {
+		case errors.Is(err, fix.ErrActionNotFound):
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "That change is no longer in the history."})
+		case errors.Is(err, fix.ErrNotUndoable):
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "That change cannot be put back."})
+		default:
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		}
+		return
+	}
+	s.mu.Lock()
+	if s.last != nil && action.Exposure != nil {
+		exists := false
+		for _, exp := range s.last.Exposures {
+			if exp.ID == action.Exposure.ID {
+				exists = true
+				break
+			}
+		}
+		if !exists {
+			s.last.Exposures = append(s.last.Exposures, *action.Exposure)
+			audit.SortExposures(s.last.Exposures)
+			model.Normalize(s.last)
+		}
+	}
+	updated := s.last
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"action": action, "result": updated})
+}
+
+func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
+	actions := []model.Action{}
+	if s.cfg.Fixer != nil {
+		if list := s.cfg.Fixer.History(); list != nil {
+			actions = list
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"actions": actions})
 }
 
 func newScanID() string {

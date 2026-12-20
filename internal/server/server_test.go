@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"guardian/internal/discover"
+	"guardian/internal/fix"
 	"guardian/internal/model"
 )
 
@@ -58,12 +59,14 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 	body := readAll(t, resp)
 	for _, want := range []string{
 		`name="guardian-token" content="test-token"`,
-		"See what your home shows the internet.",
+		"Check your home network",
 		"Check my network",
 		"I own this network or have permission to check it.",
+		"What Guardian checks",
 		"What the internet can see",
 		"Devices on your Wi-Fi",
 		"Checking what the internet can see",
+		"What I did",
 		"Guardian runs on this computer",
 		"port numbers and a random code",
 		"Dark mode",
@@ -103,10 +106,12 @@ func TestAssetsServe(t *testing.T) {
 	}
 	js := readAll(t, get(t, ts.URL+"/app.js", nil))
 	for _, want := range []string{
-		"Show technical details", "Needs attention", "Worth a look", "This device",
+		"Technical details", "Needs attention", "Worth a look", "This device",
 		"Nothing notable is running here.", "Checked from the internet",
 		"Not double-checked from outside", "Nothing on your network can be seen from the internet.",
 		"We couldn't check from the internet this time.", "AI service", "Dark mode", "Light mode",
+		"Fix it for me", "Show me how", "How to close it yourself", "Undo",
+		"Closing it…", "All clear",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js missing %q", want)
@@ -126,27 +131,6 @@ func TestAssetsServe(t *testing.T) {
 		}
 		if strings.Contains(line, "${") || strings.Contains(line, "device.") || strings.Contains(line, "service.") || strings.Contains(line, "exp.") {
 			t.Errorf("app.js assigns dynamic data via innerHTML: %s", strings.TrimSpace(line))
-		}
-	}
-	for name, contentType := range map[string]string{
-		"/fonts/bitter-latin.woff2":        "font/woff2",
-		"/fonts/atkinson-next-latin.woff2": "font/woff2",
-	} {
-		resp := get(t, ts.URL+name, nil)
-		if resp.StatusCode != http.StatusOK {
-			t.Errorf("GET %s status %d", name, resp.StatusCode)
-		}
-		if ct := resp.Header.Get("Content-Type"); ct != contentType {
-			t.Errorf("GET %s content-type %q", name, ct)
-		}
-		if len(readAll(t, resp)) < 1000 {
-			t.Errorf("GET %s body too small", name)
-		}
-	}
-	for _, path := range []string{"/fonts/unknown.woff2", "/fonts/..%2findex.html"} {
-		resp := get(t, ts.URL+path, nil)
-		if resp.StatusCode != http.StatusNotFound {
-			t.Errorf("GET %s: want 404, got %d", path, resp.StatusCode)
 		}
 	}
 }
@@ -371,4 +355,204 @@ func readAll(t *testing.T, resp *http.Response) string {
 		}
 	}
 	return sb.String()
+}
+
+func newFixServer(t *testing.T, result model.Result) *httptest.Server {
+	t.Helper()
+	srv := New(Config{
+		Version: "test",
+		Token:   "test-token",
+		Scanner: &discover.FixtureScanner{Result: result},
+		Fixer:   &fix.Simulated{},
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+func postJSON(t *testing.T, url, token string, body any) *http.Response {
+	t.Helper()
+	var reader *strings.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader = strings.NewReader(string(data))
+	} else {
+		reader = strings.NewReader("")
+	}
+	req, err := http.NewRequest(http.MethodPost, url, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("X-Guardian-Token", token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+	return resp
+}
+
+func waitDone(t *testing.T, baseURL, id string) model.ScanState {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		resp := get(t, baseURL+"/api/scan/"+id, nil)
+		var state model.ScanState
+		decode(t, resp, &state)
+		if state.Status == "done" || state.Status == "error" {
+			return state
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("scan did not finish in time")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+type fixResponse struct {
+	Action model.Action `json:"action"`
+	Result model.Result `json:"result"`
+}
+
+func TestFixUndoAndHistoryLifecycle(t *testing.T) {
+	demo, err := discover.LoadFixture("../../docs/fixtures/demo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := newFixServer(t, demo)
+	id := startScan(t, ts.URL)
+	if state := waitDone(t, ts.URL, id); state.Status != "done" {
+		t.Fatalf("scan failed: %+v", state)
+	}
+
+	// Fix requires the session token.
+	resp := postJSON(t, ts.URL+"/api/fix", "", map[string]string{"exposure_id": "exp-tcp-11434"})
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("POST /api/fix without token: want 401, got %d", resp.StatusCode)
+	}
+
+	// Fix the first finding.
+	resp = postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": "exp-tcp-11434"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /api/fix: want 200, got %d", resp.StatusCode)
+	}
+	var fixed fixResponse
+	decode(t, resp, &fixed)
+	if fixed.Action.Status != model.ActionFixed || !fixed.Action.Verified || fixed.Action.Title != "Closed AI server (Ollama)" {
+		t.Errorf("unexpected fix action: %+v", fixed.Action)
+	}
+	if fixed.Result.Summary.ExposureCount != 1 || len(fixed.Result.Exposures) != 1 || fixed.Result.Exposures[0].ID != "exp-tcp-554" {
+		t.Errorf("result should keep only the camera exposure: %+v", fixed.Result.Exposures)
+	}
+
+	// History lists the action.
+	resp = get(t, ts.URL+"/api/history", nil)
+	var history struct {
+		Actions []model.Action `json:"actions"`
+	}
+	decode(t, resp, &history)
+	if len(history.Actions) != 1 || history.Actions[0].ID != fixed.Action.ID || history.Actions[0].Status != model.ActionFixed {
+		t.Errorf("unexpected history: %+v", history.Actions)
+	}
+
+	// Undo puts the exposure back and updates history.
+	resp = postJSON(t, ts.URL+"/api/undo", "test-token", map[string]string{"action_id": fixed.Action.ID})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /api/undo: want 200, got %d", resp.StatusCode)
+	}
+	var undone fixResponse
+	decode(t, resp, &undone)
+	if undone.Action.Status != model.ActionUndone || undone.Action.Title != "Put back AI server (Ollama)" {
+		t.Errorf("unexpected undo action: %+v", undone.Action)
+	}
+	if undone.Result.Summary.ExposureCount != 2 || len(undone.Result.Exposures) != 2 {
+		t.Fatalf("undo should restore both exposures: %+v", undone.Result.Exposures)
+	}
+	if undone.Result.Exposures[0].ID != "exp-tcp-11434" || undone.Result.Exposures[1].ID != "exp-tcp-554" {
+		t.Errorf("restored exposures should be sorted: %+v", undone.Result.Exposures)
+	}
+
+	resp = get(t, ts.URL+"/api/history", nil)
+	decode(t, resp, &history)
+	if len(history.Actions) != 1 || history.Actions[0].Status != model.ActionUndone {
+		t.Errorf("history should show undone: %+v", history.Actions)
+	}
+
+	// Undoing again or undoing something unknown fails cleanly.
+	resp = postJSON(t, ts.URL+"/api/undo", "test-token", map[string]string{"action_id": fixed.Action.ID})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("second undo: want 400, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/undo", "test-token", map[string]string{"action_id": "nope"})
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown undo: want 404, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": "nope"})
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown fix: want 404, got %d", resp.StatusCode)
+	}
+}
+
+func TestFixNotFixableAndBeforeScan(t *testing.T) {
+	// Before any scan: conflict.
+	ts0 := newFixServer(t, model.Result{})
+	resp := postJSON(t, ts0.URL+"/api/fix", "test-token", map[string]string{"exposure_id": "x"})
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("fix before scan: want 409, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts0.URL+"/api/undo", "test-token", map[string]string{"action_id": "x"})
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("undo before scan: want 409, got %d", resp.StatusCode)
+	}
+
+	// A direct (non-fixable) finding needs a manual step.
+	res := model.Result{
+		Devices: []model.Device{{ID: "d1", Name: "Camera", Kind: "camera", IP: "192.168.1.31", Services: []model.Service{}}},
+		Exposures: []model.Exposure{{
+			ID: "exp-direct", Title: "Camera stream can be seen from the internet",
+			Why: "Cameras often have weak passwords.", Severity: model.RiskHigh,
+			Status: model.ExposureConfirmed, DeviceName: "Camera", DeviceIP: "192.168.1.31",
+			InternalPort: 554, ExternalPort: 554, Protocol: "tcp", Fixable: false,
+			Steps: []string{"Stop Camera stream, or set it so it only answers on this computer."},
+		}},
+	}
+	ts := newFixServer(t, res)
+	id := startScan(t, ts.URL)
+	if state := waitDone(t, ts.URL, id); state.Status != "done" {
+		t.Fatalf("scan failed: %+v", state)
+	}
+	resp = postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": "exp-direct"})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("fix non-fixable: want 400, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": ""})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("missing exposure id: want 400, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/undo", "", map[string]string{"action_id": "x"})
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("undo without token: want 401, got %d", resp.StatusCode)
+	}
+}
+
+func TestHistoryEmptyAndNoFixer(t *testing.T) {
+	_, ts := newTestServer(t, demoScanner(t))
+	resp := get(t, ts.URL+"/api/history", nil)
+	var history struct {
+		Actions []model.Action `json:"actions"`
+	}
+	decode(t, resp, &history)
+	if history.Actions == nil || len(history.Actions) != 0 {
+		t.Errorf("want empty actions array, got %+v", history.Actions)
+	}
+	resp = postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": "x"})
+	if resp.StatusCode != http.StatusNotImplemented {
+		t.Errorf("fix without fixer: want 501, got %d", resp.StatusCode)
+	}
 }

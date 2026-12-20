@@ -4,30 +4,32 @@ Status: active (g-002). Builds on g-001 (`docs/SPEC-g001.md`). Scope: find
 what the internet can reach on the local network and show it as plain-language
 problem cards. Fixing them is g-003.
 
-## User flow additions (copy as of the DESIGN.md redesign)
+## User flow additions (copy as of the DESIGN.md v2 consumer-app UI)
 
 1. **Scanning** gains a fifth step: "Checking what the internet can see"
    (progress total = 5: steps 1-4 come from discovery, step 5 from the audit
    pipeline; the initial API state also reports total 5).
-2. **Results** show a verdict header and subline:
-   - confirmed > 0 → heading "{n} problem(s) found"; subline "{d} device(s) on
-     your Wi-Fi · checked from the internet at HH:MM"
-   - else suspected > 0 → heading "{n} thing(s) to double-check"; subline
-     "{d} device(s) on your Wi-Fi · not checked from outside"
-   - else outside check ran → heading "Nothing can be seen from the
-     internet"; subline "{d} device(s) on your Wi-Fi · checked at HH:MM"
-   - else no devices → heading "No devices found"; subline "Make sure you're
-     connected to Wi-Fi and try again."
-   - else → heading "{d} device(s) on your Wi-Fi"; subline "The outside check
-     did not run this time."
-3. **"What the internet can see"** (ruled findings, worst first):
-   - Severity label: "Needs attention" (high, brick), "Worth a look" (medium,
-     amber), "Info" (low, muted), with a small square state marker.
-   - Plain title, one-sentence why, proof line "Checked from the internet"
-     (confirmed) or "Not double-checked from outside" (suspected), and a
-     collapsed **Show technical details** disclosure with deduplicated rows:
-     External port, Inside address, Device, Service, Evidence, Banner, Path,
-     and any extra router fields.
+2. **Results** show a status card with icon, headline and subline:
+   - confirmed > 0 → danger icon, heading "{n} problem(s) found"; subline
+     "{d} device(s) on your Wi-Fi · checked from the internet at HH:MM"
+   - else suspected > 0 → warning icon, heading "{n} thing(s) to
+     double-check"; subline "{d} device(s) on your Wi-Fi · not checked from
+     outside"
+   - else outside check ran → success icon, heading "All clear"; subline
+     "{d} device(s) on your Wi-Fi · nothing can be seen from the internet"
+   - else no devices → neutral icon, heading "No devices found"; subline
+     "Make sure you're connected to Wi-Fi and try again."
+   - else → neutral icon, heading "{d} device(s) on your Wi-Fi"; subline "The
+     outside check did not run this time."
+3. **"What the internet can see"** finding cards (worst first):
+   - Severity label above the title: "Needs attention" (high, red), "Worth a
+     look" (medium, amber), "Info" (low, muted), with a matching alert icon
+     tile.
+   - Plain title, verification badge "Checked from the internet" (green) or
+     "Not double-checked from outside" (amber), one-sentence why, action
+     buttons (see SPEC-g003), and a collapsed **Technical details**
+     disclosure with deduplicated rows: External port, Inside address,
+     Device, Service, Evidence, Banner, Path, and any extra router fields.
    - Titles: confirmed → "<subject> can be seen from the internet"; suspected
      → "<subject> may be seen from the internet". Subjects: "Camera stream",
      "AI server (Ollama)", "AI chat server (Open WebUI)", "AI gateway
@@ -35,8 +37,8 @@ problem cards. Fixing them is g-003.
      "AI agent gateway (OpenClaw)", "Device control page", other services use
      their plain title; unknown mappings → "Something on <device>" or
      "Something on your network".
-   - Nothing found and the outside check ran → all-clear panel "Nothing on
-     your network can be seen from the internet."
+   - Nothing found and the outside check ran → green panel "Nothing on your
+     network can be seen from the internet."
    - No outside check → muted note "We couldn't check from the internet this
      time." with `external_check.note` appended when present (e.g.
      shared-address warning).

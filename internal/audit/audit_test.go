@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,20 @@ type fakeGateway struct {
 	mapErr    error
 	extIPErr  error
 	extIPCall int
+	deleted   []string
+	added     []PortMapping
+	delErr    error
+	addErr    error
+}
+
+func (g *fakeGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int) error {
+	g.deleted = append(g.deleted, protocol+":"+fmt.Sprint(externalPort))
+	return g.delErr
+}
+
+func (g *fakeGateway) AddMapping(ctx context.Context, m PortMapping) error {
+	g.added = append(g.added, m)
+	return g.addErr
 }
 
 func (g *fakeGateway) Name() string {
@@ -116,6 +131,9 @@ func TestAuditConfirmedMappingExposures(t *testing.T) {
 	if cam.Why != "Cameras often have weak passwords." {
 		t.Errorf("unexpected confirmed why: %q", cam.Why)
 	}
+	if len(cam.Steps) != 3 || !strings.Contains(cam.Steps[1], "port 554") {
+		t.Errorf("unexpected manual steps: %+v", cam.Steps)
+	}
 	if res.ExternalCheck.Status != model.CheckChecked || res.ExternalCheck.PublicIP != "203.0.113.10" {
 		t.Errorf("unexpected external check: %+v", res.ExternalCheck)
 	}
@@ -203,6 +221,9 @@ func TestAuditDirectExposureWhenProbeOpen(t *testing.T) {
 	}
 	if cam.DeviceName != "Camera" || cam.DeviceIP != "192.168.1.31" || cam.InternalPort != 554 || cam.ExternalPort != 554 {
 		t.Errorf("unexpected direct exposure fields: %+v", cam)
+	}
+	if len(cam.Steps) != 4 || !strings.Contains(cam.Steps[0], "Stop Camera stream") || !strings.Contains(cam.Steps[2], "DMZ") {
+		t.Errorf("unexpected direct manual steps: %+v", cam.Steps)
 	}
 	admin, ok := byTitle["Device control page can be seen from the internet"]
 	if !ok || admin.Severity != model.RiskMedium {
