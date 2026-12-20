@@ -262,6 +262,7 @@ jobs:
       - name: Add checksums and publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           (cd dist && sha256sum Guardian-* > SHA256SUMS)
