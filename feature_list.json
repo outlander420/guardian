@@ -81,13 +81,19 @@
       "area": "mvp",
       "title": "Keep watch: background guardian, plain notifications, history",
       "user_visible_behavior": "A 'Keep watching' switch keeps Guardian running in the background, re-scans on a schedule, auto-fixes per policy, sends plain-language notifications, and records every action in a 'What I did' history with undo.",
-      "status": "not_started",
+      "status": "in_progress",
       "verification": [
         "go test ./internal/watch/...",
         "fake clock + fixture scans exercise diff, policy, notification and history"
       ],
-      "evidence": [],
-      "notes": "Pro feature after a 14-day trial; core find/fix/verify stays free."
+      "evidence": [
+        "2026-12-20: Implemented g-004 — model Notification + WatchStatus; internal/watch Watcher (Start with seed baseline + ticker, Stop, Status, RunOnce: diff vs previous check, auto-fix new fixable exposures through the g-003 fixer, alerts for fixed/unverified/failed/non-fixable/resolved/scan-error, newest-20 notifications, onResult callback); internal/notify Webhook (ntfy text + Title/Tags headers when host contains ntfy, JSON webhook otherwise, empty URL no-op); server WatchController + GET /api/watch, POST /api/watch/start (token; optional interval_seconds/auto_fix; seeds from clone of last result; onResult replaces s.last under mutex), POST /api/watch/stop (token), 501 without controller; cmd flags --watch-interval (default 15m) and --notify-url / GUARDIAN_NOTIFY_URL; fixture mode wraps FixtureScanner to hide exposures already closed by the simulated fixer so demo ticks do not re-fix.",
+        "2026-12-20 UI direction v3: owner pinned Braun Functionalism from interfaces.apps.jbl2024.com/styles.html (D-G-005). Rewrote DESIGN.md (tokens, typography, layout, keys, single scheme) and PRODUCT.md; rewrote ui/index.html, ui/style.css, ui/app.js in source: pale enamel housing, masthead with lowercase wordmark + orange square, dark recessed display for readiness/scanning/reading, round dark + pale keys, orange square finding markers and lamps, ruled blocks with numbered labels, Keep watching block with tactile switch, Alerts list, What I did log, devices rows with outlined tags, details disclosure; theme toggle removed (single scheme). Added watch polling (GET /api/watch every 4s, refresh last/history on last_checked change).",
+        "2026-12-20 verification: ./init.sh exit 0; 91 Go tests (discover 23, server 16, audit 24, probe 3, fix 10, watch 10, notify 4, cmd 1) + 7 python tool tests; go vet clean; gofmt clean; go test -race clean; contrast pairs checked with the antislop contrast checker (all text pairs AA; control borders >=3:1; display orange used only for large numerals and non-text markers).",
+        "2026-12-20 L3 browser (fixture demo): welcome (Braun housing, 'Ready' display) → consent → scanning display with step index 01/05 and progress segments → results display '2 problems found' in orange, finding panels with orange square markers, Fix it for me / Show me how keys, Keep watching block; toggled watch on ('Watching every 3 seconds. Next check …'), fixed a finding (banner + '1 problem found' + What I did row + Undo); fresh server watch started before any scan: first tick auto-closed both demo exposures → 2 alerts ('Closed AI server (Ollama)', 'Closed Camera stream'), display '0 / Nothing can be seen from the internet' in green, Alerts + What I did rows, no repeat alerts on later ticks; console errors none.",
+        "2026-12-20 verifier attempt: pending."
+      ],
+      "notes": "Active feature. Spec: docs/SPEC-g004.md; interface direction DESIGN.md (Braun Functionalism, D-G-005). Awaiting verifier before marking passing."
     },
     {
       "id": "g-005",

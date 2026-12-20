@@ -4,7 +4,7 @@ Status: active (g-002). Builds on g-001 (`docs/SPEC-g001.md`). Scope: find
 what the internet can reach on the local network and show it as plain-language
 problem cards. Fixing them is g-003.
 
-## User flow additions (copy as of the DESIGN.md v2 consumer-app UI)
+## User flow additions (copy as of the DESIGN.md v2 consumer-app UI; superseded by the Braun Functionalism UI in DESIGN.md, API/behavior unchanged)
 
 1. **Scanning** gains a fifth step: "Checking what the internet can see"
    (progress total = 5: steps 1-4 come from discovery, step 5 from the audit

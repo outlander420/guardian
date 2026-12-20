@@ -67,10 +67,12 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"What the internet can see",
 		"Devices on your Wi-Fi",
 		"Checking what the internet can see",
+		"Keep watching",
+		"Watch this network",
 		"What I did",
 		"Guardian runs on this computer",
 		"port numbers and a random code",
-		"Dark mode",
+		"Home network monitor",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("index missing %q", want)
@@ -106,19 +108,23 @@ func TestAssetsServe(t *testing.T) {
 		}
 	}
 	css := readAll(t, get(t, ts.URL+"/style.css", nil))
-	for _, want := range []string{".banner.tone-warning", ".banner.tone-success", ".banner.tone-error", ".badge-warning", ".status-icon.tone-success"} {
+	for _, want := range []string{".notice.tone-warning", ".notice.tone-success", ".notice.tone-error", ".tag-risky", ".lamp-orange", ".display-figure.tone-problem", ".display-figure.tone-clear", ".switch input:checked"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("style.css missing %q", want)
 		}
+	}
+	if strings.Contains(css, "prefers-color-scheme") {
+		t.Error("Braun single-scheme direction must not ship a dark-mode media query")
 	}
 	js := readAll(t, get(t, ts.URL+"/app.js", nil))
 	for _, want := range []string{
 		"Technical details", "Needs attention", "Worth a look", "This device",
 		"Nothing notable is running here.", "Checked from the internet",
 		"Not double-checked from outside", "Nothing on your network can be seen from the internet.",
-		"We couldn't check from the internet this time.", "AI service", "Dark mode", "Light mode",
+		"We couldn't check from the internet this time.", "AI service",
 		"Fix it for me", "Show me how", "How to close it yourself", "Undo",
-		"Closing it…", "All clear", "tone: \"warning\"", "tone: \"error\"",
+		"Closing it…", "tone: \"error\"", "? \"success\" : \"warning\"",
+		"Watching every", "Not watching.", "toggleWatch",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js missing %q", want)
@@ -727,4 +733,164 @@ type undoFailingFixer struct {
 
 func (u *undoFailingFixer) Undo(ctx context.Context, result *model.Result, actionID string) (model.Action, error) {
 	return model.Action{}, errors.New("the router did not accept the undo")
+}
+
+type fakeWatchController struct {
+	mu       sync.Mutex
+	running  bool
+	interval time.Duration
+	autoFix  bool
+	started  int
+	stopped  int
+	seed     *model.Result
+	onResult func(model.Result)
+	notes    []model.Notification
+}
+
+func (f *fakeWatchController) Start(ctx context.Context, onResult func(model.Result), seed *model.Result, interval time.Duration, autoFix bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if interval <= 0 {
+		interval = 15 * time.Minute
+	}
+	f.running = true
+	f.interval = interval
+	f.autoFix = autoFix
+	f.seed = seed
+	f.onResult = onResult
+	f.started++
+	return nil
+}
+
+func (f *fakeWatchController) Stop() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.running = false
+	f.stopped++
+}
+
+func (f *fakeWatchController) Status() model.WatchStatus {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return model.WatchStatus{
+		Running:         f.running,
+		IntervalSeconds: int(f.interval.Seconds()),
+		AutoFix:         f.autoFix,
+		Checks:          f.started,
+		Notifications:   append([]model.Notification{}, f.notes...),
+	}
+}
+
+func TestWatchEndpoints(t *testing.T) {
+	demo, err := discover.LoadFixture("../../docs/fixtures/demo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	watchCtl := &fakeWatchController{}
+	srv := New(Config{
+		Version: "test",
+		Token:   "test-token",
+		Scanner: &discover.FixtureScanner{Result: demo},
+		Fixer:   &fix.Simulated{},
+		Watcher: watchCtl,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	// Before a scan: status is idle, start requires token.
+	resp := get(t, ts.URL+"/api/watch", nil)
+	var status model.WatchStatus
+	decode(t, resp, &status)
+	if status.Running || status.Notifications == nil {
+		t.Errorf("unexpected initial watch status: %+v", status)
+	}
+	resp = postJSON(t, ts.URL+"/api/watch/start", "", nil)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("start without token: want 401, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/watch/stop", "", nil)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("stop without token: want 401, got %d", resp.StatusCode)
+	}
+
+	// Run a scan so watch mode gets a seed result.
+	id := startScan(t, ts.URL)
+	if state := waitDone(t, ts.URL, id); state.Status != "done" {
+		t.Fatalf("scan failed: %+v", state)
+	}
+
+	// Start with default settings.
+	resp = postJSON(t, ts.URL+"/api/watch/start", "test-token", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("start watch: want 200, got %d", resp.StatusCode)
+	}
+	decode(t, resp, &status)
+	if !status.Running || status.IntervalSeconds != 900 || !status.AutoFix {
+		t.Errorf("unexpected started status: %+v", status)
+	}
+	watchCtl.mu.Lock()
+	seedLen := 0
+	if watchCtl.seed != nil {
+		seedLen = len(watchCtl.seed.Exposures)
+	}
+	onResult := watchCtl.onResult
+	watchCtl.mu.Unlock()
+	if seedLen != 2 {
+		t.Errorf("watch should be seeded with the last result (2 exposures), got %d", seedLen)
+	}
+
+	// A watch tick updates the server's last result.
+	updated := demo
+	updated.Exposures = []model.Exposure{}
+	updated.Summary.ExposureCount = 0
+	if onResult == nil {
+		t.Fatal("watcher did not receive an onResult callback")
+	}
+	onResult(updated)
+	resp = get(t, ts.URL+"/api/last", nil)
+	var last model.Result
+	decode(t, resp, &last)
+	if last.Summary.ExposureCount != 0 || len(last.Exposures) != 0 {
+		t.Errorf("onResult should replace the last result: %+v", last.Exposures)
+	}
+
+	// Restart with custom interval and auto-fix off.
+	resp = postJSON(t, ts.URL+"/api/watch/start", "test-token", map[string]any{"interval_seconds": 30, "auto_fix": false})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("restart watch: want 200, got %d", resp.StatusCode)
+	}
+	decode(t, resp, &status)
+	if status.IntervalSeconds != 30 || status.AutoFix {
+		t.Errorf("custom watch config not applied: %+v", status)
+	}
+	resp = postJSON(t, ts.URL+"/api/watch/start", "test-token", "not-an-object")
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("invalid body: want 400, got %d", resp.StatusCode)
+	}
+
+	// Stop.
+	resp = postJSON(t, ts.URL+"/api/watch/stop", "test-token", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("stop watch: want 200, got %d", resp.StatusCode)
+	}
+	decode(t, resp, &status)
+	if status.Running {
+		t.Errorf("watch should be stopped: %+v", status)
+	}
+}
+
+func TestWatchUnavailableWithoutController(t *testing.T) {
+	_, ts := newTestServer(t, demoScanner(t))
+	resp := get(t, ts.URL+"/api/watch", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status without watcher: want 200, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/watch/start", "test-token", nil)
+	if resp.StatusCode != http.StatusNotImplemented {
+		t.Errorf("start without watcher: want 501, got %d", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/watch/stop", "test-token", nil)
+	if resp.StatusCode != http.StatusNotImplemented {
+		t.Errorf("stop without watcher: want 501, got %d", resp.StatusCode)
+	}
 }

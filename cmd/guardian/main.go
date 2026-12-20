@@ -21,8 +21,11 @@ import (
 	"guardian/internal/audit"
 	"guardian/internal/discover"
 	"guardian/internal/fix"
+	"guardian/internal/model"
+	"guardian/internal/notify"
 	"guardian/internal/probe"
 	"guardian/internal/server"
+	"guardian/internal/watch"
 )
 
 const version = "0.1.0-dev"
@@ -39,6 +42,8 @@ func run(args []string) int {
 	openclawPorts := fs.String("openclaw-ports", "18789", "comma-separated ports to check for an OpenClaw gateway")
 	probeURL := fs.String("probe-url", os.Getenv("GUARDIAN_PROBE_URL"), "external reachability probe URL (Cloudflare Worker); empty skips the outside check")
 	stateFile := fs.String("state-file", "", "where to keep the fix history (default: user config dir; fixture mode defaults to memory only)")
+	watchInterval := fs.Duration("watch-interval", 15*time.Minute, "how often keep-watch mode re-checks the network")
+	notifyURL := fs.String("notify-url", os.Getenv("GUARDIAN_NOTIFY_URL"), "optional ntfy topic or webhook URL for keep-watch notifications")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -56,12 +61,15 @@ func run(args []string) int {
 			fmt.Fprintf(os.Stderr, "guardian: %v\n", err)
 			return 1
 		}
-		scanner = &discover.FixtureScanner{Result: result, StepDelay: 300 * time.Millisecond}
 		store := fix.NewMemoryStore()
 		if strings.TrimSpace(*stateFile) != "" {
 			if loaded, err := fix.NewStore(*stateFile); err == nil {
 				store = loaded
 			}
+		}
+		scanner = &fixtureFilterScanner{
+			base:  &discover.FixtureScanner{Result: result, StepDelay: 300 * time.Millisecond},
+			store: store,
 		}
 		fixer = &fix.Simulated{Store: store}
 	} else {
@@ -87,8 +95,20 @@ func run(args []string) int {
 		fixer = &fix.Manager{Gateways: findGateways, Probe: fixProber, Store: store}
 	}
 
+	var notifier watch.Notifier
+	if strings.TrimSpace(*notifyURL) != "" {
+		notifier = &notify.Webhook{URL: *notifyURL}
+	}
+	watcher := watch.New(watch.Config{
+		Scanner:  scanner,
+		Fixer:    fixer,
+		Notifier: notifier,
+		Interval: *watchInterval,
+		AutoFix:  true,
+	})
+
 	token := server.RandomToken()
-	srv := server.New(server.Config{Version: version, Token: token, Scanner: scanner, Fixer: fixer})
+	srv := server.New(server.Config{Version: version, Token: token, Scanner: scanner, Fixer: fixer, Watcher: watcher})
 
 	ln, actualPort, err := listenLocal(*port)
 	if err != nil {
@@ -151,6 +171,37 @@ func historyStore(explicit string) *fix.Store {
 		return fix.NewMemoryStore()
 	}
 	return store
+}
+
+// fixtureFilterScanner replays a fixture while hiding exposures that the
+// simulated fixer already closed, so demo mode behaves like a real network
+// (fixed openings stay closed; Undo brings them back).
+type fixtureFilterScanner struct {
+	base  *discover.FixtureScanner
+	store *fix.Store
+}
+
+func (f *fixtureFilterScanner) Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error) {
+	result, err := f.base.Scan(ctx, onProgress)
+	if err != nil {
+		return result, err
+	}
+	closed := map[string]bool{}
+	for _, action := range f.store.List() {
+		if _, seen := closed[action.ExposureID]; seen {
+			continue
+		}
+		closed[action.ExposureID] = action.Status == model.ActionFixed || action.Status == model.ActionUnverified
+	}
+	kept := make([]model.Exposure, 0, len(result.Exposures))
+	for _, exp := range result.Exposures {
+		if !closed[exp.ID] {
+			kept = append(kept, exp)
+		}
+	}
+	result.Exposures = kept
+	model.Normalize(&result)
+	return result, nil
 }
 
 func parsePorts(raw string) []int {

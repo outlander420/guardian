@@ -10,8 +10,10 @@
 - Active project: yes — Guardian is the current workspace project.
 - Stage: g-001, g-002 and g-003 passing (verifier PASS 2026-12-20). Specs:
   docs/SPEC-g001..g003.md; interface direction DESIGN.md v2 (consumer app).
-- Current highest-priority unfinished feature: `g-004` Keep watch (background
-  guardian, plain notifications, history) — not started.
+- Current active feature: `g-004` Keep watch (background guardian, plain
+  notifications, history), implemented; awaiting independent verifier. Spec:
+  docs/SPEC-g004.md; interface direction DESIGN.md (Braun Functionalism,
+  D-G-005; pinned by owner from the Interfaces collection).
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
   Go tests pass (see latest session for counts; race clean), 7 python tool
@@ -250,3 +252,36 @@
   lifecycle verified). g-003 marked passing.
 - Next best step: g-004 Keep watch (background guardian, plain notifications,
   history).
+
+### Session 007 — 2026-12-20 — g-004 Keep watch + Braun Functionalism UI
+
+- Goal: Implement g-004 (keep-watch scheduler, auto-fix, alerts, history
+  polling) and replace the UI with the owner-pinned Braun Functionalism
+  catalog style after the previous consumer-app look was rejected as still
+  AI-made.
+- Completed:
+  - internal/watch: Watcher (Start/Stop/Status/RunOnce, seed baseline,
+    ticker, diff, auto-fix via fixer, alerts, resolved/scan-error alerts,
+    newest-20 notifications, onResult callback); internal/notify Webhook
+    (ntfy + JSON); server GET /api/watch, POST /api/watch/start|stop; cmd
+    --watch-interval, --notify-url; fixture filter scanner so demo ticks do
+    not re-fix the same exposures.
+  - UI v3 Braun Functionalism (D-G-005): DESIGN.md + PRODUCT.md written;
+    index.html/style.css/app.js rewritten (pale housing, recessed dark
+    display, round keys, orange signal, lamps, numbered blocks, Keep
+    watching switch, Alerts, What I did, devices); theme toggle removed
+    (single scheme).
+  - Docs: docs/SPEC-g004.md; SPEC-g001..g003 copy notes; README; AGENTS map.
+- Verification run: ./init.sh exit 0; 91 Go tests (discover 23, server 16,
+  audit 24, probe 3, fix 10, watch 10, notify 4, cmd 1) + 7 tool tests;
+  vet/gofmt/race clean; contrast pairs AA; browser L3 fixture: welcome,
+  scanning, results (orange 2 problems found), watch toggle, fix+undo,
+  fresh-server watch auto-fix tick with 2 alerts, green 0 all-clear, no
+  repeat alerts, console clean.
+- Evidence captured: feature_list.json g-004 (verifier pending).
+- Known risks: watch runs only while the server process is open (tray app is
+  g-005); watch toggle not persisted across restarts; push notifications not
+  live-tested against ntfy.sh (httptest only); real router still fake-tested;
+  mobile CSS-only.
+- Next best step: verifier review of g-004, then mark passing and start g-005
+  (native packaging + installers).

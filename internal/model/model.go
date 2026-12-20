@@ -104,6 +104,26 @@ type ExternalCheck struct {
 	Note         string `json:"note,omitempty"`
 }
 
+// Notification is one plain-language alert from keep-watch mode.
+type Notification struct {
+	ID      string    `json:"id"`
+	At      time.Time `json:"at"`
+	Title   string    `json:"title"`
+	Message string    `json:"message"`
+	Tone    string    `json:"tone"`
+}
+
+// WatchStatus is the current state of keep-watch mode.
+type WatchStatus struct {
+	Running         bool           `json:"running"`
+	IntervalSeconds int            `json:"interval_seconds"`
+	AutoFix         bool           `json:"auto_fix"`
+	LastChecked     string         `json:"last_checked,omitempty"`
+	NextCheck       string         `json:"next_check,omitempty"`
+	Checks          int            `json:"checks"`
+	Notifications   []Notification `json:"notifications"`
+}
+
 // Result is the complete output of one scan.
 type Result struct {
 	ScannedAt     time.Time     `json:"scanned_at"`

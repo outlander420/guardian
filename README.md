@@ -4,14 +4,16 @@ An autonomous security agent for your home and small-office network: it finds
 what is exposed to the internet, fixes it, verifies the fix from outside, and
 keeps watching.
 
-**Status:** g-003 — guided app window, exposure verdicts (router port-forwards
-via UPnP IGD plus a requester-IP-only probe), and **Fix it for me**: one-click
-close of risky mappings, outside re-check, Undo, and plain-language steps for
-what cannot be fixed automatically.
+**Status:** g-004 — Braun Functionalism interface, exposure verdicts (UPnP IGD
+router mappings + requester-IP-only probe), **Fix it for me** (one-click close,
+outside re-check, Undo, guided steps), and **Keep watching** (scheduled
+re-checks, automatic fixes for new openings, in-app alerts, optional ntfy /
+webhook push, persistent history).
 
+- Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
-- Interface direction: [`DESIGN.md`](DESIGN.md)
-- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md)
+- Interface direction: [`DESIGN.md`](DESIGN.md) (Braun Functionalism)
+- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
 
@@ -32,7 +34,9 @@ picks a free port), `--fixture path.json` (replay a saved result),
 `--openclaw-ports 18789,18790` (ports checked for an OpenClaw gateway),
 `--probe-url URL` (external probe Worker; or `GUARDIAN_PROBE_URL`; empty skips
 the outside check), `--state-file path` (fix history file; default user config
-dir; fixture mode keeps history in memory unless given).
+dir; fixture mode keeps history in memory unless given), `--watch-interval 15m`
+(keep-watch cadence), `--notify-url URL` (ntfy topic or JSON webhook; or
+`GUARDIAN_NOTIFY_URL`).
 
 The app is local-only: the UI and API are bound to `127.0.0.1` and the API
 requires a per-session token embedded in the page. If a probe URL is
@@ -55,7 +59,9 @@ machine. The probe only ever checks the requester's own public address.
 - `internal/server/` — local-only HTTP API and UI handlers
 - `internal/model/` — shared JSON contract
 - `internal/fix/` — one-click fixes, outside verification, undo history
-- `ui/` — embedded vanilla HTML/CSS/JS interface (system fonts, no external assets)
+- `internal/watch/` — keep-watch scheduler, auto-fix, alerts
+- `internal/notify/` — ntfy / JSON webhook push notifications
+- `ui/` — embedded vanilla HTML/CSS/JS interface (Braun Functionalism; system fonts, no external assets)
 - `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (never shipped)
 - `docs/` — vision, specs, demo fixture

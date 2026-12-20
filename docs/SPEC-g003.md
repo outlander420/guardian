@@ -1,7 +1,8 @@
 # SPEC g-003 — Fix it for me: one-click fix, proof, undo, guided router steps
 
-Status: active (g-003). Builds on g-001 and g-002. Interface direction:
-`DESIGN.md` (mainstream consumer-app look).
+Status: passing (g-003). Builds on g-001 and g-002. Interface direction:
+`DESIGN.md` (Braun Functionalism; the v2 consumer-app copy was replaced by
+the same Fix it for me / Show me how / Undo behavior in the new visual world).
 
 ## User flow additions
 

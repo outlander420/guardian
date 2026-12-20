@@ -4,7 +4,7 @@ Status: active (g-001). Scope: vertical slice from launch to a plain-language
 results screen covering LAN discovery + AI/risky service detection. Exposure
 verification (internet reachability) is g-002 and is **not** claimed here.
 
-## User flow (copy as of the DESIGN.md v2 consumer-app UI)
+## User flow (copy as of the DESIGN.md v2 consumer-app UI; superseded by the Braun Functionalism UI in DESIGN.md, behavior unchanged)
 
 1. **Welcome** — app bar with blue shield mark, "Guardian" and a "Dark mode" /
    "Light mode" toggle; blue app icon; h1 "Check your home network"; lead

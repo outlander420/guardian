@@ -3,6 +3,30 @@
 Append-only decision log. Newest entry first. Format: context, decision,
 alternatives rejected, consequences, evidence.
 
+## D-G-005
+
+- Date: 2026-12-20
+- Status: Accepted
+- Context: The owner rejected two earlier interface directions (editorial
+  "household notice" and mainstream blue/white consumer-app) as still feeling
+  AI-generated, and pinned a catalog style from the Interfaces collection
+  instead: Braun Functionalism (style 14).
+- Decision: Adopt Braun Functionalism as the interface direction: pale enamel
+  housing (#EAEAE3), raised panels (#F1F1EB), dark recessed display (#292E2D,
+  ink #F0F0DF) for readings, round tactile keys for actions, orange (#CE4D20)
+  as the single signal colour, green (#597651) lamp, Helvetica Neue stack,
+  numbered section labels, single colour scheme (no dark-mode toggle). Written
+  into DESIGN.md and PRODUCT.md.
+- Alternatives rejected: keeping the blue/white consumer-app v2 (rejected by
+  owner); adding a dark variant to Braun (the style guide prescribes a single
+  scheme and the dark display carries the contrast); other catalog candidates
+  (Swiss Style, Ulm, Instrumentation, Domestic Futurism) were considered and
+  Braun best matched a domestic instrument for non-technical households.
+- Consequences: theme toggle and bundled/system dark variables removed;
+  interface tests assert single-scheme CSS; future UI work inherits Braun.
+- Evidence: DESIGN.md, PRODUCT.md, user message 2026-12-20 with the Interfaces
+  collection URL; built UI screenshots (welcome, scanning, results, watch).
+
 ## D-G-004
 
 - Date: 2026-12-20

@@ -34,6 +34,8 @@ Run from the project root:
 - `internal/discover/` — neighbour table parsers, service fingerprints, scan orchestration
 - `internal/audit/` — exposure audit (UPnP IGD, NAT-PMP), verdicts, pipeline
 - `internal/fix/` — auto-fix actions, verification, undo log
+- `internal/watch/` — keep-watch scheduler, auto-fix, alerts
+- `internal/notify/` — ntfy / JSON webhook notifications
 - `internal/probe/` — external reachability probe client (requester-IP-only Worker)
 - `ui/` — embedded vanilla HTML/CSS/JS app (plain-language screens)
 - `probe/` — Cloudflare Worker source + deploy notes (free plan)
@@ -64,9 +66,10 @@ Run from the project root:
 
 ## Docs
 
-- `DESIGN.md` — interface direction, dials, palette, typography, reasons
+- `PRODUCT.md` — product truth (audience, behavior, constraints)
+- `DESIGN.md` — interface direction (Braun Functionalism), tokens, components
 - `docs/VISION.md` — product brief, experience principles, wedge, MVP scope
-- `docs/SPEC-g001.md` — first vertical slice contract
+- `docs/SPEC-g001.md` … `docs/SPEC-g004.md` — slice contracts
 - `DECISIONS.md` — append-only, hard-to-reverse decisions
 - `feature_list.json` — feature states, verification, evidence
 - `progress.md` — current verified state + session log

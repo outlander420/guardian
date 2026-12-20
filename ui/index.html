@@ -5,119 +5,205 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="guardian-token" content="{{TOKEN}}">
 <title>Guardian</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563EB'/%3E%3Cpath d='M16 6.5 24 9.6v6.1c0 4.8-3.3 8.1-8 9.3-4.7-1.2-8-4.5-8-9.3V9.6L16 6.5Z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='m12.3 16.2 2.5 2.5 4.8-5.3' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23292E2D'/%3E%3Crect x='6' y='6' width='8' height='8' fill='%23CE4D20'/%3E%3Crect x='18' y='6' width='8' height='8' fill='%23F0F0DF'/%3E%3Crect x='6' y='18' width='8' height='8' fill='%23F0F0DF'/%3E%3Crect x='18' y='18' width='8' height='8' fill='%23597651'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<div class="app-shell">
-  <header class="app-bar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 5.7v5.4c0 4.2-2.9 7.1-7 8.2-4.1-1.1-7-4-7-8.2V5.7L12 3Z"/><path d="m9 12 2.1 2.1 3.9-4.4"/></svg>
-      </span>
-      <span class="brand-name">Guardian</span>
+<div class="housing">
+  <header class="masthead">
+    <div class="identity">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="wordmark">guardian</span>
+      <span class="tagline">Home network monitor</span>
     </div>
-    <button type="button" id="theme-toggle" class="btn btn-ghost btn-sm">Dark mode</button>
+    <span class="mast-meta">Runs on this computer</span>
   </header>
 
-  <main id="main" class="content">
+  <main id="main">
     <section id="screen-welcome" class="screen" aria-labelledby="welcome-heading">
-      <div class="welcome-hero">
-        <span class="app-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 5.7v5.4c0 4.2-2.9 7.1-7 8.2-4.1-1.1-7-4-7-8.2V5.7L12 3Z"/><path d="m9 12 2.1 2.1 3.9-4.4"/></svg>
-        </span>
+      <div class="intro">
         <h1 id="welcome-heading" tabindex="-1">Check your home network</h1>
         <p class="lead">See which devices are on your Wi-Fi, what they are running, and whether anything inside can be reached from the internet.</p>
       </div>
 
-      <div class="card consent-card">
+      <div class="display display-idle">
+        <div class="display-top">
+          <span class="display-label">Readiness</span>
+          <span class="display-index">01</span>
+        </div>
+        <div class="display-main">
+          <div class="display-figure display-figure-text">Ready</div>
+          <div class="display-text">
+            <p class="display-heading">This network has not been checked yet.</p>
+            <p class="display-sub">Tick the box below, then press the key to start a check.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="key-row consent-row">
         <label class="consent" for="consent">
           <input type="checkbox" id="consent">
           <span>I own this network or have permission to check it.</span>
         </label>
-        <button type="button" id="start-btn" class="btn btn-primary btn-block" disabled>Check my network</button>
+        <button type="button" id="start-btn" class="key key-dark" disabled>Check my network</button>
       </div>
 
-      <div class="card">
-        <h2 class="card-title">What Guardian checks</h2>
-        <ul class="check-list">
+      <section class="block" aria-labelledby="checks-heading">
+        <div class="block-head">
+          <h2 id="checks-heading" class="block-title">What Guardian checks</h2>
+          <span class="block-index">02</span>
+        </div>
+        <ul class="service-list">
           <li>
-            <span class="icon-tile tone-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 9.5a11 11 0 0 1 15 0M7.5 12.7a6.6 6.6 0 0 1 9 0M10.3 15.7a2.6 2.6 0 0 1 3.4 0"/><circle cx="12" cy="18.6" r=".8" fill="currentColor" stroke="none"/></svg></span>
-            <div><p class="check-title">Devices on your Wi-Fi</p><p class="check-detail">Phones, TVs, cameras, and computers on your network.</p></div>
+            <span class="pictogram" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 9.5a11 11 0 0 1 15 0M7.5 12.7a6.6 6.6 0 0 1 9 0M10.3 15.7a2.6 2.6 0 0 1 3.4 0"/><circle cx="12" cy="18.6" r=".8" fill="currentColor" stroke="none"/></svg></span>
+            <div class="service-copy">
+              <p class="service-name">Devices on your Wi-Fi</p>
+              <p class="service-note">Phones, TVs, cameras, and computers on your network.</p>
+            </div>
+            <span class="lamp lamp-idle" aria-hidden="true"></span>
           </li>
           <li>
-            <span class="icon-tile tone-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="7" rx="1.5"/><path d="M7 14.5h.01M10.5 14.5h.01M8.5 8.2a5 5 0 0 1 7 0M6.3 6a8 8 0 0 1 11.4 0"/></svg></span>
-            <div><p class="check-title">Shared ports on your router</p><p class="check-detail">Ports your router opens to the internet, often without asking.</p></div>
+            <span class="pictogram" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="7" rx="1.5"/><path d="M7 14.5h.01M10.5 14.5h.01M8.5 8.2a5 5 0 0 1 7 0M6.3 6a8 8 0 0 1 11.4 0"/></svg></span>
+            <div class="service-copy">
+              <p class="service-name">Shared ports on your router</p>
+              <p class="service-note">Ports your router opens to the internet, often without asking.</p>
+            </div>
+            <span class="lamp lamp-idle" aria-hidden="true"></span>
           </li>
           <li>
-            <span class="icon-tile tone-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9Z"/></svg></span>
-            <div><p class="check-title">What the internet can see</p><p class="check-detail">A small probe service checks from outside. Only port numbers and a random code are sent.</p></div>
+            <span class="pictogram" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9Z"/></svg></span>
+            <div class="service-copy">
+              <p class="service-name">What the internet can see</p>
+              <p class="service-note">A small probe service checks from outside. Only port numbers and a random code are sent.</p>
+            </div>
+            <span class="lamp lamp-idle" aria-hidden="true"></span>
           </li>
         </ul>
-      </div>
+      </section>
     </section>
 
     <section id="screen-scanning" class="screen" hidden aria-labelledby="scanning-heading">
-      <div class="card scan-card">
-        <div class="spinner" aria-hidden="true"></div>
-        <h2 id="scanning-heading" tabindex="-1">Checking your network</h2>
-        <p id="progress-label" class="scan-live" aria-live="polite"></p>
+      <div class="display display-scan">
+        <div class="display-top">
+          <span class="display-label">Checking</span>
+          <span class="display-index" id="step-index">01 / 05</span>
+        </div>
+        <div class="display-main">
+          <div class="display-figure display-figure-text" id="scan-reading">Looking at your Wi-Fi</div>
+          <div class="display-text">
+            <p id="progress-label" class="display-sub" aria-live="polite"></p>
+          </div>
+        </div>
         <div class="progress-track" id="progress-track" role="progressbar" aria-label="Check progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
           <span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span>
         </div>
-        <ol class="scan-steps">
-          <li data-step="1"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span>Looking at your Wi-Fi</span></li>
-          <li data-step="2"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span>Finding devices</span></li>
-          <li data-step="3"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span>Checking what's running on them</span></li>
-          <li data-step="4"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span>Checking for AI servers</span></li>
-          <li data-step="5"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span>Checking what the internet can see</span></li>
-        </ol>
       </div>
+      <h2 id="scanning-heading" class="sr-only" tabindex="-1">Checking your network</h2>
+      <ol class="scan-steps">
+        <li data-step="1"><span class="step-marker" aria-hidden="true"></span><span>Looking at your Wi-Fi</span></li>
+        <li data-step="2"><span class="step-marker" aria-hidden="true"></span><span>Finding devices</span></li>
+        <li data-step="3"><span class="step-marker" aria-hidden="true"></span><span>Checking what's running on them</span></li>
+        <li data-step="4"><span class="step-marker" aria-hidden="true"></span><span>Checking for AI servers</span></li>
+        <li data-step="5"><span class="step-marker" aria-hidden="true"></span><span>Checking what the internet can see</span></li>
+      </ol>
     </section>
 
     <section id="screen-results" class="screen" hidden aria-labelledby="results-heading">
-      <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+      <div id="banner" class="notice" role="status" aria-live="polite" hidden></div>
 
-      <div class="card status-card">
-        <div id="status-icon" class="status-icon" aria-hidden="true"></div>
-        <div class="status-text">
-          <h2 id="results-heading" tabindex="-1"></h2>
-          <p id="results-subline" class="status-subline"></p>
+      <div class="display display-result" id="status-display">
+        <div class="display-top">
+          <span class="display-label" id="status-label">Reading</span>
+          <span class="display-index">01</span>
         </div>
-        <button type="button" id="rescan-btn" class="btn btn-secondary">Check again</button>
+        <div class="display-main">
+          <div class="display-figure" id="status-figure">0</div>
+          <div class="display-text">
+            <h2 id="results-heading" tabindex="-1"></h2>
+            <p id="results-subline" class="display-sub"></p>
+          </div>
+        </div>
+        <div class="display-foot">
+          <p id="results-meta" class="display-meta"></p>
+          <button type="button" id="rescan-btn" class="key key-pale key-sm">Check again</button>
+        </div>
       </div>
 
-      <section class="result-section" aria-labelledby="internet-heading">
-        <h3 id="internet-heading" class="section-title">What the internet can see</h3>
-        <div id="exposure-list" class="stack"></div>
+      <section class="block" aria-labelledby="internet-heading">
+        <div class="block-head">
+          <h3 id="internet-heading" class="block-title">What the internet can see</h3>
+          <span class="block-index">02</span>
+        </div>
+        <div id="exposure-list"></div>
         <p id="internet-note" class="note-line" hidden></p>
       </section>
 
-      <section id="history-section" class="result-section" aria-labelledby="history-heading" hidden>
-        <h3 id="history-heading" class="section-title">What I did</h3>
-        <div id="history-list" class="card list-card"></div>
+      <section class="block" aria-labelledby="watch-heading">
+        <div class="block-head">
+          <h3 id="watch-heading" class="block-title">Keep watching</h3>
+          <span class="block-index">03</span>
+        </div>
+        <div class="watch-panel">
+          <label class="switch" for="watch-toggle">
+            <input type="checkbox" id="watch-toggle" role="switch">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span class="switch-label">Watch this network</span>
+          </label>
+          <p id="watch-status" class="watch-status" aria-live="polite">Not watching.</p>
+          <p class="watch-note">Guardian checks again on a schedule and closes new openings automatically where it can. Alerts appear below.</p>
+        </div>
       </section>
 
-      <section class="result-section" aria-labelledby="devices-heading">
-        <h3 id="devices-heading" class="section-title">Devices on your Wi-Fi</h3>
-        <div id="device-list" class="card list-card"></div>
+      <section class="block" id="alerts-section" aria-labelledby="alerts-heading" hidden>
+        <div class="block-head">
+          <h3 id="alerts-heading" class="block-title">Alerts</h3>
+          <span class="block-index">04</span>
+        </div>
+        <ul id="alert-list" class="log"></ul>
+      </section>
+
+      <section class="block" id="history-section" aria-labelledby="history-heading" hidden>
+        <div class="block-head">
+          <h3 id="history-heading" class="block-title">What I did</h3>
+          <span class="block-index">05</span>
+        </div>
+        <div id="history-list" class="log"></div>
+      </section>
+
+      <section class="block" aria-labelledby="devices-heading">
+        <div class="block-head">
+          <h3 id="devices-heading" class="block-title">Devices on your Wi-Fi</h3>
+          <span class="block-index">06</span>
+        </div>
+        <div id="device-list"></div>
       </section>
     </section>
 
     <section id="screen-error" class="screen" hidden aria-labelledby="error-heading">
-      <div class="card empty-state">
-        <span class="icon-tile tone-danger" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5 21 19H3L12 4.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></svg></span>
-        <h2 id="error-heading" tabindex="-1">The check didn't finish</h2>
-        <p class="lead">Something stopped Guardian before it could finish. Nothing was changed on your network.</p>
-        <button type="button" id="retry-btn" class="btn btn-primary">Try again</button>
+      <div class="display display-error">
+        <div class="display-top">
+          <span class="display-label">Fault</span>
+          <span class="display-index">!</span>
+        </div>
+        <div class="display-main">
+          <div class="display-figure display-figure-text">!</div>
+          <div class="display-text">
+            <h2 id="error-heading" tabindex="-1">The check didn't finish</h2>
+            <p class="display-sub">Something stopped Guardian before it could finish. Nothing was changed on your network.</p>
+          </div>
+        </div>
+      </div>
+      <div class="key-row">
+        <button type="button" id="retry-btn" class="key key-dark">Try again</button>
       </div>
     </section>
   </main>
 
-  <footer class="app-footer">
-    <p>Guardian runs on this computer. The outside check sends only port numbers and a random code to a small probe service. Files and device names stay here.</p>
+  <footer class="colophon">
+    <span>Guardian · home network instrument</span>
+    <span>Guardian runs on this computer. The outside check sends only port numbers and a random code to a small probe service. Files and device names stay here.</span>
   </footer>
 </div>
 </body>

@@ -1,7 +1,6 @@
 const tokenEl = document.querySelector('meta[name="guardian-token"]');
 const TOKEN = tokenEl ? tokenEl.getAttribute("content") || "" : "";
 const $ = (id) => document.getElementById(id);
-const THEME_KEY = "guardian-theme";
 
 const screens = {
   welcome: $("screen-welcome"),
@@ -16,9 +15,21 @@ const headings = {
   error: $("error-heading"),
 };
 
+const STEP_NAMES = [
+  "Looking at your Wi-Fi",
+  "Finding devices",
+  "Checking what's running on them",
+  "Checking for AI servers",
+  "Checking what the internet can see",
+];
+
 let pollTimer = null;
+let watchTimer = null;
+let watchBusy = false;
+let watchPolling = false;
 let currentResult = null;
 let historyActions = [];
+let watchStatus = { running: false, interval_seconds: 900, auto_fix: true, checks: 0, notifications: [] };
 let banner = null;
 let pendingFix = new Set();
 let pendingUndo = new Set();
@@ -26,20 +37,14 @@ let failedFixes = {};
 let openSteps = new Set();
 
 const ICONS = {
-  shieldCheck: '<path d="M12 3 19 5.7v5.4c0 4.2-2.9 7.1-7 8.2-4.1-1.1-7-4-7-8.2V5.7L12 3Z"/><path d="m9 12 2.1 2.1 3.9-4.4"/>',
-  checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8.2 12.4 2.6 2.6 5-5.6"/>',
-  alertTriangle: '<path d="M12 4.5 21 19H3L12 4.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/>',
-  infoCircle: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none"/>',
-  check: '<path d="m5 12.5 4.2 4.2L19 6.8"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  undo: '<path d="M4 9h9a5 5 0 0 1 0 10H8"/><path d="M8 5 4 9l4 4"/>',
   monitor: '<rect x="3" y="4.5" width="18" height="11.5" rx="1.5"/><path d="M8.5 20h7M12 16v4"/>',
   router: '<rect x="2.5" y="10" width="19" height="7" rx="1.5"/><path d="M6.5 13.5h.01M10 13.5h.01M8.5 7.2a5 5 0 0 1 7 0M6.3 5a8 8 0 0 1 11.4 0"/>',
   camera: '<rect x="3" y="6.5" width="13" height="11" rx="1.5"/><path d="M16 10.5l5-2.5v8l-5-2.5"/><circle cx="9.5" cy="12" r="2.5"/>',
   unknown: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.7"/><circle cx="12" cy="16.5" r=".7" fill="currentColor" stroke="none"/>',
 };
 
-/* ---------- Small helpers ---------- */
+/* ---------- Helpers ---------- */
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -59,11 +64,11 @@ function svgIcon(paths, className) {
   return svg;
 }
 
-function iconTile(iconPaths, tone) {
-  const tile = el("span", null, "icon-tile tone-" + tone);
-  tile.setAttribute("aria-hidden", "true");
-  tile.appendChild(svgIcon(iconPaths));
-  return tile;
+function pictogram(kind) {
+  const span = el("span", null, "pictogram");
+  span.setAttribute("aria-hidden", "true");
+  span.appendChild(svgIcon(Object.hasOwn(ICONS, kind) ? ICONS[kind] : ICONS.unknown));
+  return span;
 }
 
 function plural(n, one, many) {
@@ -75,6 +80,15 @@ function formatTime(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function intervalText(seconds) {
+  const sec = Number(seconds) || 0;
+  if (sec >= 60 && sec % 60 === 0) {
+    const mins = sec / 60;
+    return `${mins} ${plural(mins, "minute", "minutes")}`;
+  }
+  return `${sec} ${plural(sec, "second", "seconds")}`;
 }
 
 function authHeaders(extra) {
@@ -96,38 +110,6 @@ async function api(path, options) {
     throw new Error(message);
   }
   return data;
-}
-
-/* ---------- Theme ---------- */
-
-function preferredTheme() {
-  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
-  return "light";
-}
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  const button = $("theme-toggle");
-  if (button) button.textContent = theme === "dark" ? "Light mode" : "Dark mode";
-}
-
-function initTheme() {
-  let saved = null;
-  try {
-    saved = localStorage.getItem(THEME_KEY);
-  } catch {
-    saved = null;
-  }
-  applyTheme(saved === "dark" || saved === "light" ? saved : preferredTheme());
-  $("theme-toggle").addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    applyTheme(next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      // private mode: theme still switches for this visit
-    }
-  });
 }
 
 /* ---------- Screens and scanning ---------- */
@@ -159,6 +141,8 @@ function setStepState(step) {
     seg.classList.toggle("active", n === clamped);
   });
   $("progress-track").setAttribute("aria-valuenow", String(clamped));
+  $("step-index").textContent = `0${clamped} / 05`;
+  $("scan-reading").textContent = STEP_NAMES[clamped - 1];
 }
 
 async function startScan() {
@@ -185,14 +169,15 @@ function pollScan(id) {
       const data = await res.json();
       if (data.status === "running") {
         if (data.progress) {
-          setStepState(data.progress.step || 1);
-          if (data.progress.label) $("progress-label").textContent = data.progress.label;
+          const step = data.progress.step || 1;
+          setStepState(step);
+          if (data.progress.label && step > 1) $("progress-label").textContent = data.progress.label;
         }
         pollTimer = setTimeout(tick, 400);
       } else if (data.status === "done") {
         clearPoll();
         currentResult = data.result;
-        await loadHistory();
+        await Promise.all([loadHistory(), loadWatch()]);
         renderAll();
         showScreen("results");
       } else {
@@ -242,7 +227,7 @@ function appendTechRows(rows, tech) {
   }
 }
 
-/* ---------- Banner (fix/undo feedback) ---------- */
+/* ---------- Banner ---------- */
 
 function renderBanner() {
   const box = $("banner");
@@ -252,18 +237,18 @@ function renderBanner() {
     return;
   }
   box.hidden = false;
-  box.className = "banner tone-" + (banner.tone || "success");
-  box.appendChild(svgIcon(banner.tone === "success" || !banner.tone ? ICONS.checkCircle : ICONS.alertTriangle));
-  box.appendChild(el("p", banner.text, "banner-text"));
-  const actions = el("div", null, "banner-actions");
+  box.className = "notice tone-" + (banner.tone || "success");
+  box.appendChild(el("span", null, "notice-dot"));
+  box.appendChild(el("p", banner.text, "notice-text"));
+  const actions = el("div", null, "notice-actions");
   if (banner.actionId) {
-    const undo = el("button", "Undo", "btn btn-secondary btn-sm");
+    const undo = el("button", "Undo", "key key-pale key-sm");
     undo.type = "button";
     undo.disabled = pendingUndo.has(banner.actionId);
     undo.addEventListener("click", () => undoAction(banner.actionId));
     actions.appendChild(undo);
   }
-  const dismiss = el("button", null, "btn btn-ghost btn-sm");
+  const dismiss = el("button", null, "key key-pale key-sm");
   dismiss.type = "button";
   dismiss.setAttribute("aria-label", "Dismiss message");
   dismiss.appendChild(svgIcon(ICONS.close));
@@ -275,9 +260,9 @@ function renderBanner() {
   box.appendChild(actions);
 }
 
-/* ---------- Status card ---------- */
+/* ---------- Reading (status display) ---------- */
 
-function verdict(result) {
+function reading(result) {
   const summary = result.summary || {};
   const dc = summary.device_count || 0;
   const exposures = result.exposures || [];
@@ -285,111 +270,116 @@ function verdict(result) {
   const suspected = exposures.length - confirmed;
   const check = result.external_check || {};
   const time = formatTime(check.checked_at);
-  const devicesPart = `${dc} ${plural(dc, "device", "devices")} on your Wi-Fi`;
+  const devices = `${dc} ${plural(dc, "device", "devices")} on your Wi-Fi`;
+  const metaDevices = `Devices ${dc}`;
 
   if (confirmed > 0) {
     return {
-      tone: "danger",
-      icon: ICONS.alertTriangle,
-      heading: `${confirmed} ${plural(confirmed, "problem", "problems")} found`,
-      subline: devicesPart + (check.status === "checked" ? ` · checked from the internet${time ? " at " + time : ""}` : ""),
+      figure: String(confirmed),
+      tone: "tone-problem",
+      heading: confirmed === 1 ? "problem found" : "problems found",
+      subline: devices + (check.status === "checked" ? ` · checked from the internet${time ? " at " + time : ""}` : ""),
+      meta: `${metaDevices} · Outside check done${time ? " · " + time : ""}`,
     };
   }
   if (suspected > 0) {
     return {
-      tone: "warning",
-      icon: ICONS.alertTriangle,
-      heading: `${suspected} ${plural(suspected, "thing", "things")} to double-check`,
-      subline: `${devicesPart} · not checked from outside`,
+      figure: String(suspected),
+      tone: "",
+      heading: suspected === 1 ? "thing to double-check" : "things to double-check",
+      subline: `${devices} · not checked from outside`,
+      meta: `${metaDevices} · Outside check not run`,
     };
   }
   if (check.status === "checked") {
     return {
-      tone: "success",
-      icon: ICONS.checkCircle,
-      heading: "All clear",
-      subline: `${devicesPart} · nothing can be seen from the internet`,
+      figure: "0",
+      tone: "tone-clear",
+      heading: "Nothing can be seen from the internet",
+      subline: devices + (time ? ` · checked at ${time}` : ""),
+      meta: `${metaDevices} · Outside check done${time ? " · " + time : ""}`,
     };
   }
   if (dc === 0) {
     return {
-      tone: "neutral",
-      icon: ICONS.infoCircle,
+      figure: "0",
+      tone: "",
       heading: "No devices found",
       subline: "Make sure you're connected to Wi-Fi and try again.",
+      meta: "Devices 0",
     };
   }
   return {
-    tone: "neutral",
-    icon: ICONS.infoCircle,
-    heading: `${dc} ${plural(dc, "device", "devices")} on your Wi-Fi`,
+    figure: String(dc),
+    tone: "",
+    heading: dc === 1 ? "device on your Wi-Fi" : "devices on your Wi-Fi",
     subline: "The outside check did not run this time.",
+    meta: `${metaDevices} · Outside check not set up`,
   };
 }
 
 function renderStatus() {
-  const v = verdict(currentResult);
-  const icon = $("status-icon");
-  icon.className = "status-icon tone-" + v.tone;
-  icon.replaceChildren(svgIcon(v.icon));
-  $("results-heading").textContent = v.heading;
-  $("results-subline").textContent = v.subline;
+  const r = reading(currentResult);
+  const figure = $("status-figure");
+  figure.textContent = r.figure;
+  figure.className = "display-figure" + (r.tone ? " " + r.tone : "");
+  $("results-heading").textContent = r.heading;
+  $("results-subline").textContent = r.subline;
+  $("results-meta").textContent = r.meta;
 }
 
 /* ---------- Findings ---------- */
 
 function severityInfo(severity) {
-  if (severity === "high") return { text: "Needs attention", cls: "finding-kicker sev-high", tone: "danger" };
-  if (severity === "medium") return { text: "Worth a look", cls: "finding-kicker sev-medium", tone: "warning" };
-  return { text: "Info", cls: "finding-kicker sev-low", tone: "neutral" };
+  if (severity === "high") return { text: "Needs attention", cls: "finding-kicker", mark: "finding-mark" };
+  if (severity === "medium") return { text: "Worth a look", cls: "finding-kicker sev-medium", mark: "finding-mark sev-medium" };
+  return { text: "Info", cls: "finding-kicker sev-low", mark: "finding-mark sev-low" };
 }
 
 function buildFinding(exp) {
-  const card = el("article", null, "card finding");
+  const card = el("article", null, "finding");
   card.dataset.id = exp.id;
   const sev = severityInfo(exp.severity);
   const confirmed = exp.status === "confirmed";
 
   const head = el("div", null, "finding-head");
-  head.appendChild(iconTile(confirmed ? ICONS.alertTriangle : ICONS.infoCircle, sev.tone));
+  head.appendChild(el("span", null, sev.mark));
   const headText = el("div", null, "finding-headtext");
   headText.appendChild(el("p", sev.text, sev.cls));
   headText.appendChild(el("h4", exp.title || "Something can be seen from the internet", "finding-title"));
-  const badges = el("div", null, "badge-row");
-  const badge = el("span", null, "badge " + (confirmed ? "badge-success" : "badge-warning"));
-  badge.appendChild(svgIcon(confirmed ? ICONS.checkCircle : ICONS.infoCircle));
-  badge.appendChild(el("span", confirmed ? "Checked from the internet" : "Not double-checked from outside"));
-  badges.appendChild(badge);
-  headText.appendChild(badges);
+  const status = el("p", null, "finding-status");
+  status.appendChild(el("span", null, "lamp " + (confirmed ? "lamp-green" : "lamp-orange")));
+  status.appendChild(el("span", confirmed ? "Checked from the internet" : "Not double-checked from outside"));
+  headText.appendChild(status);
   head.appendChild(headText);
   card.appendChild(head);
 
   if (exp.why) card.appendChild(el("p", exp.why, "finding-why"));
 
   const steps = Array.isArray(exp.steps) ? exp.steps : [];
-  const stepsPanel = el("div", null, "steps-panel");
-  stepsPanel.hidden = !openSteps.has(exp.id);
-  stepsPanel.appendChild(el("h5", "How to close it yourself"));
+  const stepsWell = el("div", null, "steps-well");
+  stepsWell.hidden = !openSteps.has(exp.id);
+  stepsWell.appendChild(el("h4", "How to close it yourself"));
   const ol = document.createElement("ol");
   steps.forEach((step) => ol.appendChild(el("li", step)));
-  stepsPanel.appendChild(ol);
+  stepsWell.appendChild(ol);
 
-  const actions = el("div", null, "finding-actions");
+  const actions = el("div", null, "key-row");
   if (exp.fixable) {
-    const fix = el("button", pendingFix.has(exp.id) ? "Closing it…" : "Fix it for me", "btn btn-primary btn-sm");
+    const fix = el("button", pendingFix.has(exp.id) ? "Closing it…" : "Fix it for me", "key key-dark key-sm");
     fix.type = "button";
     fix.disabled = pendingFix.has(exp.id);
     fix.addEventListener("click", () => fixExposure(exp.id));
     actions.appendChild(fix);
   }
   if (steps.length) {
-    const toggle = el("button", "Show me how", "btn btn-secondary btn-sm");
+    const toggle = el("button", "Show me how", "key key-pale key-sm");
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", String(openSteps.has(exp.id)));
     toggle.addEventListener("click", () => {
       if (openSteps.has(exp.id)) openSteps.delete(exp.id);
       else openSteps.add(exp.id);
-      stepsPanel.hidden = !openSteps.has(exp.id);
+      stepsWell.hidden = !openSteps.has(exp.id);
       toggle.setAttribute("aria-expanded", String(openSteps.has(exp.id)));
     });
     actions.appendChild(toggle);
@@ -401,7 +391,7 @@ function buildFinding(exp) {
     err.setAttribute("role", "alert");
     card.appendChild(err);
   }
-  if (steps.length) card.appendChild(stepsPanel);
+  if (steps.length) card.appendChild(stepsWell);
 
   const rows = [];
   if (exp.external_port != null) rows.push(["External port", `${exp.external_port}/${exp.protocol || "tcp"}`]);
@@ -434,7 +424,7 @@ function renderExposures() {
   }
   if (check.status === "checked") {
     const clear = el("div", null, "all-clear");
-    clear.appendChild(svgIcon(ICONS.checkCircle));
+    clear.appendChild(el("span", null, "lamp lamp-green"));
     clear.appendChild(el("span", "Nothing on your network can be seen from the internet."));
     list.appendChild(clear);
     if (check.note) {
@@ -445,6 +435,107 @@ function renderExposures() {
   }
   note.hidden = false;
   note.textContent = "We couldn't check from the internet this time." + (check.note ? " " + check.note : "");
+}
+
+/* ---------- Watch mode + alerts ---------- */
+
+function renderWatch() {
+  const toggle = $("watch-toggle");
+  toggle.checked = Boolean(watchStatus.running);
+  toggle.disabled = watchBusy;
+  const status = $("watch-status");
+  const last = formatTime(watchStatus.last_checked);
+  if (watchStatus.running) {
+    let text = `Watching every ${intervalText(watchStatus.interval_seconds)}.`;
+    if (last) text += ` Last check ${last}.`;
+    const next = formatTime(watchStatus.next_check);
+    if (next) text += ` Next check ${next}.`;
+    status.textContent = text;
+  } else {
+    status.textContent = "Not watching." + (last ? ` Last check ${last}.` : "");
+  }
+}
+
+function renderAlerts() {
+  const section = $("alerts-section");
+  const list = $("alert-list");
+  list.replaceChildren();
+  const notes = Array.isArray(watchStatus.notifications) ? watchStatus.notifications : [];
+  if (!notes.length) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  notes.forEach((note) => {
+    const item = el("li", null, "log-item");
+    let lamp = "lamp-idle";
+    if (note.tone === "success") lamp = "lamp-green";
+    else if (note.tone === "warning" || note.tone === "danger") lamp = "lamp-orange";
+    item.appendChild(el("span", null, "lamp " + lamp));
+    const copy = el("div", null, "log-copy");
+    copy.appendChild(el("p", note.title || "Alert", "log-title"));
+    const when = formatTime(note.at);
+    copy.appendChild(el("p", (note.message || "") + (when ? " · " + when : ""), "log-detail"));
+    item.appendChild(copy);
+    list.appendChild(item);
+  });
+}
+
+async function loadWatch() {
+  try {
+    const data = await api("/api/watch");
+    if (data && typeof data === "object") {
+      watchStatus = Object.assign({}, watchStatus, data);
+      if (!Array.isArray(watchStatus.notifications)) watchStatus.notifications = [];
+    }
+  } catch {
+    // keep the previous status
+  }
+}
+
+async function toggleWatch(enabled) {
+  if (watchBusy) return;
+  watchBusy = true;
+  renderWatch();
+  try {
+    const data = await api(enabled ? "/api/watch/start" : "/api/watch/stop", { method: "POST", body: "{}" });
+    if (data && typeof data === "object") {
+      watchStatus = Object.assign({}, watchStatus, data);
+      if (!Array.isArray(watchStatus.notifications)) watchStatus.notifications = [];
+    }
+    banner = null;
+  } catch (err) {
+    banner = { tone: "error", text: err.message };
+  }
+  watchBusy = false;
+  renderBanner();
+  renderWatch();
+  renderAlerts();
+}
+
+async function pollWatch() {
+  if (watchPolling) return;
+  watchPolling = true;
+  try {
+    const previous = watchStatus.last_checked;
+    const data = await api("/api/watch");
+    if (data && typeof data === "object") {
+      watchStatus = Object.assign({}, watchStatus, data);
+      if (!Array.isArray(watchStatus.notifications)) watchStatus.notifications = [];
+      if (watchStatus.last_checked && watchStatus.last_checked !== previous && screens.results && !screens.results.hidden) {
+        const [last, hist] = await Promise.all([api("/api/last").catch(() => null), api("/api/history").catch(() => null)]);
+        if (last && (last.summary || last.devices)) currentResult = last;
+        if (hist && Array.isArray(hist.actions)) historyActions = hist.actions;
+        renderAll();
+      } else {
+        renderWatch();
+        renderAlerts();
+      }
+    }
+  } catch {
+    // ignore transient poll failures
+  }
+  watchPolling = false;
 }
 
 /* ---------- History ---------- */
@@ -459,27 +550,19 @@ function renderHistory() {
   }
   section.hidden = false;
   historyActions.forEach((action) => {
-    const item = el("div", null, "history-item");
-    let tone = "success";
-    let icon = ICONS.checkCircle;
-    if (action.status === "undone") {
-      tone = "neutral";
-      icon = ICONS.undo;
-    } else if (action.status === "failed") {
-      tone = "danger";
-      icon = ICONS.alertTriangle;
-    } else if (action.status === "unverified") {
-      tone = "warning";
-      icon = ICONS.checkCircle;
-    }
-    item.appendChild(iconTile(icon, tone));
-    const text = el("div", null, "history-text");
-    text.appendChild(el("p", action.title || "Change", "history-title"));
+    const item = el("div", null, "log-item");
+    let lamp = "lamp-green";
+    if (action.status === "undone") lamp = "lamp-idle";
+    else if (action.status === "failed") lamp = "lamp-orange";
+    else if (action.status === "unverified") lamp = "lamp-orange";
+    item.appendChild(el("span", null, "lamp " + lamp));
+    const copy = el("div", null, "log-copy");
+    copy.appendChild(el("p", action.title || "Change", "log-title"));
     const when = formatTime(action.at);
-    text.appendChild(el("p", (action.detail || "") + (when ? " · " + when : ""), "history-detail"));
-    item.appendChild(text);
+    copy.appendChild(el("p", (action.detail || "") + (when ? " · " + when : ""), "log-detail"));
+    item.appendChild(copy);
     if (action.status === "fixed" || action.status === "unverified") {
-      const undo = el("button", "Undo", "btn btn-secondary btn-sm");
+      const undo = el("button", "Undo", "key key-pale key-sm");
       undo.type = "button";
       undo.disabled = pendingUndo.has(action.id);
       undo.addEventListener("click", () => undoAction(action.id));
@@ -495,16 +578,16 @@ function buildService(device, service) {
   const block = el("div", null, "service");
   const head = el("div", null, "service-head");
   head.appendChild(el("h5", service.plain_title || "Something is running", "service-title"));
-  let badgeText = "Info";
-  let badgeClass = "badge badge-neutral";
+  let tagText = "Info";
+  let tagClass = "tag";
   if (service.category === "ai") {
-    badgeText = "AI service";
-    badgeClass = "badge badge-blue";
+    tagText = "AI service";
+    tagClass = "tag tag-ai";
   } else if (service.category === "risky") {
-    badgeText = "Needs attention";
-    badgeClass = "badge badge-danger";
+    tagText = "Needs attention";
+    tagClass = "tag tag-risky";
   }
-  head.appendChild(el("span", badgeText, badgeClass));
+  head.appendChild(el("span", tagText, tagClass));
   block.appendChild(head);
   if (service.why) block.appendChild(el("p", service.why, "service-why"));
 
@@ -529,9 +612,9 @@ function renderDevices() {
   devices.forEach((device) => {
     const row = el("article", null, "device");
     const head = el("div", null, "device-head");
-    head.appendChild(iconTile(Object.hasOwn(ICONS, device.kind) ? ICONS[device.kind] : ICONS.unknown, "neutral"));
+    head.appendChild(pictogram(device.kind));
     head.appendChild(el("h4", device.name || "Unknown device", "device-name"));
-    if (device.is_self) head.appendChild(el("span", "This device", "badge badge-neutral"));
+    if (device.is_self) head.appendChild(el("span", "This device", "tag"));
     row.appendChild(head);
     const services = device.services || [];
     if (!services.length) {
@@ -550,6 +633,8 @@ function renderAll() {
   renderBanner();
   renderStatus();
   renderExposures();
+  renderWatch();
+  renderAlerts();
   renderHistory();
   renderDevices();
 }
@@ -575,7 +660,7 @@ async function fixExposure(exposureId) {
     });
     pendingFix.delete(exposureId);
     if (data.result) currentResult = data.result;
-    await loadHistory();
+    await Promise.all([loadHistory(), loadWatch()]);
     const action = data.action || {};
     if (action.status === "fixed" || action.status === "unverified") {
       banner = {
@@ -610,7 +695,7 @@ async function undoAction(actionId) {
     });
     pendingUndo.delete(actionId);
     if (data.result) currentResult = data.result;
-    await loadHistory();
+    await Promise.all([loadHistory(), loadWatch()]);
     const action = data.action || {};
     banner = { tone: "success", text: (action.title || "Put back") + ". " + (action.detail || "") };
     renderAll();
@@ -629,17 +714,24 @@ $("consent").addEventListener("change", (event) => {
 $("start-btn").addEventListener("click", startScan);
 $("rescan-btn").addEventListener("click", startScan);
 $("retry-btn").addEventListener("click", startScan);
+$("watch-toggle").addEventListener("change", (event) => {
+  toggleWatch(event.target.checked);
+});
 
-initTheme();
 setStepState(1);
 
 (async function loadInitial() {
   try {
-    const [last, hist] = await Promise.all([
+    const [last, hist, watch] = await Promise.all([
       api("/api/last").catch(() => null),
       api("/api/history").catch(() => ({ actions: [] })),
+      api("/api/watch").catch(() => null),
     ]);
     historyActions = hist && Array.isArray(hist.actions) ? hist.actions : [];
+    if (watch && typeof watch === "object") {
+      watchStatus = Object.assign({}, watchStatus, watch);
+      if (!Array.isArray(watchStatus.notifications)) watchStatus.notifications = [];
+    }
     if (last && (last.summary || last.devices)) {
       currentResult = last;
       renderAll();
@@ -649,3 +741,5 @@ setStepState(1);
     // Stay on the welcome screen.
   }
 })();
+
+watchTimer = setInterval(pollWatch, 4000);

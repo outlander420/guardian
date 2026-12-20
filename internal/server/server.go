@@ -34,12 +34,20 @@ type Fixer interface {
 	History() []model.Action
 }
 
+// WatchController is keep-watch mode (start/stop/status).
+type WatchController interface {
+	Start(ctx context.Context, onResult func(model.Result), seed *model.Result, interval time.Duration, autoFix bool) error
+	Stop()
+	Status() model.WatchStatus
+}
+
 // Config holds the server dependencies.
 type Config struct {
 	Version string
 	Token   string
 	Scanner Scanner
 	Fixer   Fixer
+	Watcher WatchController
 	Timeout time.Duration // overall scan timeout; defaults to 3 minutes
 }
 
@@ -96,6 +104,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/fix", s.handleFix)
 	mux.HandleFunc("POST /api/undo", s.handleUndo)
 	mux.HandleFunc("GET /api/history", s.handleHistory)
+	mux.HandleFunc("GET /api/watch", s.handleWatchStatus)
+	mux.HandleFunc("POST /api/watch/start", s.handleWatchStart)
+	mux.HandleFunc("POST /api/watch/stop", s.handleWatchStop)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -371,6 +382,80 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"actions": actions})
+}
+
+func (s *Server) handleWatchStatus(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Watcher == nil {
+		writeJSON(w, http.StatusOK, model.WatchStatus{Notifications: []model.Notification{}})
+		return
+	}
+	status := s.cfg.Watcher.Status()
+	if status.Notifications == nil {
+		status.Notifications = []model.Notification{}
+	}
+	writeJSON(w, http.StatusOK, status)
+}
+
+func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.Watcher == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "watch mode is not available"})
+		return
+	}
+	var body struct {
+		IntervalSeconds int   `json:"interval_seconds"`
+		AutoFix         *bool `json:"auto_fix"`
+	}
+	// An empty body is fine: use the watcher's default interval and auto-fix.
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil && err.Error() != "EOF" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+			return
+		}
+	}
+	autoFix := true
+	if body.AutoFix != nil {
+		autoFix = *body.AutoFix
+	}
+	interval := time.Duration(body.IntervalSeconds) * time.Second
+	s.mu.Lock()
+	seed := cloneResult(s.last)
+	s.mu.Unlock()
+	onResult := func(result model.Result) {
+		cp := cloneResult(&result)
+		s.mu.Lock()
+		s.last = cp
+		s.mu.Unlock()
+	}
+	if err := s.cfg.Watcher.Start(context.Background(), onResult, seed, interval, autoFix); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not start keep-watch mode."})
+		return
+	}
+	status := s.cfg.Watcher.Status()
+	if status.Notifications == nil {
+		status.Notifications = []model.Notification{}
+	}
+	writeJSON(w, http.StatusOK, status)
+}
+
+func (s *Server) handleWatchStop(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.Watcher == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "watch mode is not available"})
+		return
+	}
+	s.cfg.Watcher.Stop()
+	status := s.cfg.Watcher.Status()
+	if status.Notifications == nil {
+		status.Notifications = []model.Notification{}
+	}
+	writeJSON(w, http.StatusOK, status)
 }
 
 func newScanID() string {

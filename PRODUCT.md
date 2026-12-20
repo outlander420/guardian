@@ -1,0 +1,45 @@
+# PRODUCT.md — Guardian
+
+Guardian is an autonomous security agent for home and small-office networks.
+It finds what is exposed to the internet, fixes what it safely can, proves the
+fix from outside, and keeps watching.
+
+## Who it is for
+
+Non-technical people who run a home or small-office Wi-Fi network and do not
+know what a port, an IP address or a terminal is. They want a plain answer and
+a closed hole, not a dashboard to interpret.
+
+## What it does
+
+- Scans the local network (devices, AI services such as Ollama, Open WebUI,
+  LiteLLM, Jupyter, ComfyUI and OpenClaw, and classic risky services).
+- Reads the router's UPnP port-forward list and asks a small probe service
+  (which only ever checks the requester's own public address) whether any port
+  answers from the internet.
+- Shows plain-language findings, lets the user close risky router mappings
+  with one button, re-checks from outside, and offers Undo.
+- Keeps watching on a schedule: new openings are auto-closed where possible
+  and reported in plain words.
+
+## Surfaces
+
+- Local app window (embedded web UI served on 127.0.0.1 with a per-session
+  token). Native packaging and installers are planned (g-005).
+
+## Constraints
+
+- Local-first: no telemetry, no account, no paid runtime service. The only
+  network calls are the local LAN scan and the optional outside probe.
+- Free core: find, fix, verify, undo and manual re-scan are never paywalled.
+- Built with zero cash; Muse (local 30B model) is build-time only and never a
+  runtime dependency.
+- All user-facing copy is plain language, honest about what leaves the
+  machine, and free of jargon on the main screen.
+
+## Interface direction
+
+Catalog-pinned by the owner: **Braun Functionalism** from the Interfaces
+collection (see `DESIGN.md`). A pale instrument housing, a dark recessed
+display for readings, round tactile keys for actions, and one orange signal
+accent.

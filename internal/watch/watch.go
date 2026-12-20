@@ -1,0 +1,306 @@
+// Package watch implements keep-watch mode: re-scan on a schedule, close new
+// openings automatically where possible, and report in plain words.
+package watch
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"guardian/internal/model"
+)
+
+// Scanner runs one scan (the discovery + audit pipeline).
+type Scanner interface {
+	Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error)
+}
+
+// Fixer closes one exposure and records the action.
+type Fixer interface {
+	Fix(ctx context.Context, result *model.Result, exposureID string) (model.Action, error)
+}
+
+// Notifier sends a notification somewhere (ntfy, webhook). Optional.
+type Notifier interface {
+	Notify(ctx context.Context, n model.Notification) error
+}
+
+// Config holds the watcher dependencies and defaults.
+type Config struct {
+	Scanner          Scanner
+	Fixer            Fixer
+	Notifier         Notifier
+	Interval         time.Duration // default 15 minutes
+	AutoFix          bool          // default true when constructed via New
+	MaxNotifications int           // default 20
+	Now              func() time.Time
+}
+
+// Watcher owns the keep-watch loop and its status.
+type Watcher struct {
+	cfg Config
+
+	mu            sync.Mutex
+	running       bool
+	cancel        context.CancelFunc
+	wg            sync.WaitGroup
+	interval      time.Duration
+	autoFix       bool
+	lastChecked   time.Time
+	nextCheck     time.Time
+	checks        int
+	notifications []model.Notification
+	prev          map[string]string // exposure id -> title at the last check
+}
+
+// New creates a watcher with sane defaults.
+func New(cfg Config) *Watcher {
+	if cfg.Interval <= 0 {
+		cfg.Interval = 15 * time.Minute
+	}
+	if cfg.MaxNotifications <= 0 {
+		cfg.MaxNotifications = 20
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	return &Watcher{cfg: cfg, interval: cfg.Interval, autoFix: cfg.AutoFix}
+}
+
+func (w *Watcher) now() time.Time { return w.cfg.Now() }
+
+// Start begins the scheduled loop. seed (usually the result of the last manual
+// scan) sets the baseline so existing findings are not reported as new.
+// An empty interval keeps the configured default.
+func (w *Watcher) Start(parent context.Context, onResult func(model.Result), seed *model.Result, interval time.Duration, autoFix bool) error {
+	w.mu.Lock()
+	if w.running {
+		w.mu.Unlock()
+		return nil
+	}
+	if w.cfg.Scanner == nil {
+		w.mu.Unlock()
+		return fmt.Errorf("watch mode is not available")
+	}
+	if interval <= 0 {
+		interval = w.cfg.Interval
+	}
+	ctx, cancel := context.WithCancel(parent)
+	w.running = true
+	w.cancel = cancel
+	w.interval = interval
+	w.autoFix = autoFix
+	w.prev = map[string]string{}
+	if seed != nil {
+		for _, exp := range seed.Exposures {
+			w.prev[exp.ID] = exp.Title
+		}
+	}
+	w.nextCheck = w.now().Add(interval)
+	w.mu.Unlock()
+
+	w.wg.Add(1)
+	go func() {
+		defer w.wg.Done()
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				_ = w.RunOnce(ctx, onResult)
+			}
+		}
+	}()
+	return nil
+}
+
+// Stop ends the scheduled loop and waits for it to exit.
+func (w *Watcher) Stop() {
+	w.mu.Lock()
+	if !w.running {
+		w.mu.Unlock()
+		return
+	}
+	cancel := w.cancel
+	w.running = false
+	w.cancel = nil
+	w.nextCheck = time.Time{}
+	w.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	w.wg.Wait()
+}
+
+// Status returns a snapshot for the UI.
+func (w *Watcher) Status() model.WatchStatus {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	status := model.WatchStatus{
+		Running:         w.running,
+		IntervalSeconds: int(w.interval.Seconds()),
+		AutoFix:         w.autoFix,
+		Checks:          w.checks,
+		Notifications:   append([]model.Notification{}, w.notifications...),
+	}
+	if !w.lastChecked.IsZero() {
+		status.LastChecked = w.lastChecked.UTC().Format(time.RFC3339)
+	}
+	if w.running && !w.nextCheck.IsZero() {
+		status.NextCheck = w.nextCheck.UTC().Format(time.RFC3339)
+	}
+	if status.Notifications == nil {
+		status.Notifications = []model.Notification{}
+	}
+	return status
+}
+
+// RunOnce performs one scheduled check. It is exported so tests and the
+// first tick share the same code path.
+func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) error {
+	w.mu.Lock()
+	scanner := w.cfg.Scanner
+	fixer := w.cfg.Fixer
+	notifier := w.cfg.Notifier
+	autoFix := w.autoFix
+	prev := make(map[string]string, len(w.prev))
+	for id, title := range w.prev {
+		prev[id] = title
+	}
+	w.mu.Unlock()
+	if scanner == nil {
+		return fmt.Errorf("watch mode is not available")
+	}
+
+	now := w.now().UTC()
+	result, err := scanner.Scan(ctx, nil)
+	if err != nil {
+		w.record(now, []model.Notification{{
+			ID: newID(), At: now, Tone: "danger",
+			Title: "Check did not finish", Message: "Guardian could not finish a scheduled check. It will try again next time.",
+		}}, prev, nil, false)
+		return err
+	}
+	model.Normalize(&result)
+
+	// New exposures compared with the previous check.
+	var newOnes []model.Exposure
+	for _, exp := range result.Exposures {
+		if _, seen := prev[exp.ID]; !seen {
+			newOnes = append(newOnes, exp)
+		}
+	}
+
+	var notes []model.Notification
+	for _, exp := range newOnes {
+		subject := shortName(exp.Title)
+		if autoFix && exp.Fixable && fixer != nil {
+			action, ferr := fixer.Fix(ctx, &result, exp.ID)
+			if ferr == nil && (action.Status == model.ActionFixed || action.Status == model.ActionUnverified) {
+				removeExposure(&result, exp.ID)
+				tone := "success"
+				if action.Status == model.ActionUnverified {
+					tone = "warning"
+				}
+				notes = append(notes, model.Notification{
+					ID: newID(), At: now, Tone: tone, Title: action.Title, Message: action.Detail,
+				})
+				continue
+			}
+			msg := fmt.Sprintf("%s is open to the internet. Guardian could not close it automatically.", subject)
+			if ferr == nil && action.Detail != "" {
+				msg = action.Detail
+			}
+			notes = append(notes, model.Notification{
+				ID: newID(), At: now, Tone: "danger", Title: "Needs attention: " + subject, Message: msg,
+			})
+			continue
+		}
+		msg := fmt.Sprintf("%s can be seen from the internet.", subject)
+		if !exp.Fixable {
+			msg += " This one needs a manual step."
+		}
+		notes = append(notes, model.Notification{
+			ID: newID(), At: now, Tone: "danger", Title: "Needs attention: " + subject, Message: msg,
+		})
+	}
+
+	// Exposures that are no longer present.
+	current := map[string]string{}
+	for _, exp := range result.Exposures {
+		current[exp.ID] = exp.Title
+	}
+	for id, title := range prev {
+		if _, still := current[id]; !still {
+			notes = append(notes, model.Notification{
+				ID: newID(), At: now, Tone: "success", Title: "No longer open",
+				Message: shortName(title) + " is no longer reachable from the internet.",
+			})
+		}
+	}
+
+	model.Normalize(&result)
+	w.record(now, notes, current, &result, true)
+	if notifier != nil {
+		for _, n := range notes {
+			_ = notifier.Notify(ctx, n)
+		}
+	}
+	if onResult != nil {
+		onResult(result)
+	}
+	return nil
+}
+
+// record updates the watcher state after a check.
+func (w *Watcher) record(now time.Time, notes []model.Notification, current map[string]string, result *model.Result, ok bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(notes) > 0 {
+		w.notifications = append(append([]model.Notification{}, notes...), w.notifications...)
+		if len(w.notifications) > w.cfg.MaxNotifications {
+			w.notifications = w.notifications[:w.cfg.MaxNotifications]
+		}
+	}
+	w.checks++
+	w.lastChecked = now
+	if ok && current != nil {
+		w.prev = current
+	}
+	if w.running {
+		w.nextCheck = now.Add(w.interval)
+	}
+}
+
+func removeExposure(result *model.Result, exposureID string) {
+	kept := make([]model.Exposure, 0, len(result.Exposures))
+	for _, exp := range result.Exposures {
+		if exp.ID != exposureID {
+			kept = append(kept, exp)
+		}
+	}
+	result.Exposures = kept
+}
+
+func shortName(title string) string {
+	for _, suffix := range []string{" can be seen from the internet", " may be seen from the internet"} {
+		if strings.HasSuffix(title, suffix) {
+			return strings.TrimSuffix(title, suffix)
+		}
+	}
+	return title
+}
+
+func newID() string {
+	buf := make([]byte, 5)
+	if _, err := rand.Read(buf); err != nil {
+		return fmt.Sprintf("ntf-%d", time.Now().UnixNano())
+	}
+	return "ntf-" + hex.EncodeToString(buf)
+}
