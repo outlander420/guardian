@@ -1,0 +1,32 @@
+name: runner probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, windows-2025, windows-11-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+      - shell: bash
+        run: |
+          echo "OS: ${{ matrix.os }}"
+          uname -a || true
+          go version || true
+          which gcc || true
+          gcc --version 2>&1 | head -2 || true
+          which g++ || true
+          which windres || true
+          which makensis || true
+          ls /c/mingw64/bin 2>/dev/null | head -5 || true
+          ls /c/msys64 2>/dev/null | head -5 || true
+          which clang || true
+          which hdiutil || true
+          which codesign || true
