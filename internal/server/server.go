@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -243,14 +244,18 @@ func cloneResult(r *model.Result) *model.Result {
 		return nil
 	}
 	out := *r
-	out.Exposures = append([]model.Exposure(nil), r.Exposures...)
+	// Non-nil empty slices keep JSON as [] rather than null.
+	out.Exposures = append([]model.Exposure{}, r.Exposures...)
 	out.Devices = make([]model.Device, len(r.Devices))
 	for i, d := range r.Devices {
 		dc := d
-		dc.Services = append([]model.Service(nil), d.Services...)
+		dc.Services = append([]model.Service{}, d.Services...)
 		out.Devices[i] = dc
 	}
-	out.ExternalCheck.CheckedPorts = append([]int(nil), r.ExternalCheck.CheckedPorts...)
+	if r.ExternalCheck.CheckedPorts != nil {
+		out.ExternalCheck.CheckedPorts = append([]int{}, r.ExternalCheck.CheckedPorts...)
+	}
+	model.Normalize(&out)
 	return &out
 }
 
@@ -410,11 +415,9 @@ func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
 		AutoFix         *bool `json:"auto_fix"`
 	}
 	// An empty body is fine: use the watcher's default interval and auto-fix.
-	if r.ContentLength != 0 {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil && err.Error() != "EOF" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
-			return
-		}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
 	}
 	autoFix := true
 	if body.AutoFix != nil {

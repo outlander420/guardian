@@ -335,3 +335,76 @@ func contains(s, sub string) bool {
 		return false
 	})()
 }
+
+type blockingScanner struct {
+	started chan struct{}
+}
+
+func (b *blockingScanner) Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error) {
+	select {
+	case b.started <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	return model.Result{}, ctx.Err()
+}
+
+func TestStopDuringScanDoesNotAlert(t *testing.T) {
+	scanner := &blockingScanner{started: make(chan struct{}, 4)}
+	notifier := &fakeNotifier{}
+	w := newTestWatcher(scanner, nil, notifier)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx, nil, nil, 15*time.Millisecond, true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-scanner.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("scheduled scan did not start")
+	}
+	w.Stop()
+	status := w.Status()
+	if status.Checks != 0 {
+		t.Errorf("cancelled scan must not count as a check: %+v", status)
+	}
+	if len(status.Notifications) != 0 {
+		t.Errorf("stopping watch mid-scan must not create an alert: %+v", status.Notifications)
+	}
+	if len(notifier.got) != 0 {
+		t.Errorf("cancelled scan must not push notifications: %+v", notifier.got)
+	}
+}
+
+func TestScanErrorNotifiesPush(t *testing.T) {
+	scanner := &fakeScanner{err: errors.New("no network")}
+	notifier := &fakeNotifier{}
+	w := newTestWatcher(scanner, nil, notifier)
+	if err := w.RunOnce(context.Background(), nil); err == nil {
+		t.Fatal("expected scan error")
+	}
+	if len(notifier.got) != 1 || notifier.got[0].Title != "Check did not finish" {
+		t.Errorf("scan error should also reach the notifier: %+v", notifier.got)
+	}
+}
+
+func TestStartWhileRunningReconfigures(t *testing.T) {
+	scanner := &fakeScanner{result: model.Result{Devices: []model.Device{}, Exposures: []model.Exposure{}}}
+	w := newTestWatcher(scanner, nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx, nil, nil, time.Hour, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Start(ctx, nil, nil, 30*time.Second, false); err != nil {
+		t.Fatal(err)
+	}
+	status := w.Status()
+	if !status.Running || status.IntervalSeconds != 30 || status.AutoFix {
+		t.Errorf("Start while running should apply the new settings: %+v", status)
+	}
+	w.Stop()
+	if w.Status().Running {
+		t.Error("stop after reconfigure should stop the watcher")
+	}
+}

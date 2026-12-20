@@ -24,18 +24,24 @@ identity, and the dark display supplies the contrast. No theme toggle.
 
 ## Tokens
 
-- `--bg #EAEAE3` enamel housing, `--panel #F1F1EB` raised panels,
-  `--inset #E4E4DC` recessed wells
-- `--edge #B8BAB1` rules and borders, `--edge-strong #9A9F95` control borders
+- `--bg #D9DAD2` page ground, `--housing #EAEAE3` instrument housing,
+  `--panel #F1F1EB` raised panels, `--inset #E4E4DC` recessed wells
+- `--edge #B8BAB1` rules and borders, `--edge-strong #7E857C` control borders
+  (3.1:1 on the housing, 3.35:1 on panels; the catalog's #9A9F95 fails 3:1 and
+  is deliberately darkened)
 - `--ink #252722` primary text, `--muted #62645E` secondary text
+- `--orange #CE4D20` signal marker and large display numerals,
+  `--orange-text #A33C18` small orange text on pale surfaces, `--green #597651`
+  working lamp, `--green-text #4C6844` small green text on pale surfaces
 - `--screen #292E2D` recessed display, `--screen-ink #F0F0DF`,
-  `--screen-muted #B9BDB0`, `--screen-edge #4A504B`
-- `--orange #CE4D20` signal / primary key; `--on-orange #FFFFFF`
-- `--green #597651` working lamp; `--focus #185579` keyboard focus ring
+  `--screen-muted #B9BDB0`, `--screen-orange #CE4D20` (large numerals only,
+  3.09:1), `--screen-green #9DB88F`, `--screen-edge #4A504B`
+- `--focus #185579` keyboard focus ring on pale surfaces; inside the dark
+  display the focus outline and heading underline switch to `--screen-ink`
 - `--font "Helvetica Neue", Helvetica, Arial, sans-serif`
 
-All text pairs are checked against AA; the orange signal on the pale housing
-is darkened for small text where needed (`#A33C18` per the style guide).
+All text pairs are checked against AA; control borders meet 3:1 on the
+surfaces they sit on.
 
 ## Typography
 
@@ -46,8 +52,9 @@ secondary 13px; technical details in a system mono inside a ruled disclosure.
 
 ## Layout
 
-- Single instrument panel max-width 860px centred on the enamel ground,
-  1px `--edge` border, 6px radius, soft outer shadow, 24–32px inner padding.
+- Single instrument housing max-width 900px centred on the enamel ground,
+  1px `--edge` border, 8px radius, soft outer shadow, 24–30px inner padding.
+  The recessed display uses a 6px radius and panels/wells use 3–4px.
 - **Masthead**: lowercase bold wordmark "guardian" with a small orange square
   mark; right side shows the surface name ("Home network monitor") in small
   tracked text, like a specimen label.

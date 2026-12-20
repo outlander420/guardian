@@ -279,9 +279,17 @@
   fresh-server watch auto-fix tick with 2 alerts, green 0 all-clear, no
   repeat alerts, console clean.
 - Evidence captured: feature_list.json g-004 (verifier pending).
+- Verifier attempt 1: FAIL — nil slices after watch/fix (JSON null), false
+  "Check did not finish" alert when Stop() cancels an in-flight scan, display
+  focus ring / key border contrast below 3:1, DESIGN.md token drift, Start
+  while running ignoring new settings. Fixes: non-nil cloneResult + raw JSON
+  test; cancel-safe RunOnce + scan-error push + tests; screen-ink focus and
+  --screen-muted key border + --orange-text selection; DESIGN.md updated;
+  Start-while-running reconfigures + test; errors.Is(io.EOF). 95 Go tests
+  (server 17, watch 13), race clean.
 - Known risks: watch runs only while the server process is open (tray app is
   g-005); watch toggle not persisted across restarts; push notifications not
   live-tested against ntfy.sh (httptest only); real router still fake-tested;
   mobile CSS-only.
-- Next best step: verifier review of g-004, then mark passing and start g-005
-  (native packaging + installers).
+- Next best step: verifier attempt 2 on g-004, then mark passing and start
+  g-005 (native packaging + installers).

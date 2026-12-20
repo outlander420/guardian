@@ -368,9 +368,17 @@ h2:focus-visible {
 
 .display .key-pale {
   background: #3a403d;
-  border-color: #5a615c;
+  border-color: var(--screen-muted);
   color: var(--screen-ink);
   box-shadow: none;
+}
+
+.display :focus-visible {
+  outline-color: var(--screen-ink);
+}
+
+.display h2:focus-visible {
+  text-decoration-color: var(--screen-ink);
 }
 
 .display .key-pale:hover:not(:disabled) {
@@ -1076,7 +1084,7 @@ h2:focus-visible {
 /* Selection */
 
 ::selection {
-  background: var(--orange);
+  background: var(--orange-text);
   color: #ffffff;
 }
 

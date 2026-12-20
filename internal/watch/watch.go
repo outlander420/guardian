@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -78,13 +79,22 @@ func (w *Watcher) now() time.Time { return w.cfg.Now() }
 // An empty interval keeps the configured default.
 func (w *Watcher) Start(parent context.Context, onResult func(model.Result), seed *model.Result, interval time.Duration, autoFix bool) error {
 	w.mu.Lock()
-	if w.running {
-		w.mu.Unlock()
-		return nil
-	}
 	if w.cfg.Scanner == nil {
 		w.mu.Unlock()
 		return fmt.Errorf("watch mode is not available")
+	}
+	if w.running {
+		// Reconfigure: stop the current loop first, then start a fresh one with
+		// the requested interval and auto-fix setting.
+		cancel := w.cancel
+		w.running = false
+		w.cancel = nil
+		w.mu.Unlock()
+		if cancel != nil {
+			cancel()
+		}
+		w.wg.Wait()
+		w.mu.Lock()
 	}
 	if interval <= 0 {
 		interval = w.cfg.Interval
@@ -181,11 +191,22 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 	now := w.now().UTC()
 	result, err := scanner.Scan(ctx, nil)
 	if err != nil {
-		w.record(now, []model.Notification{{
+		// A scan cancelled by Stop() is not a failure: record nothing.
+		if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+			return err
+		}
+		note := model.Notification{
 			ID: newID(), At: now, Tone: "danger",
 			Title: "Check did not finish", Message: "Guardian could not finish a scheduled check. It will try again next time.",
-		}}, prev, nil, false)
+		}
+		w.record(now, []model.Notification{note}, prev, nil, false)
+		if notifier != nil {
+			_ = notifier.Notify(ctx, note)
+		}
 		return err
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	model.Normalize(&result)
 

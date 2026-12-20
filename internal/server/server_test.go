@@ -894,3 +894,46 @@ func TestWatchUnavailableWithoutController(t *testing.T) {
 		t.Errorf("stop without watcher: want 501, got %d", resp.StatusCode)
 	}
 }
+
+func TestEmptySlicesEncodeAsArrays(t *testing.T) {
+	demo, err := discover.LoadFixture("../../docs/fixtures/demo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := New(Config{
+		Version: "test",
+		Token:   "test-token",
+		Scanner: &discover.FixtureScanner{Result: demo},
+		Fixer:   &fix.Simulated{},
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	id := startScan(t, ts.URL)
+	if state := waitDone(t, ts.URL, id); state.Status != "done" {
+		t.Fatalf("scan failed: %+v", state)
+	}
+	// Fix both exposures so the second response and /api/last have empty slices.
+	ids := []string{"exp-tcp-11434", "exp-tcp-554"}
+	for i, expID := range ids {
+		resp := postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": expID})
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("fix %s: want 200, got %d", expID, resp.StatusCode)
+		}
+		body := readAll(t, resp)
+		if i == len(ids)-1 {
+			if !strings.Contains(body, `"exposures":[]`) || strings.Contains(body, `"exposures":null`) {
+				t.Errorf("last fix response must encode empty exposures as []: %s", body[:300])
+			}
+		}
+		if strings.Contains(body, `"exposures":null`) || strings.Contains(body, `"services":null`) {
+			t.Errorf("fix %s response must not contain null slices: %s", expID, body[:300])
+		}
+	}
+	last := readAll(t, get(t, ts.URL+"/api/last", nil))
+	if !strings.Contains(last, `"exposures":[]`) || strings.Contains(last, `"exposures":null`) {
+		t.Errorf("/api/last must encode empty exposures as []: %s", last[:200])
+	}
+	if strings.Contains(last, `"services":null`) || strings.Contains(last, `"devices":null`) {
+		t.Errorf("/api/last must not contain null slices: %s", last[:300])
+	}
+}
