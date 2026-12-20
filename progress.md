@@ -40,11 +40,12 @@
   + desktop notification controls, native notifier for Linux/macOS/Windows,
   auto-resume on launch. Close-to-tray and single-instance handling remain
   separate follow-ups.
-- g-005e close-to-tray + single-instance guard: in_progress (merged
-  2026-12-21) — close-to-tray implemented for GTK/Cocoa/Win32, per-user
-  single-instance lock, SPEC-g005e/README updates. Verifier pending.
-- Current highest-priority unfinished feature: `g-005e` verifier review, then
-  `g-006` Launch kit.
+- g-005e close-to-tray + single-instance guard: passing (verifier attempt 1
+  PASS, 2026-12-21) — close-to-tray implemented for GTK/Cocoa/Win32, per-user
+  single-instance lock, SPEC-g005e/README updates; D-G-008 records direct
+  x/sys/windows use.
+- Current highest-priority unfinished feature: `g-006` Launch kit (landing
+  page, demo, releases, 10 non-technical user tests) — not started.
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
   129 Go tests pass (cmd 2, discover 23, server 23, audit 28, probe 3, fix
@@ -579,3 +580,10 @@
   running; lock file/dir modes verified; cross-compile smoke for Windows
   amd64/arm64 and macOS arm64.
 - Next: verifier review for g-005e, then g-006 launch kit.
+
+### Session 024 — 2026-12-21 — g-005e verified PASS
+
+- Independent verifier attempt 1: PASS. Two-instance L3, lock file/dir modes,
+  stale-lock recovery, fail-open behavior and webview Quit interplay all
+  verified; close-to-tray remains manual-only on real hardware.
+- Next: g-006 launch kit.

@@ -32,9 +32,11 @@ exit` and falls back to the previous behavior (window close exits).
   does not destroy the window and the GTK main loop stays alive. **Open
   Guardian** calls `gtk_widget_show`, `gtk_window_deiconify` and
   `gtk_window_present`. **Quit Guardian** dispatches `webview.Terminate`
-  (`gtk_main_quit`), after which the window is destroyed and the server
-  shuts down. Limitation: the tray icon is a D-Bus StatusNotifierItem and
-  needs a desktop tray host (GNOME requires an extension).
+  (`gtk_main_quit`), after which the process exits. The `delete-event`
+  handler keeps the GtkWindow alive when the close button is used, so the
+  window is hidden rather than destroyed, then the server shuts down.
+  Limitation: the tray icon is a D-Bus StatusNotifierItem and needs a desktop
+  tray host (GNOME requires an extension).
 - **macOS (Cocoa / WKWebView):** replaces the window delegate with
   `GuardianWindowDelegate`, whose `windowShouldClose:` calls
   `orderOut:nil` and returns `NO`. The red close button and Cmd+W hide the

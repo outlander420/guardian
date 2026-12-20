@@ -3,6 +3,25 @@
 Append-only decision log. Newest entry first. Format: context, decision,
 alternatives rejected, consequences, evidence.
 
+## D-G-008
+
+- Date: 2026-12-21
+- Status: Accepted
+- Context: g-005e needs a per-user single-instance guard. Linux/macOS can use
+  `flock`, but Windows needs `LockFileEx`. The project already depends on
+  `golang.org/x/sys v0.15.0` indirectly through `fyne.io/systray`.
+- Decision: Promote `golang.org/x/sys v0.15.0` to a direct dependency and use
+  `x/sys/windows` for `LockFileEx` inside `internal/singleinstance`. Keep the
+  version pinned and the API surface narrow (acquire/reject/release).
+- Alternatives rejected: `exec`-based `reg.exe`/`tasklist` checks (fragile,
+  slower, locale-dependent); shelling out to `powershell` (adds latency and
+  failure modes); a TCP port lock (port squatting already handled elsewhere).
+- Consequences: `go.mod` now lists `golang.org/x/sys` as direct; Linux/macOS
+  still use `flock`; Windows build links the pinned syscall package.
+- Evidence: `internal/singleinstance/lock_windows.go`;
+  `internal/singleinstance/instance_test.go`; `docs/SPEC-g005e.md`;
+  verifier attempt 1 PASS 2026-12-21.
+
 ## D-G-007
 
 - Date: 2026-12-20
