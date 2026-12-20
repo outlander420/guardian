@@ -32,10 +32,11 @@ Run from the project root:
 - `cmd/guardian/` — entry point; user-facing default starts the app UI
 - `internal/server/` — local-only API + embedded UI handlers
 - `internal/discover/` — neighbour table parsers, service fingerprints, scan orchestration
-- `internal/audit/` — exposure checks (UPnP IGD, NAT-PMP, risky/AI services)
+- `internal/audit/` — exposure audit (UPnP IGD, NAT-PMP), verdicts, pipeline
 - `internal/fix/` — auto-fix actions, verification, undo log
-- `internal/probe/` — external reachability probe client (signed tokens)
+- `internal/probe/` — external reachability probe client (requester-IP-only Worker)
 - `ui/` — embedded vanilla HTML/CSS/JS app (plain-language screens)
+- `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (Muse client), never shipped in the binary
 - `docs/` — product vision, specs and design notes
 

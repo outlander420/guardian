@@ -17,7 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	"guardian/internal/audit"
 	"guardian/internal/discover"
+	"guardian/internal/probe"
 	"guardian/internal/server"
 )
 
@@ -33,6 +35,7 @@ func run(args []string) int {
 	port := fs.Int("port", 8787, "local port on 127.0.0.1 (0 picks a free port)")
 	fixture := fs.String("fixture", "", "replay a saved scan result JSON instead of scanning the network")
 	openclawPorts := fs.String("openclaw-ports", "18789", "comma-separated ports to check for an OpenClaw gateway")
+	probeURL := fs.String("probe-url", os.Getenv("GUARDIAN_PROBE_URL"), "external reachability probe URL (Cloudflare Worker); empty skips the outside check")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -51,11 +54,22 @@ func run(args []string) int {
 		}
 		scanner = &discover.FixtureScanner{Result: result, StepDelay: 300 * time.Millisecond}
 	} else {
-		scanner = &discover.Scanner{
+		base := &discover.Scanner{
 			Net:           discover.SystemSelfInfo{},
 			Neighbors:     discover.SystemNeighborSource{},
 			Prober:        discover.NetProber{},
 			OpenClawPorts: parsePorts(*openclawPorts),
+		}
+		var prober audit.Prober
+		if strings.TrimSpace(*probeURL) != "" {
+			prober = &probe.Client{BaseURL: *probeURL}
+		}
+		scanner = &audit.Pipeline{
+			Base: base,
+			FindGateways: func(ctx context.Context) []audit.Gateway {
+				return audit.FindGateways(ctx, 2*time.Second)
+			},
+			Probe: prober,
 		}
 	}
 

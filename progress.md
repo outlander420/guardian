@@ -2,16 +2,18 @@
 
 ## Current Verified State
 
-- Stage: g-001 passing (verifier PASS 2026-12-20). Direction locked in
-  `DECISIONS.md` D-G-001 and `docs/VISION.md`; non-technical-first interface
-  locked in D-G-002; license AGPL-3.0 (D-G-003).
+- Stage: g-001 passing (verifier PASS 2026-12-20); g-002 implemented,
+  awaiting independent verifier. Direction locked in `DECISIONS.md` D-G-001
+  and `docs/VISION.md`; non-technical-first interface locked in D-G-002;
+  license AGPL-3.0 (D-G-003). GitHub repo live at
+  https://github.com/outlander420/guardian (master pushed).
 - Active project: yes — Guardian is the current workspace project.
-- Current highest-priority unfinished feature: `g-002` Exposure audit and
-  external verification with plain-language problem cards (not started).
+- Current active feature: `g-002` Exposure audit and external verification
+  with plain-language problem cards, in_progress. Spec: `docs/SPEC-g002.md`.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  31 Go tests pass (internal/discover, internal/server; race clean), 7 python
-  tool tests pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in
+  55 Go tests pass (discover 22, server 8, audit 20, probe 5; race clean),
+  7 python tool tests pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in
   `~/.local/bin`).
 - GitHub: local repo has remote `origin git@github.com:outlander420/guardian.git`
   (SSH auth works as outlander420); repo not created yet — `gh` is not logged
@@ -130,3 +132,38 @@
   in dark theme only; live-scan evidence is implementer-run on the sandbox LAN.
 - Next best step: activate g-002 (exposure audit + external verification +
   plain-language problem cards).
+
+### Session 004 — 2026-12-20 — g-002 exposure audit + external verification
+
+- Goal: Show what the internet can see on the local network as plain-language
+  problem cards; create and push the GitHub repo.
+- Completed:
+  - GitHub: created public repo https://github.com/outlander420/guardian
+    (topics: golang, home-network, network-security, privacy, security-tools,
+    selfhosted) and pushed master.
+  - `internal/audit`: UPnP IGD SSDP discovery + description parsing (prefers
+    WANIPConnection over WANPPPConnection), SOAP ExternalIP / mapping
+    enumeration (ends on error 713/714) / DeletePortMapping; NAT-PMP external
+    address + delete mapping; `Audit()` verdict builder (confirmed only when
+    the outside probe reached the port; suspected when only a router mapping
+    exists; direct/DMZ-style confirmed cards; public-IP mismatch note);
+    `Pipeline` wrapper emitting the 5th progress step.
+  - `internal/probe`: HTTP client for the Worker contract (port validation,
+    dedupe, cap 20, nonce, response mapping).
+  - `probe/worker.js` + `wrangler.toml` + `probe/README.md`: free-plan
+    Cloudflare Worker that only probes CF-Connecting-IP (requester's own
+    address), 20-port cap, 2s connect timeout.
+  - Model/UI: Exposure + ExternalCheck + Summary.ExposureCount; "What the
+    internet can see" block with cards, chips, status lines, technical
+    details; all-clear and not-configured states; 5th scan step; summary line
+    logic; AI service "why" copy cleaned up.
+  - Flags: `--probe-url` / `GUARDIAN_PROBE_URL` (empty skips outside check).
+  - Tests: 55 Go tests + 7 tool tests; race clean.
+- Verification run: ./init.sh exit 0; L3 fixture browser (2 confirmed
+  exposures, clean state, not-configured state); L3 live pipeline with mock
+  probe found and confirmed FTP on 192.168.1.1:21 as a direct exposure.
+- Evidence captured: feature_list.json g-002 (verifier pending).
+- Known risks: real Cloudflare Worker not deployed/tested (no account); real
+  router UPnP only covered by httptest fake router (no physical router test
+  yet); Windows gateway detection still empty; g-003 fix flow not built yet.
+- Next best step: verifier review of g-002, then g-003 (Fix it for me).

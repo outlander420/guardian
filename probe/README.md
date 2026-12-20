@@ -1,0 +1,66 @@
+# Guardian external probe (Cloudflare Worker, free plan)
+
+The agent cannot see your home network from the internet. This tiny Worker
+does one job: it tries to open a TCP connection to **the address your request
+came from** on the ports you ask for, and returns whether each port answered.
+
+## Safety
+
+- It only probes `CF-Connecting-IP` (the requester's own public address). It
+  never accepts a target address, so it cannot be used to scan third parties.
+- Ports are validated, deduplicated and capped at 20 per request.
+- Each connection attempt times out after 2 seconds.
+- No logs, no storage, no account data.
+
+## Contract
+
+`POST /check` with `{"ports": [554, 11434], "nonce": "..."}` returns:
+
+```json
+{
+  "client_ip": "203.0.113.10",
+  "results": [
+    {"port": 554, "open": true},
+    {"port": 11434, "open": false, "error": "timeout"}
+  ],
+  "checked_at": "2026-12-20T10:00:00Z"
+}
+```
+
+`GET /health` returns `{"ok": true}`.
+
+## Deploy (free, about 2 minutes)
+
+Option A — dashboard:
+
+1. Open the Cloudflare dashboard → **Workers & Pages** → **Create** →
+   **Create Worker** (free plan is enough).
+2. Name it `guardian-probe`, replace the sample code with `worker.js`, deploy.
+3. Copy the URL, e.g. `https://guardian-probe.<your-subdomain>.workers.dev`.
+
+Option B — CLI:
+
+```sh
+cd probe
+npx wrangler deploy
+```
+
+## Point the agent at it
+
+```sh
+export GUARDIAN_PROBE_URL="https://guardian-probe.<your-subdomain>.workers.dev"
+go run ./cmd/guardian
+# or: go run ./cmd/guardian --probe-url "https://..."
+```
+
+If the probe is not configured, Guardian still lists router port-forwards but
+words them cautiously ("may be seen from the internet") instead of claiming
+they were confirmed from outside.
+
+## Limits
+
+- If your internet provider shares one public address among many customers
+  (CGNAT), the Worker tests the provider's shared address, not your router.
+  Guardian shows a note when the router's WAN address differs from the
+  address the Worker saw.
+- The Worker checks TCP only.

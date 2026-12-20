@@ -127,11 +127,25 @@ function iconFor(kind) {
   return svg;
 }
 
-function summaryText(summary) {
+function summaryText(result) {
+  const summary = result.summary || {};
   const dc = summary.device_count || 0;
   const ac = summary.ai_count || 0;
   const rc = summary.risky_count || 0;
-  if (dc === 0) return "No devices found yet";
+  const exposures = result.exposures || [];
+  const confirmed = exposures.filter((e) => e.status === "confirmed").length;
+  const suspected = exposures.length - confirmed;
+  const check = result.external_check || {};
+  if (dc === 0 && exposures.length === 0) return "No devices found yet";
+  if (confirmed > 0) {
+    return `${confirmed} ${plural(confirmed, "problem", "problems")} found · ${dc} ${plural(dc, "device", "devices")}`;
+  }
+  if (suspected > 0) {
+    return `${suspected} ${plural(suspected, "thing", "things")} to double-check · ${dc} ${plural(dc, "device", "devices")}`;
+  }
+  if (check.status === "checked") {
+    return `${dc} ${plural(dc, "device", "devices")} · Nothing can be seen from the internet`;
+  }
   const base = `${dc} ${plural(dc, "device", "devices")} · ${ac} ${plural(ac, "AI service", "AI services")}`;
   if (rc === 0) return `${base} · Nothing to worry about yet`;
   return `${base} · ${rc} ${plural(rc, "thing to look at", "things to look at")}`;
@@ -186,12 +200,97 @@ function buildServiceBlock(device, service) {
   return block;
 }
 
+function severityChip(severity) {
+  if (severity === "high") return { text: "Needs attention", cls: "chip chip-risky" };
+  if (severity === "medium") return { text: "Worth a look", cls: "chip chip-risky" };
+  return { text: "Info", cls: "chip chip-info" };
+}
+
+function checkIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.innerHTML = '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/>';
+  return svg;
+}
+
+function buildExposureCard(exp) {
+  const card = el("article", null, "card exposure-card" + (exp.severity === "high" ? " sev-high" : ""));
+  const head = el("div", null, "card-head");
+  head.appendChild(el("h4", exp.title || "Something can be seen from the internet", "exposure-title"));
+  const chip = severityChip(exp.severity);
+  head.appendChild(el("span", chip.text, chip.cls));
+  card.appendChild(head);
+  if (exp.why) card.appendChild(el("p", exp.why, "exposure-why"));
+  const status = el("p", null, "status-line " + (exp.status === "confirmed" ? "status-confirmed" : "status-suspected"));
+  status.textContent = exp.status === "confirmed" ? "Checked from the internet ✓" : "Not double-checked from outside";
+  card.appendChild(status);
+
+  const details = document.createElement("details");
+  details.className = "tech";
+  details.appendChild(el("summary", "Show technical details"));
+  const dl = document.createElement("dl");
+  if (exp.external_port != null) {
+    addTechRow(dl, "External port", `${exp.external_port}/${exp.protocol || "tcp"}`);
+  }
+  if (exp.device_ip) addTechRow(dl, "Inside address", `${exp.device_ip}:${exp.internal_port}`);
+  addTechRow(dl, "Device", exp.device_name);
+  addTechRow(dl, "Service", exp.plain_service || exp.service_name);
+  addTechRow(dl, "Evidence", exp.evidence);
+  const tech = exp.tech || {};
+  addTechRow(dl, "Banner", tech.banner);
+  addTechRow(dl, "Path", tech.path);
+  if (tech.extra && typeof tech.extra === "object") {
+    Object.entries(tech.extra).forEach(([key, value]) => addTechRow(dl, key, value));
+  }
+  details.appendChild(dl);
+  card.appendChild(details);
+  return card;
+}
+
+function renderExposures(result) {
+  const list = $("exposure-list");
+  const note = $("internet-note");
+  list.replaceChildren();
+  note.hidden = true;
+  note.textContent = "";
+  const exposures = result.exposures || [];
+  const check = result.external_check || {};
+  if (exposures.length) {
+    exposures.forEach((exp) => list.appendChild(buildExposureCard(exp)));
+    if (check.note) {
+      note.hidden = false;
+      note.textContent = check.note;
+    }
+    return;
+  }
+  if (check.status === "checked") {
+    const ok = el("div", null, "all-clear");
+    ok.appendChild(checkIcon());
+    ok.appendChild(el("span", "Nothing on your network can be seen from the internet."));
+    list.appendChild(ok);
+    if (check.note) {
+      note.hidden = false;
+      note.textContent = check.note;
+    }
+    return;
+  }
+  note.hidden = false;
+  note.textContent = "We couldn't check from the internet this time.";
+}
+
 function renderResults(result) {
   if (!result) {
     showScreen("error");
     return;
   }
-  $("summary-line").textContent = summaryText(result.summary || {});
+  $("summary-line").textContent = summaryText(result);
+  renderExposures(result);
   const list = $("device-list");
   list.replaceChildren();
   const devices = result.devices || [];

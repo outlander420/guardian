@@ -1,0 +1,328 @@
+package audit
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"guardian/internal/model"
+	"guardian/internal/probe"
+)
+
+type fakeGateway struct {
+	name      string
+	extIP     string
+	mappings  []PortMapping
+	mapErr    error
+	extIPErr  error
+	extIPCall int
+}
+
+func (g *fakeGateway) Name() string {
+	if g.name == "" {
+		return "Test Router"
+	}
+	return g.name
+}
+
+func (g *fakeGateway) ExternalIP(ctx context.Context) (string, error) {
+	g.extIPCall++
+	return g.extIP, g.extIPErr
+}
+
+func (g *fakeGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
+	return g.mappings, g.mapErr
+}
+
+type fakeProbe struct {
+	result   probe.Result
+	err      error
+	gotPorts []int
+	calls    int
+}
+
+func (p *fakeProbe) Check(ctx context.Context, ports []int) (probe.Result, error) {
+	p.calls++
+	p.gotPorts = append([]int(nil), ports...)
+	return p.result, p.err
+}
+
+func demoResult() model.Result {
+	r := model.Result{
+		ScannedAt: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC),
+		Devices: []model.Device{
+			{ID: "dev-router", Name: "Router", Kind: "router", IP: "192.168.1.1", Services: []model.Service{}},
+			{ID: "dev-self", Name: "This computer", Kind: "computer", IP: "192.168.1.24", IsSelf: true, Services: []model.Service{
+				{Port: 11434, Protocol: "tcp", Name: "Ollama", PlainTitle: "AI server — Ollama", Category: model.CategoryAI, Risk: model.RiskHigh,
+					Why: "This computer is running an AI service.", Evidence: "GET /api/tags returned a model list", Tech: model.TechInfo{Banner: "HTTP 200", Path: "/api/tags"}},
+				{Port: 22, Protocol: "tcp", Name: "SSH", PlainTitle: "Remote login (SSH)", Category: model.CategoryInfo, Risk: model.RiskLow, Why: "Remote login is switched on."},
+			}},
+			{ID: "dev-cam", Name: "Camera", Kind: "camera", IP: "192.168.1.31", Services: []model.Service{
+				{Port: 554, Protocol: "tcp", Name: "RTSP camera", PlainTitle: "Camera stream", Category: model.CategoryRisky, Risk: model.RiskHigh,
+					Why: "Cameras often have weak passwords.", Evidence: "Camera stream answered", Tech: model.TechInfo{Banner: "RTSP/1.0 200 OK"}},
+			}},
+			{ID: "dev-admin", Name: "Unknown device", Kind: "unknown", IP: "192.168.1.40", Services: []model.Service{
+				{Port: 80, Protocol: "tcp", Name: "Device admin page", PlainTitle: "Device control page", Category: model.CategoryRisky, Risk: model.RiskMedium,
+					Why: "This looks like a control page for a device.", Evidence: "Login prompt (Basic auth)"},
+			}},
+		},
+	}
+	model.Normalize(&r)
+	return r
+}
+
+func TestAuditConfirmedMappingExposures(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{
+		name:  "Home Router",
+		extIP: "203.0.113.10",
+		mappings: []PortMapping{
+			{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+			{ExternalPort: 11434, Protocol: "TCP", InternalPort: 11434, InternalClient: "192.168.1.24", Enabled: true},
+			{ExternalPort: 80, Protocol: "TCP", InternalPort: 80, InternalClient: "192.168.1.40", Enabled: true},
+		},
+	}
+	pr := &fakeProbe{result: probe.Result{
+		ClientIP: "203.0.113.10",
+		Open:     map[int]bool{554: true, 11434: true, 80: false},
+	}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr, Now: func() time.Time { return time.Date(2026, 12, 20, 10, 5, 0, 0, time.UTC) }})
+
+	if len(res.Exposures) != 2 {
+		t.Fatalf("want 2 exposures (closed port 80 skipped), got %d: %+v", len(res.Exposures), res.Exposures)
+	}
+	// Sorted high severity first, then by title.
+	if res.Exposures[0].Title != "AI server (Ollama) can be seen from the internet" {
+		t.Errorf("unexpected first title: %q", res.Exposures[0].Title)
+	}
+	if res.Exposures[1].Title != "Camera stream can be seen from the internet" {
+		t.Errorf("unexpected second title: %q", res.Exposures[1].Title)
+	}
+	cam := res.Exposures[1]
+	if cam.Status != model.ExposureConfirmed || cam.Severity != model.RiskHigh || !cam.Fixable {
+		t.Errorf("unexpected camera exposure: %+v", cam)
+	}
+	if cam.DeviceName != "Camera" || cam.DeviceIP != "192.168.1.31" || cam.InternalPort != 554 || cam.ExternalPort != 554 || cam.Protocol != "tcp" {
+		t.Errorf("unexpected camera fields: %+v", cam)
+	}
+	if cam.Tech.Extra["Router"] != "Home Router" || cam.Tech.Extra["Inside address"] != "192.168.1.31:554" {
+		t.Errorf("unexpected camera tech: %+v", cam.Tech)
+	}
+	if cam.Tech.Banner != "RTSP/1.0 200 OK" || cam.Evidence == "" {
+		t.Errorf("missing banner/evidence: %+v", cam)
+	}
+	if cam.Why != "Cameras often have weak passwords." {
+		t.Errorf("unexpected confirmed why: %q", cam.Why)
+	}
+	if res.ExternalCheck.Status != model.CheckChecked || res.ExternalCheck.PublicIP != "203.0.113.10" {
+		t.Errorf("unexpected external check: %+v", res.ExternalCheck)
+	}
+	if res.ExternalCheck.CheckedAt != "2026-12-20T10:05:00Z" {
+		t.Errorf("unexpected checked_at: %q", res.ExternalCheck.CheckedAt)
+	}
+	if res.Network.PublicIP != "203.0.113.10" {
+		t.Errorf("network public ip not filled: %q", res.Network.PublicIP)
+	}
+	if res.Summary.ExposureCount != 2 {
+		t.Errorf("exposure_count = %d, want 2", res.Summary.ExposureCount)
+	}
+	// Probed ports are sorted, deduped, and include service ports even without mappings.
+	if got := len(pr.gotPorts); got != 3 {
+		t.Errorf("probe called with %v, want [80 554 11434]", pr.gotPorts)
+	}
+	if res.ExternalCheck.Note != "" {
+		t.Errorf("unexpected note when IPs match: %q", res.ExternalCheck.Note)
+	}
+}
+
+func TestAuditSuspectedWithoutProbe(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+		{ExternalPort: 9000, Protocol: "TCP", InternalPort: 9000, InternalClient: "192.168.1.99", Enabled: false},
+	}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}})
+	if len(res.Exposures) != 1 {
+		t.Fatalf("want 1 suspected exposure (disabled mapping ignored), got %d: %+v", len(res.Exposures), res.Exposures)
+	}
+	exp := res.Exposures[0]
+	if exp.Status != model.ExposureSuspected {
+		t.Errorf("status = %q, want suspected", exp.Status)
+	}
+	if exp.Title != "Camera stream may be seen from the internet" {
+		t.Errorf("unexpected suspected title: %q", exp.Title)
+	}
+	if !strings.Contains(exp.Why, "couldn't check from outside") {
+		t.Errorf("suspected why should explain the missing outside check: %q", exp.Why)
+	}
+	if res.ExternalCheck.Status != model.CheckNotConfigured {
+		t.Errorf("external check status = %q", res.ExternalCheck.Status)
+	}
+	if res.Summary.ExposureCount != 1 {
+		t.Errorf("exposure_count = %d, want 1", res.Summary.ExposureCount)
+	}
+}
+
+func TestAuditProbeClosedSkipsMapping(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: false}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 0 {
+		t.Fatalf("closed mapping must not be an exposure: %+v", res.Exposures)
+	}
+	if res.Exposures == nil {
+		t.Error("exposures must be an empty slice, not nil")
+	}
+	if res.ExternalCheck.Status != model.CheckChecked || res.Summary.ExposureCount != 0 {
+		t.Errorf("unexpected state: %+v %+v", res.ExternalCheck, res.Summary)
+	}
+}
+
+func TestAuditDirectExposureWhenProbeOpen(t *testing.T) {
+	res := demoResult()
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: true, 80: true}}}
+	Audit(context.Background(), &res, Options{Probe: pr})
+	if len(res.Exposures) != 2 {
+		t.Fatalf("want 2 direct exposures, got %d: %+v", len(res.Exposures), res.Exposures)
+	}
+	byTitle := map[string]model.Exposure{}
+	for _, e := range res.Exposures {
+		byTitle[e.Title] = e
+	}
+	cam, ok := byTitle["Camera stream can be seen from the internet"]
+	if !ok {
+		t.Fatalf("missing camera direct exposure: %+v", res.Exposures)
+	}
+	if cam.Status != model.ExposureConfirmed || cam.Fixable || cam.Evidence != "It answered from the internet" {
+		t.Errorf("unexpected direct exposure: %+v", cam)
+	}
+	if cam.DeviceName != "Camera" || cam.DeviceIP != "192.168.1.31" || cam.InternalPort != 554 || cam.ExternalPort != 554 {
+		t.Errorf("unexpected direct exposure fields: %+v", cam)
+	}
+	admin, ok := byTitle["Device control page can be seen from the internet"]
+	if !ok || admin.Severity != model.RiskMedium {
+		t.Errorf("unexpected admin exposure: %+v", admin)
+	}
+}
+
+func TestAuditMappingTakesPrecedenceOverDirect(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 2554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{2554: true, 554: false}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 1 {
+		t.Fatalf("want 1 exposure, got %d: %+v", len(res.Exposures), res.Exposures)
+	}
+	exp := res.Exposures[0]
+	if exp.ExternalPort != 2554 || exp.InternalPort != 554 || exp.DeviceName != "Camera" {
+		t.Errorf("unexpected mapped exposure: %+v", exp)
+	}
+	if exp.Tech.Extra["External port"] != "2554/tcp" {
+		t.Errorf("unexpected external port tech: %+v", exp.Tech.Extra)
+	}
+}
+
+func TestAuditProbeErrorAndMismatchNote(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	pr := &fakeProbe{err: errors.New("probe down")}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if res.ExternalCheck.Status != model.CheckError {
+		t.Errorf("status = %q, want error", res.ExternalCheck.Status)
+	}
+	if len(res.Exposures) != 1 || res.Exposures[0].Status != model.ExposureSuspected {
+		t.Errorf("mapping should be suspected on probe error: %+v", res.Exposures)
+	}
+
+	res2 := demoResult()
+	gw2 := &fakeGateway{extIP: "198.51.100.4", mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	pr2 := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: true}}}
+	Audit(context.Background(), &res2, Options{Gateways: []Gateway{gw2}, Probe: pr2})
+	if !strings.Contains(res2.ExternalCheck.Note, "shares your address") {
+		t.Errorf("expected mismatch note, got %q", res2.ExternalCheck.Note)
+	}
+	if len(res2.Exposures) != 1 || res2.Exposures[0].Status != model.ExposureConfirmed {
+		t.Errorf("unexpected exposures on mismatch: %+v", res2.Exposures)
+	}
+}
+
+func TestAuditUnknownMappingAndMappingErrors(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 9000, Protocol: "TCP", InternalPort: 9000, InternalClient: "192.168.1.99", Enabled: true},
+	}}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{9000: true}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 1 {
+		t.Fatalf("want 1 unknown mapping exposure, got %d: %+v", len(res.Exposures), res.Exposures)
+	}
+	exp := res.Exposures[0]
+	if exp.Title != "Something on your network can be seen from the internet" {
+		t.Errorf("unexpected title: %q", exp.Title)
+	}
+	if exp.Severity != model.RiskMedium || exp.DeviceName != "Unknown device" || !exp.Fixable {
+		t.Errorf("unexpected unknown mapping exposure: %+v", exp)
+	}
+
+	res2 := demoResult()
+	Audit(context.Background(), &res2, Options{Gateways: []Gateway{&fakeGateway{mapErr: errors.New("soap failed")}, nil}})
+	if len(res2.Exposures) != 0 || res2.ExternalCheck.Status != model.CheckNotConfigured {
+		t.Errorf("mapping error must be tolerated: %+v %+v", res2.Exposures, res2.ExternalCheck)
+	}
+}
+
+func TestAuditNoProbeNoMappings(t *testing.T) {
+	res := demoResult()
+	Audit(context.Background(), &res, Options{})
+	if len(res.Exposures) != 0 || res.Exposures == nil {
+		t.Errorf("want empty non-nil exposures: %+v", res.Exposures)
+	}
+	if res.ExternalCheck.Status != model.CheckNotConfigured {
+		t.Errorf("status = %q", res.ExternalCheck.Status)
+	}
+	if res.Summary.ExposureCount != 0 {
+		t.Errorf("exposure_count = %d, want 0", res.Summary.ExposureCount)
+	}
+}
+
+func TestExposureSubjectMapping(t *testing.T) {
+	cases := map[string]string{
+		"RTSP camera":       "Camera stream",
+		"Ollama":            "AI server (Ollama)",
+		"Open WebUI":        "AI chat server (Open WebUI)",
+		"LiteLLM":           "AI gateway (LiteLLM)",
+		"Jupyter":           "Notebook server (Jupyter)",
+		"ComfyUI":           "AI image server (ComfyUI)",
+		"OpenClaw":          "AI agent gateway (OpenClaw)",
+		"Device admin page": "Device control page",
+	}
+	for name, want := range cases {
+		svc := &model.Service{Name: name, PlainTitle: "Plain " + name}
+		if got := exposureSubject(svc); got != want {
+			t.Errorf("exposureSubject(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if got := exposureSubject(&model.Service{Name: "FTP", PlainTitle: "File sharing (FTP)"}); got != "File sharing (FTP)" {
+		t.Errorf("default plain title = %q", got)
+	}
+	if got := exposureSubject(&model.Service{Name: "Unknown", PlainTitle: ""}); got != "Something on your network" {
+		t.Errorf("empty fallback = %q", got)
+	}
+	if got := exposureWhy(nil, model.ExposureSuspected); !strings.Contains(got, "couldn't double-check") {
+		t.Errorf("unexpected unknown suspected why: %q", got)
+	}
+	if got := exposureWhy(nil, model.ExposureConfirmed); !strings.Contains(got, "open to the internet") {
+		t.Errorf("unexpected unknown confirmed why: %q", got)
+	}
+}

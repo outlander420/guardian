@@ -41,9 +41,13 @@ func (s *Scanner) concurrency() int {
 	return 8
 }
 
+// ScanSteps is the total number of progress steps in a full scan (the last
+// step, the outside check, is emitted by the audit pipeline).
+const ScanSteps = 5
+
 func emit(onProgress func(model.Progress), step int, label string) {
 	if onProgress != nil {
-		onProgress(model.Progress{Step: step, Total: 4, Label: label})
+		onProgress(model.Progress{Step: step, Total: ScanSteps, Label: label})
 	}
 }
 

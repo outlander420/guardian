@@ -187,9 +187,13 @@ func TestScannerBuildsPlainLanguageResult(t *testing.T) {
 		t.Fatalf("scan failed: %v", err)
 	}
 
-	// Four plain-language steps in order.
+	// Four plain-language discovery steps in order (the fifth outside-check
+	// step is emitted by the audit pipeline).
 	if len(steps) != 4 {
 		t.Fatalf("want 4 progress steps, got %d: %+v", len(steps), steps)
+	}
+	if steps[0].Total != ScanSteps {
+		t.Errorf("progress total = %d, want %d", steps[0].Total, ScanSteps)
 	}
 	if steps[0].Label != "Looking at your Wi-Fi…" || steps[1].Label != "Found 3 devices…" ||
 		steps[2].Label != "Checking what's running on them…" || steps[3].Label != "Checking for AI servers…" {
@@ -257,7 +261,7 @@ func TestFixtureScannerEmitsFourSteps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(steps) != 4 || steps[1].Label != "Found 1 devices…" {
+	if len(steps) != 5 || steps[1].Label != "Found 1 devices…" || steps[4].Label != "Checking what the internet can see…" {
 		t.Errorf("unexpected fixture progress: %+v", steps)
 	}
 	if !res.ScannedAt.Equal(time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)) {

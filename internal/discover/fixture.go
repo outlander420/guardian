@@ -48,6 +48,7 @@ func (f *FixtureScanner) Scan(ctx context.Context, onProgress func(model.Progres
 		fmt.Sprintf("Found %d devices…", len(result.Devices)),
 		"Checking what's running on them…",
 		"Checking for AI servers…",
+		"Checking what the internet can see…",
 	}
 	for i, label := range labels {
 		if f.StepDelay > 0 {

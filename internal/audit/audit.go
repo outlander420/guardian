@@ -1,0 +1,324 @@
+package audit
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"guardian/internal/model"
+	"guardian/internal/probe"
+)
+
+// Prober checks which ports on the caller's public address answer from the
+// internet.
+type Prober interface {
+	Check(ctx context.Context, ports []int) (probe.Result, error)
+}
+
+// Options configures one audit pass.
+type Options struct {
+	Gateways []Gateway
+	Probe    Prober
+	Now      func() time.Time
+}
+
+type mappingRef struct {
+	gw Gateway
+	m  PortMapping
+}
+
+// Audit adds exposure verdicts to a completed discovery result.
+//
+// A problem card is only marked "confirmed" when the outside probe actually
+// reached the port; when the probe is not configured or failed, router
+// port-forwards are reported as "suspected" with cautious wording.
+func Audit(ctx context.Context, res *model.Result, opts Options) {
+	if res == nil {
+		return
+	}
+	now := time.Now
+	if opts.Now != nil {
+		now = opts.Now
+	}
+
+	devByIP := map[string]*model.Device{}
+	for i := range res.Devices {
+		devByIP[res.Devices[i].IP] = &res.Devices[i]
+	}
+
+	var mappings []mappingRef
+	for _, gw := range opts.Gateways {
+		if gw == nil {
+			continue
+		}
+		ms, err := gw.Mappings(ctx)
+		if err != nil {
+			continue
+		}
+		for _, m := range ms {
+			if m.Enabled {
+				mappings = append(mappings, mappingRef{gw: gw, m: m})
+			}
+		}
+	}
+
+	// Candidate ports: external ports from router mappings plus the ports of
+	// risky/AI services found on the LAN (catches DMZ hosts and manual forwards).
+	portSet := map[int]bool{}
+	for _, ref := range mappings {
+		if validPort(ref.m.ExternalPort) {
+			portSet[ref.m.ExternalPort] = true
+		}
+	}
+	for _, d := range res.Devices {
+		for _, svc := range d.Services {
+			if (svc.Category == model.CategoryRisky || svc.Category == model.CategoryAI) && validPort(svc.Port) {
+				portSet[svc.Port] = true
+			}
+		}
+	}
+	ports := make([]int, 0, len(portSet))
+	for p := range portSet {
+		ports = append(ports, p)
+	}
+	sort.Ints(ports)
+	if len(ports) > probe.MaxPorts {
+		ports = ports[:probe.MaxPorts]
+	}
+
+	check := model.ExternalCheck{Status: model.CheckNotConfigured}
+	open := map[int]bool{}
+	probeChecked := false
+	if opts.Probe != nil && len(ports) > 0 {
+		pr, err := opts.Probe.Check(ctx, ports)
+		if err != nil {
+			check = model.ExternalCheck{
+				Status:       model.CheckError,
+				CheckedPorts: ports,
+				CheckedAt:    now().UTC().Format(time.RFC3339),
+			}
+		} else {
+			probeChecked = true
+			open = pr.Open
+			check = model.ExternalCheck{
+				Status:       model.CheckChecked,
+				PublicIP:     pr.ClientIP,
+				CheckedPorts: ports,
+				CheckedAt:    now().UTC().Format(time.RFC3339),
+			}
+			if pr.ClientIP != "" {
+				res.Network.PublicIP = pr.ClientIP
+			}
+			for _, gw := range opts.Gateways {
+				if gw == nil {
+					continue
+				}
+				if ext, err := gw.ExternalIP(ctx); err == nil && ext != "" && pr.ClientIP != "" && ext != pr.ClientIP {
+					check.Note = "Your internet provider shares your address (or a VPN is on), so the outside check may not match your router."
+					break
+				}
+			}
+		}
+	}
+
+	exposures := buildExposures(res, devByIP, mappings, probeChecked, open)
+	res.Exposures = exposures
+	res.ExternalCheck = check
+	res.Summary.ExposureCount = len(exposures)
+	if res.Exposures == nil {
+		res.Exposures = []model.Exposure{}
+	}
+}
+
+func buildExposures(res *model.Result, devByIP map[string]*model.Device, mappings []mappingRef, probeChecked bool, open map[int]bool) []model.Exposure {
+	var out []model.Exposure
+	coveredInternal := map[string]bool{}
+
+	for _, ref := range mappings {
+		m := ref.m
+		if !validPort(m.ExternalPort) || !validPort(m.InternalPort) {
+			continue
+		}
+		// The router is configured to forward the port, but the outside probe
+		// could not reach it: not an exposure right now.
+		if probeChecked && !open[m.ExternalPort] {
+			continue
+		}
+		status := model.ExposureSuspected
+		if probeChecked && open[m.ExternalPort] {
+			status = model.ExposureConfirmed
+		}
+
+		dev := devByIP[m.InternalClient]
+		var svc *model.Service
+		if dev != nil {
+			for i := range dev.Services {
+				s := &dev.Services[i]
+				if s.Port == m.InternalPort && (s.Category == model.CategoryAI || s.Category == model.CategoryRisky) {
+					svc = s
+					break
+				}
+			}
+		}
+		devName := "Unknown device"
+		if dev != nil {
+			devName = dev.Name
+		}
+
+		subject := "Something on your network"
+		if svc != nil {
+			subject = exposureSubject(svc)
+		} else if dev != nil && dev.Name != "" && dev.Name != "Unknown device" {
+			subject = "Something on " + dev.Name
+		}
+		title := subject + " can be seen from the internet"
+		if status == model.ExposureSuspected {
+			title = subject + " may be seen from the internet"
+		}
+		why := exposureWhy(svc, status)
+		evidence := "Your router shares this port and it answered from the internet"
+		if status == model.ExposureSuspected {
+			evidence = "Your router is set to share this port with the internet"
+		}
+		severity := model.RiskMedium
+		if svc != nil {
+			severity = svc.Risk
+		}
+		tech := model.TechInfo{Extra: map[string]string{
+			"External port":  fmt.Sprintf("%d/%s", m.ExternalPort, strings.ToLower(m.Protocol)),
+			"Inside address": fmt.Sprintf("%s:%d", m.InternalClient, m.InternalPort),
+			"Router":         ref.gw.Name(),
+		}}
+		serviceName := ""
+		plainService := ""
+		if svc != nil {
+			serviceName = svc.Name
+			plainService = svc.PlainTitle
+			tech.Banner = svc.Tech.Banner
+			tech.Path = svc.Tech.Path
+		}
+		out = append(out, model.Exposure{
+			ID:           fmt.Sprintf("exp-%s-%d", strings.ToLower(m.Protocol), m.ExternalPort),
+			Title:        title,
+			Why:          why,
+			Severity:     severity,
+			Status:       status,
+			DeviceName:   devName,
+			DeviceIP:     m.InternalClient,
+			ServiceName:  serviceName,
+			PlainService: plainService,
+			InternalPort: m.InternalPort,
+			ExternalPort: m.ExternalPort,
+			Protocol:     strings.ToLower(m.Protocol),
+			Evidence:     evidence,
+			Tech:         tech,
+			Fixable:      true,
+		})
+		coveredInternal[m.InternalClient+":"+fmt.Sprint(m.InternalPort)] = true
+	}
+
+	// Direct exposure (DMZ host, manual forward, or a port opened outside
+	// UPnP): only reported when the outside probe actually reached the port.
+	if probeChecked {
+		for _, d := range res.Devices {
+			for _, svc := range d.Services {
+				if svc.Category != model.CategoryAI && svc.Category != model.CategoryRisky {
+					continue
+				}
+				if !open[svc.Port] || coveredInternal[d.IP+":"+fmt.Sprint(svc.Port)] {
+					continue
+				}
+				out = append(out, model.Exposure{
+					ID:           fmt.Sprintf("exp-direct-%s-%d", strings.ReplaceAll(d.IP, ".", "-"), svc.Port),
+					Title:        exposureSubject(&svc) + " can be seen from the internet",
+					Why:          svc.Why,
+					Severity:     svc.Risk,
+					Status:       model.ExposureConfirmed,
+					DeviceName:   d.Name,
+					DeviceIP:     d.IP,
+					ServiceName:  svc.Name,
+					PlainService: svc.PlainTitle,
+					InternalPort: svc.Port,
+					ExternalPort: svc.Port,
+					Protocol:     "tcp",
+					Evidence:     "It answered from the internet",
+					Tech: model.TechInfo{
+						Banner: svc.Tech.Banner,
+						Path:   svc.Tech.Path,
+						Extra: map[string]string{
+							"Port":           fmt.Sprintf("%d/tcp", svc.Port),
+							"Device address": d.IP,
+						},
+					},
+					Fixable: false,
+				})
+			}
+		}
+	}
+
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := severityRank(out[i].Severity), severityRank(out[j].Severity)
+		if ri != rj {
+			return ri < rj
+		}
+		return out[i].Title < out[j].Title
+	})
+	if out == nil {
+		out = []model.Exposure{}
+	}
+	return out
+}
+
+func exposureWhy(svc *model.Service, status string) string {
+	if svc != nil {
+		if status == model.ExposureSuspected {
+			return svc.Why + " Your router is set to share it with the internet, but we couldn't check from outside yet."
+		}
+		return svc.Why
+	}
+	if status == model.ExposureSuspected {
+		return "Your router is set to share this with the internet. We couldn't double-check from outside yet."
+	}
+	return "An app on this device is open to the internet through your router."
+}
+
+func exposureSubject(svc *model.Service) string {
+	switch svc.Name {
+	case "RTSP camera":
+		return "Camera stream"
+	case "Ollama":
+		return "AI server (Ollama)"
+	case "Open WebUI":
+		return "AI chat server (Open WebUI)"
+	case "LiteLLM":
+		return "AI gateway (LiteLLM)"
+	case "Jupyter":
+		return "Notebook server (Jupyter)"
+	case "ComfyUI":
+		return "AI image server (ComfyUI)"
+	case "OpenClaw":
+		return "AI agent gateway (OpenClaw)"
+	case "Device admin page":
+		return "Device control page"
+	default:
+		if svc.PlainTitle != "" {
+			return svc.PlainTitle
+		}
+		return "Something on your network"
+	}
+}
+
+func severityRank(sev string) int {
+	switch sev {
+	case model.RiskHigh:
+		return 0
+	case model.RiskMedium:
+		return 1
+	default:
+		return 2
+	}
+}
+
+func validPort(p int) bool { return p >= 1 && p <= 65535 }

@@ -62,6 +62,9 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"Check my network",
 		"I own this network or have permission to check it.",
 		"Here's what's on your network",
+		"What the internet can see",
+		"Devices on your Wi-Fi",
+		"Checking what the internet can see",
 		"Guardian runs only on this computer",
 	} {
 		if !strings.Contains(body, want) {
@@ -98,14 +101,26 @@ func TestAssetsServe(t *testing.T) {
 		}
 	}
 	js := readAll(t, get(t, ts.URL+"/app.js", nil))
-	for _, want := range []string{"Show technical details", "Needs attention", "This device", "Nothing notable is running here."} {
+	for _, want := range []string{
+		"Show technical details", "Needs attention", "This device", "Nothing notable is running here.",
+		"Checked from the internet ✓", "Not double-checked from outside",
+		"Nothing on your network can be seen from the internet.",
+		"We couldn't check from the internet this time.",
+		"Worth a look",
+	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js missing %q", want)
 		}
 	}
-	// API data must be rendered with textContent, never innerHTML.
-	if strings.Contains(js, "innerHTML =") && strings.Count(js, "innerHTML") > 1 {
-		t.Error("app.js must not use innerHTML for API data")
+	// API data must be rendered with textContent; innerHTML may only be used
+	// for hard-coded static icon markup.
+	for _, line := range strings.Split(js, "\n") {
+		if !strings.Contains(line, "innerHTML") {
+			continue
+		}
+		if strings.Contains(line, "${") || strings.Contains(line, "device.") || strings.Contains(line, "service.") || strings.Contains(line, "exp.") {
+			t.Errorf("app.js assigns dynamic data via innerHTML: %s", strings.TrimSpace(line))
+		}
 	}
 }
 
@@ -176,6 +191,15 @@ func TestScanLifecycleAndLast(t *testing.T) {
 	}
 	if len(state.Result.Devices) != 5 {
 		t.Errorf("want 5 devices, got %d", len(state.Result.Devices))
+	}
+	if state.Result.Summary.ExposureCount != 2 || len(state.Result.Exposures) != 2 {
+		t.Errorf("want 2 exposures, got summary=%+v exposures=%d", state.Result.Summary, len(state.Result.Exposures))
+	}
+	if state.Result.Exposures[0].Title != "AI server (Ollama) can be seen from the internet" || state.Result.Exposures[0].Status != "confirmed" {
+		t.Errorf("unexpected first exposure: %+v", state.Result.Exposures[0])
+	}
+	if state.Result.ExternalCheck.Status != "checked" {
+		t.Errorf("unexpected external check: %+v", state.Result.ExternalCheck)
 	}
 
 	// /api/last now returns the same result.

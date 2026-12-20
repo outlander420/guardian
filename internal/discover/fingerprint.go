@@ -64,7 +64,7 @@ func aiSpecs(openclawPorts []int) []ServiceSpec {
 		{
 			Name: "Ollama", Port: 11434, Category: model.CategoryAI, Risk: model.RiskHigh,
 			PlainTitle: "AI server — Ollama",
-			Why:        "This computer is running an AI service. Next we'll check whether the internet can reach it.",
+			Why:        "This computer is running an AI service that can answer questions and use your files.",
 			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
 				resp, err := p.HTTP(ctx, ip, port, "/api/tags")
 				if err != nil || resp.Status != http.StatusOK || !hasJSONKey(resp.Body, "models") {
@@ -76,19 +76,19 @@ func aiSpecs(openclawPorts []int) []ServiceSpec {
 		{
 			Name: "Open WebUI", Port: 3000, Category: model.CategoryAI, Risk: model.RiskHigh,
 			PlainTitle: "AI chat server — Open WebUI",
-			Why:        "This computer is running an AI chat service. Next we'll check whether the internet can reach it.",
+			Why:        "This computer is running an AI chat service that can use your files and accounts.",
 			Detect:     detectOpenWebUI,
 		},
 		{
 			Name: "Open WebUI", Port: 8080, Category: model.CategoryAI, Risk: model.RiskHigh,
 			PlainTitle: "AI chat server — Open WebUI",
-			Why:        "This computer is running an AI chat service. Next we'll check whether the internet can reach it.",
+			Why:        "This computer is running an AI chat service that can use your files and accounts.",
 			Detect:     detectOpenWebUI,
 		},
 		{
 			Name: "LiteLLM", Port: 4000, Category: model.CategoryAI, Risk: model.RiskHigh,
 			PlainTitle: "AI gateway — LiteLLM",
-			Why:        "This computer is running an AI gateway. Next we'll check whether the internet can reach it.",
+			Why:        "This computer is running an AI gateway that can reach your AI models.",
 			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
 				resp, err := p.HTTP(ctx, ip, port, "/health/liveliness")
 				if err != nil || resp.Status != http.StatusOK || !containsAnyFold(resp.Body, "alive") {
@@ -100,7 +100,7 @@ func aiSpecs(openclawPorts []int) []ServiceSpec {
 		{
 			Name: "Jupyter", Port: 8888, Category: model.CategoryAI, Risk: model.RiskHigh,
 			PlainTitle: "Notebook server — Jupyter",
-			Why:        "This computer is running a notebook server. Next we'll check whether the internet can reach it.",
+			Why:        "This computer is running a notebook server that can run code and read your files.",
 			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
 				resp, err := p.HTTP(ctx, ip, port, "/api")
 				if err != nil || resp.Status != http.StatusOK || !hasJSONKey(resp.Body, "version") {
@@ -112,7 +112,7 @@ func aiSpecs(openclawPorts []int) []ServiceSpec {
 		{
 			Name: "ComfyUI", Port: 8188, Category: model.CategoryAI, Risk: model.RiskHigh,
 			PlainTitle: "AI image server — ComfyUI",
-			Why:        "This computer is running an AI image service. Next we'll check whether the internet can reach it.",
+			Why:        "This computer is running an AI image service that uses your computer's power.",
 			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
 				resp, err := p.HTTP(ctx, ip, port, "/system_stats")
 				if err != nil || resp.Status != http.StatusOK {
@@ -130,7 +130,7 @@ func aiSpecs(openclawPorts []int) []ServiceSpec {
 		specs = append(specs, ServiceSpec{
 			Name: "OpenClaw", Port: port, Category: model.CategoryAI, Risk: model.RiskHigh,
 			PlainTitle: "AI agent gateway — OpenClaw",
-			Why:        "This computer is running an AI agent gateway. Next we'll check whether the internet can reach it.",
+			Why:        "This computer is running an AI agent gateway that can act on your behalf.",
 			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
 				resp, err := p.HTTP(ctx, ip, port, "/")
 				if err != nil || resp.Status != http.StatusOK || !containsAnyFold(resp.Body, "openclaw") {

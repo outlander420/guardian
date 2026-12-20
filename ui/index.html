@@ -39,6 +39,7 @@
       <li data-step="2">Finding devices</li>
       <li data-step="3">Checking what's running on them</li>
       <li data-step="4">Checking for AI servers</li>
+      <li data-step="5">Checking what the internet can see</li>
     </ol>
     <p id="progress-label" aria-live="polite"></p>
   </section>
@@ -46,6 +47,12 @@
   <section id="screen-results" hidden aria-labelledby="results-heading">
     <h2 id="results-heading" tabindex="-1">Here's what's on your network</h2>
     <p id="summary-line" class="summary"></p>
+    <div id="internet-section" class="internet-section">
+      <h3 class="section-title">What the internet can see</h3>
+      <div id="exposure-list"></div>
+      <p id="internet-note" class="muted" hidden></p>
+    </div>
+    <h3 class="section-title devices-title">Devices on your Wi-Fi</h3>
     <div id="device-list"></div>
     <button type="button" id="rescan-btn" class="primary">Check again</button>
   </section>

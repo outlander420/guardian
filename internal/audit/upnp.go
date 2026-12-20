@@ -1,0 +1,394 @@
+// Package audit checks what the internet can reach on the local network and
+// turns the result into plain-language problem cards.
+package audit
+
+import (
+	"context"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// PortMapping is one UPnP IGD port-forwarding entry.
+type PortMapping struct {
+	ExternalPort   int
+	Protocol       string
+	InternalPort   int
+	InternalClient string
+	Description    string
+	Enabled        bool
+	LeaseDuration  int
+}
+
+// Gateway is a router that can list its port-forwarding entries.
+type Gateway interface {
+	Name() string
+	ExternalIP(ctx context.Context) (string, error)
+	Mappings(ctx context.Context) ([]PortMapping, error)
+}
+
+// UPnPError is a SOAP fault returned by a router.
+type UPnPError struct {
+	Code        int
+	Description string
+}
+
+func (e *UPnPError) Error() string {
+	return fmt.Sprintf("router error %d: %s", e.Code, e.Description)
+}
+
+// UPnPGateway is an InternetGatewayDevice reachable over UPnP SOAP.
+type UPnPGateway struct {
+	Location     string
+	FriendlyName string
+	ModelName    string
+	ServiceType  string
+	ControlURL   string
+	HTTP         *http.Client
+}
+
+// Name returns a human-friendly router name.
+func (g *UPnPGateway) Name() string {
+	if g.FriendlyName != "" {
+		return g.FriendlyName
+	}
+	if g.ModelName != "" {
+		return g.ModelName
+	}
+	return "Router"
+}
+
+func (g *UPnPGateway) httpClient() *http.Client {
+	if g.HTTP != nil {
+		return g.HTTP
+	}
+	return &http.Client{Timeout: 3 * time.Second}
+}
+
+type descService struct {
+	ServiceType string `xml:"serviceType"`
+	ControlURL  string `xml:"controlURL"`
+}
+
+type descDevice struct {
+	FriendlyName string `xml:"friendlyName"`
+	ModelName    string `xml:"modelName"`
+	ServiceList  struct {
+		Services []descService `xml:"service"`
+	} `xml:"serviceList"`
+	DeviceList struct {
+		Devices []descDevice `xml:"device"`
+	} `xml:"deviceList"`
+}
+
+type descRoot struct {
+	Device descDevice `xml:"device"`
+}
+
+// findWANService walks the device tree for a WANIPConnection or
+// WANPPPConnection service, preferring WANIPConnection.
+func findWANService(d descDevice) (descService, bool) {
+	var found []descService
+	var walk func(dev descDevice)
+	walk = func(dev descDevice) {
+		for _, svc := range dev.ServiceList.Services {
+			if strings.Contains(svc.ServiceType, "WANIPConnection") || strings.Contains(svc.ServiceType, "WANPPPConnection") {
+				found = append(found, svc)
+			}
+		}
+		for _, child := range dev.DeviceList.Devices {
+			walk(child)
+		}
+	}
+	walk(d)
+	if len(found) == 0 {
+		return descService{}, false
+	}
+	for _, svc := range found {
+		if strings.Contains(svc.ServiceType, "WANIPConnection") {
+			return svc, true
+		}
+	}
+	return found[0], true
+}
+
+// ParseDeviceDescription extracts the WAN connection service from a UPnP
+// device description XML document served at location.
+func ParseDeviceDescription(location string, body []byte) (*UPnPGateway, error) {
+	var root descRoot
+	if err := xml.Unmarshal(body, &root); err != nil {
+		return nil, fmt.Errorf("parse device description: %w", err)
+	}
+	svc, ok := findWANService(root.Device)
+	if !ok || svc.ControlURL == "" {
+		return nil, errors.New("router does not expose a UPnP port-forwarding service")
+	}
+	base, err := url.Parse(location)
+	if err != nil {
+		return nil, fmt.Errorf("invalid router address: %w", err)
+	}
+	ref, err := url.Parse(svc.ControlURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid control address: %w", err)
+	}
+	return &UPnPGateway{
+		Location:     location,
+		FriendlyName: strings.TrimSpace(root.Device.FriendlyName),
+		ModelName:    strings.TrimSpace(root.Device.ModelName),
+		ServiceType:  strings.TrimSpace(svc.ServiceType),
+		ControlURL:   base.ResolveReference(ref).String(),
+	}, nil
+}
+
+// OpenGateway fetches and parses the device description at location.
+func OpenGateway(ctx context.Context, location string, client *http.Client) (*UPnPGateway, error) {
+	if client == nil {
+		client = &http.Client{Timeout: 3 * time.Second}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, location, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Guardian-LAN-Check/0.1")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("router description returned HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 512<<10))
+	if err != nil {
+		return nil, err
+	}
+	gw, err := ParseDeviceDescription(location, body)
+	if err != nil {
+		return nil, err
+	}
+	gw.HTTP = client
+	return gw, nil
+}
+
+func (g *UPnPGateway) soap(ctx context.Context, action, args string) (string, error) {
+	envelope := fmt.Sprintf(
+		`<?xml version="1.0"?>`+
+			`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">`+
+			`<s:Body><u:%s xmlns:u="%s">%s</u:%s></s:Body></s:Envelope>`,
+		action, g.ServiceType, args, action,
+	)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.ControlURL, strings.NewReader(envelope))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", `text/xml; charset="utf-8"`)
+	req.Header.Set("SOAPAction", `"`+g.ServiceType+"#"+action+`"`)
+	resp, err := g.httpClient().Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
+	if err != nil {
+		return "", err
+	}
+	text := string(body)
+	if resp.StatusCode != http.StatusOK {
+		code := xmlField(text, "errorCode")
+		desc := xmlField(text, "errorDescription")
+		if n, convErr := strconv.Atoi(code); convErr == nil {
+			return "", &UPnPError{Code: n, Description: desc}
+		}
+		return "", fmt.Errorf("router returned HTTP %d for %s", resp.StatusCode, action)
+	}
+	return text, nil
+}
+
+func xmlField(body, tag string) string {
+	re := regexp.MustCompile(`<(?:[A-Za-z0-9_.-]+:)?` + regexp.QuoteMeta(tag) + `>([^<]*)</(?:[A-Za-z0-9_.-]+:)?` + regexp.QuoteMeta(tag) + `>`)
+	m := re.FindStringSubmatch(body)
+	if len(m) < 2 {
+		return ""
+	}
+	return strings.TrimSpace(html.UnescapeString(m[1]))
+}
+
+// ExternalIP asks the router for its WAN address.
+func (g *UPnPGateway) ExternalIP(ctx context.Context) (string, error) {
+	body, err := g.soap(ctx, "GetExternalIPAddress", "")
+	if err != nil {
+		return "", err
+	}
+	ip := xmlField(body, "NewExternalIPAddress")
+	if net.ParseIP(ip) == nil {
+		return "", errors.New("router returned an invalid external address")
+	}
+	return ip, nil
+}
+
+// Mappings lists the router's port-forwarding entries by walking
+// GetGenericPortMappingEntry until the router reports the end of the list.
+func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
+	var out []PortMapping
+	for index := 0; index < 128; index++ {
+		body, err := g.soap(ctx, "GetGenericPortMappingEntry",
+			fmt.Sprintf("<NewPortMappingIndex>%d</NewPortMappingIndex>", index))
+		if err != nil {
+			var upnpErr *UPnPError
+			if errors.As(err, &upnpErr) && (upnpErr.Code == 713 || upnpErr.Code == 714) {
+				break
+			}
+			if index == 0 {
+				return nil, err
+			}
+			break
+		}
+		extPort, err1 := strconv.Atoi(xmlField(body, "NewExternalPort"))
+		intPort, err2 := strconv.Atoi(xmlField(body, "NewInternalPort"))
+		client := xmlField(body, "NewInternalClient")
+		protocol := strings.ToLower(xmlField(body, "NewProtocol"))
+		if err1 != nil || err2 != nil || client == "" || protocol == "" {
+			break
+		}
+		enabled := xmlField(body, "NewEnabled") != "0"
+		lease, _ := strconv.Atoi(xmlField(body, "NewLeaseDuration"))
+		out = append(out, PortMapping{
+			ExternalPort:   extPort,
+			Protocol:       protocol,
+			InternalPort:   intPort,
+			InternalClient: client,
+			Description:    xmlField(body, "NewDescription"),
+			Enabled:        enabled,
+			LeaseDuration:  lease,
+		})
+	}
+	return out, nil
+}
+
+// DeleteMapping removes one port-forwarding entry (used by Fix it for me).
+func (g *UPnPGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int) error {
+	args := fmt.Sprintf(
+		"<NewRemoteHost></NewRemoteHost><NewExternalPort>%d</NewExternalPort><NewProtocol>%s</NewProtocol>",
+		externalPort, strings.ToUpper(protocol),
+	)
+	_, err := g.soap(ctx, "DeletePortMapping", args)
+	return err
+}
+
+// SSDPResponse is one reply to an SSDP M-SEARCH.
+type SSDPResponse struct {
+	Location string
+	ST       string
+	USN      string
+}
+
+// ParseSSDPResponse parses an SSDP reply. It returns false when the message
+// is not a 200 reply with a LOCATION header.
+func ParseSSDPResponse(raw string) (SSDPResponse, bool) {
+	lines := strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n")
+	if len(lines) == 0 || !strings.Contains(lines[0], " 200 ") {
+		return SSDPResponse{}, false
+	}
+	var resp SSDPResponse
+	for _, line := range lines[1:] {
+		idx := strings.Index(line, ":")
+		if idx <= 0 {
+			continue
+		}
+		key := strings.ToUpper(strings.TrimSpace(line[:idx]))
+		val := strings.TrimSpace(line[idx+1:])
+		switch key {
+		case "LOCATION":
+			resp.Location = val
+		case "ST":
+			resp.ST = val
+		case "USN":
+			resp.USN = val
+		}
+	}
+	if resp.Location == "" {
+		return SSDPResponse{}, false
+	}
+	return resp, true
+}
+
+func isGatewayResponse(resp SSDPResponse) bool {
+	haystack := strings.ToLower(resp.ST + " " + resp.USN)
+	return strings.Contains(haystack, "internetgatewaydevice") ||
+		strings.Contains(haystack, "wanipconnection") ||
+		strings.Contains(haystack, "wanpppconnection")
+}
+
+var ssdpSearchTargets = []string{
+	"urn:schemas-upnp-org:device:InternetGatewayDevice:1",
+	"urn:schemas-upnp-org:device:InternetGatewayDevice:2",
+}
+
+// DiscoverSSDP sends M-SEARCH requests and collects unique gateway locations.
+func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) {
+	if timeout <= 0 {
+		timeout = 2 * time.Second
+	}
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	dst := &net.UDPAddr{IP: net.IPv4(239, 255, 255, 250), Port: 1900}
+	for _, st := range ssdpSearchTargets {
+		msg := "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + st + "\r\n\r\n"
+		_, _ = conn.WriteToUDP([]byte(msg), dst)
+	}
+
+	deadline := time.Now().Add(timeout)
+	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
+		deadline = ctxDeadline
+	}
+	seen := map[string]bool{}
+	var locations []string
+	buf := make([]byte, 4096)
+	for {
+		if err := ctx.Err(); err != nil {
+			break
+		}
+		_ = conn.SetReadDeadline(deadline)
+		n, _, err := conn.ReadFromUDP(buf)
+		if err != nil {
+			break
+		}
+		resp, ok := ParseSSDPResponse(string(buf[:n]))
+		if !ok || !isGatewayResponse(resp) || seen[resp.Location] {
+			continue
+		}
+		seen[resp.Location] = true
+		locations = append(locations, resp.Location)
+		if len(locations) >= 8 {
+			break
+		}
+	}
+	return locations, nil
+}
+
+// FindGateways discovers UPnP gateways and opens their descriptions. It
+// never fails hard: unreachable routers are simply skipped.
+func FindGateways(ctx context.Context, timeout time.Duration) []Gateway {
+	locations, _ := DiscoverSSDP(ctx, timeout)
+	var out []Gateway
+	for _, loc := range locations {
+		gw, err := OpenGateway(ctx, loc, nil)
+		if err != nil {
+			continue
+		}
+		out = append(out, gw)
+	}
+	return out
+}

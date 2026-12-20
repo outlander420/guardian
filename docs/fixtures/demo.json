@@ -33,7 +33,7 @@
           "name": "Ollama",
           "plain_title": "AI server — Ollama",
           "category": "ai",
-          "why": "This computer is running an AI service. Next we'll check whether the internet can reach it.",
+          "why": "This computer is running an AI service that can answer questions and use your files.",
           "risk": "high",
           "evidence": "GET /api/tags returned a model list",
           "tech": {
@@ -118,6 +118,67 @@
     "device_count": 5,
     "ai_count": 1,
     "risky_count": 2,
-    "info_count": 1
+    "info_count": 1,
+    "exposure_count": 2
+  },
+  "exposures": [
+    {
+      "id": "exp-tcp-11434",
+      "title": "AI server (Ollama) can be seen from the internet",
+      "why": "This computer is running an AI service that can answer questions and use your files.",
+      "severity": "high",
+      "status": "confirmed",
+      "device_name": "This computer",
+      "device_ip": "192.168.1.24",
+      "service_name": "Ollama",
+      "plain_service": "AI server — Ollama",
+      "internal_port": 11434,
+      "external_port": 11434,
+      "protocol": "tcp",
+      "evidence": "Your router shares this port and it answered from the internet",
+      "tech": {
+        "banner": "HTTP 200",
+        "path": "/api/tags",
+        "extra": {
+          "External port": "11434/tcp",
+          "Inside address": "192.168.1.24:11434",
+          "Router": "Home Router"
+        }
+      },
+      "fixable": true
+    },
+    {
+      "id": "exp-tcp-554",
+      "title": "Camera stream can be seen from the internet",
+      "why": "Cameras often have weak passwords. If this stream can be reached from the internet, strangers could watch it.",
+      "severity": "high",
+      "status": "confirmed",
+      "device_name": "Camera",
+      "device_ip": "192.168.1.31",
+      "service_name": "RTSP camera",
+      "plain_service": "Camera stream",
+      "internal_port": 554,
+      "external_port": 554,
+      "protocol": "tcp",
+      "evidence": "Your router shares this port and it answered from the internet",
+      "tech": {
+        "banner": "RTSP/1.0 200 OK",
+        "extra": {
+          "External port": "554/tcp",
+          "Inside address": "192.168.1.31:554",
+          "Router": "Home Router"
+        }
+      },
+      "fixable": true
+    }
+  ],
+  "external_check": {
+    "status": "checked",
+    "public_ip": "203.0.113.10",
+    "checked_ports": [
+      554,
+      11434
+    ],
+    "checked_at": "2026-12-20T10:00:00Z"
   }
 }

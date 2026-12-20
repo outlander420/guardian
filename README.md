@@ -4,13 +4,14 @@ An autonomous security agent for your home and small-office network: it finds
 what is exposed to the internet, fixes it, verifies the fix from outside, and
 keeps watching.
 
-**Status:** g-001 vertical slice — the guided app window: welcome → consent →
-plain-language scan → results cards for devices, AI services and risky
-services. Exposure verification and one-click fixing are next (`g-002`,
-`g-003`).
+**Status:** g-002 — the guided app window plus exposure verdicts: finds
+router port-forwards (UPnP IGD), checks from the internet through a free
+Cloudflare Worker probe, and shows plain-language problem cards ("Camera
+stream can be seen from the internet"). One-click fixing is next (`g-003`).
 
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
-- First slice contract: [`docs/SPEC-g001.md`](docs/SPEC-g001.md)
+- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md)
+- External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
 
 ## Try it (developers)
@@ -27,7 +28,9 @@ go run ./cmd/guardian --no-open      # then open the printed http://127.0.0.1:87
 
 Flags: `--no-open` (do not launch a browser), `--port N` (default 8787; `0`
 picks a free port), `--fixture path.json` (replay a saved result),
-`--openclaw-ports 18789,18790` (ports checked for an OpenClaw gateway).
+`--openclaw-ports 18789,18790` (ports checked for an OpenClaw gateway),
+`--probe-url URL` (external probe Worker; or `GUARDIAN_PROBE_URL`; empty skips
+the outside check).
 
 The app is local-only: the UI and API are bound to `127.0.0.1` and the API
 requires a per-session token embedded in the page. Nothing is uploaded.
@@ -42,9 +45,12 @@ requires a per-session token embedded in the page. Nothing is uploaded.
 
 - `cmd/guardian/` — entry point (starts the local UI + API)
 - `internal/discover/` — neighbour table parsers, service fingerprints, scan orchestration
+- `internal/audit/` — UPnP IGD / NAT-PMP clients, exposure verdicts, pipeline
+- `internal/probe/` — external reachability probe client
 - `internal/server/` — local-only HTTP API and UI handlers
 - `internal/model/` — shared JSON contract
 - `ui/` — embedded vanilla HTML/CSS/JS interface
+- `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (never shipped)
 - `docs/` — vision, specs, demo fixture
 

@@ -1,0 +1,224 @@
+package audit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+const testServiceType = "urn:schemas-upnp-org:service:WANIPConnection:1"
+
+const testDescription = `<?xml version="1.0"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0">
+  <device>
+    <deviceType>urn:schemas-upnp-org:device:InternetGatewayDevice:1</deviceType>
+    <friendlyName>Home Router</friendlyName>
+    <modelName>XR-500</modelName>
+    <serviceList>
+      <service>
+        <serviceType>urn:schemas-upnp-org:service:WANPPPConnection:1</serviceType>
+        <controlURL>/ctl/PPP</controlURL>
+      </service>
+    </serviceList>
+    <deviceList>
+      <device>
+        <deviceType>urn:schemas-upnp-org:device:WANDevice:1</deviceType>
+        <deviceList>
+          <device>
+            <deviceType>urn:schemas-upnp-org:device:WANConnectionDevice:1</deviceType>
+            <serviceList>
+              <service>
+                <serviceType>` + testServiceType + `</serviceType>
+                <controlURL>/ctl/IPConn</controlURL>
+              </service>
+            </serviceList>
+          </device>
+        </deviceList>
+      </device>
+    </deviceList>
+  </device>
+</root>`
+
+var indexRe = regexp.MustCompile(`<NewPortMappingIndex>(\d+)</NewPortMappingIndex>`)
+
+func newFakeRouter(t *testing.T) (*httptest.Server, *[]string) {
+	t.Helper()
+	var deleted []string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/desc.xml":
+			fmt.Fprint(w, testDescription)
+		case "/ctl/IPConn":
+			body, _ := io.ReadAll(r.Body)
+			text := string(body)
+			switch {
+			case strings.Contains(text, "GetExternalIPAddress"):
+				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetExternalIPAddressResponse xmlns:u="`+testServiceType+`"><NewExternalIPAddress>203.0.113.10</NewExternalIPAddress></u:GetExternalIPAddressResponse></s:Body></s:Envelope>`)
+			case strings.Contains(text, "GetGenericPortMappingEntry"):
+				m := indexRe.FindStringSubmatch(text)
+				if len(m) < 2 {
+					http.Error(w, "bad request", http.StatusBadRequest)
+					return
+				}
+				switch m[1] {
+				case "0":
+					fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetGenericPortMappingEntryResponse xmlns:u="`+testServiceType+`"><NewExternalPort>554</NewExternalPort><NewProtocol>TCP</NewProtocol><NewInternalPort>554</NewInternalPort><NewInternalClient>192.168.1.31</NewInternalClient><NewEnabled>1</NewEnabled><NewDescription>camera</NewDescription><NewLeaseDuration>0</NewLeaseDuration></u:GetGenericPortMappingEntryResponse></s:Body></s:Envelope>`)
+				case "1":
+					fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetGenericPortMappingEntryResponse xmlns:u="`+testServiceType+`"><NewExternalPort>11434</NewExternalPort><NewProtocol>TCP</NewProtocol><NewInternalPort>11434</NewInternalPort><NewInternalClient>192.168.1.24</NewInternalClient><NewEnabled>1</NewEnabled><NewDescription>ollama</NewDescription><NewLeaseDuration>0</NewLeaseDuration></u:GetGenericPortMappingEntryResponse></s:Body></s:Envelope>`)
+				default:
+					w.WriteHeader(http.StatusInternalServerError)
+					fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>713</errorCode><errorDescription>SpecifiedArrayIndexValid</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
+				}
+			case strings.Contains(text, "DeletePortMapping"):
+				deleted = append(deleted, text)
+				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:DeletePortMappingResponse xmlns:u="`+testServiceType+`"></u:DeletePortMappingResponse></s:Body></s:Envelope>`)
+			default:
+				http.Error(w, "unknown action", http.StatusBadRequest)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(ts.Close)
+	return ts, &deleted
+}
+
+func TestOpenGatewayAndMappings(t *testing.T) {
+	ts, deleted := newFakeRouter(t)
+	ctx := context.Background()
+	gw, err := OpenGateway(ctx, ts.URL+"/desc.xml", nil)
+	if err != nil {
+		t.Fatalf("open gateway: %v", err)
+	}
+	if gw.Name() != "Home Router" || gw.ModelName != "XR-500" {
+		t.Errorf("unexpected names: %q %q", gw.Name(), gw.ModelName)
+	}
+	// WANIPConnection is preferred over WANPPPConnection even when nested.
+	if gw.ServiceType != testServiceType || gw.ControlURL != ts.URL+"/ctl/IPConn" {
+		t.Errorf("unexpected service/control URL: %q %q", gw.ServiceType, gw.ControlURL)
+	}
+
+	ip, err := gw.ExternalIP(ctx)
+	if err != nil || ip != "203.0.113.10" {
+		t.Fatalf("external ip = %q, err = %v", ip, err)
+	}
+
+	mappings, err := gw.Mappings(ctx)
+	if err != nil {
+		t.Fatalf("mappings: %v", err)
+	}
+	if len(mappings) != 2 {
+		t.Fatalf("want 2 mappings, got %d: %+v", len(mappings), mappings)
+	}
+	if mappings[0].ExternalPort != 554 || mappings[0].InternalClient != "192.168.1.31" || mappings[0].Protocol != "tcp" || !mappings[0].Enabled || mappings[0].Description != "camera" {
+		t.Errorf("unexpected first mapping: %+v", mappings[0])
+	}
+	if mappings[1].ExternalPort != 11434 || mappings[1].InternalPort != 11434 || mappings[1].InternalClient != "192.168.1.24" {
+		t.Errorf("unexpected second mapping: %+v", mappings[1])
+	}
+
+	if err := gw.DeleteMapping(ctx, "TCP", 554); err != nil {
+		t.Fatalf("delete mapping: %v", err)
+	}
+	if len(*deleted) != 1 {
+		t.Fatalf("want 1 delete call, got %d", len(*deleted))
+	}
+	body := (*deleted)[0]
+	if !strings.Contains(body, "<NewExternalPort>554</NewExternalPort>") || !strings.Contains(body, "<NewProtocol>TCP</NewProtocol>") {
+		t.Errorf("unexpected delete body: %s", body)
+	}
+}
+
+func TestGatewayDescriptionErrors(t *testing.T) {
+	if _, err := ParseDeviceDescription("http://192.168.1.1/desc.xml", []byte("<root><device></device></root>")); err == nil {
+		t.Error("missing WAN service must fail")
+	}
+	if _, err := ParseDeviceDescription("http://192.168.1.1/desc.xml", []byte("not xml")); err == nil {
+		t.Error("invalid XML must fail")
+	}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "nope", http.StatusServiceUnavailable)
+	}))
+	defer ts.Close()
+	if _, err := OpenGateway(context.Background(), ts.URL, nil); err == nil {
+		t.Error("non-200 description must fail")
+	}
+}
+
+func TestMappingsFirstEntryError(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/desc.xml" {
+			fmt.Fprint(w, testDescription)
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprint(w, `<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>501</errorCode><errorDescription>Action Failed</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
+	}))
+	defer ts.Close()
+	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = gw.Mappings(context.Background())
+	var upnpErr *UPnPError
+	if !errors.As(err, &upnpErr) || upnpErr.Code != 501 {
+		t.Fatalf("want UPnPError 501, got %v", err)
+	}
+	if err := gw.DeleteMapping(context.Background(), "TCP", 80); err == nil {
+		t.Error("expected delete error")
+	}
+}
+
+func TestSOAPClientTimeoutIsBounded(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		fmt.Fprint(w, testDescription)
+	}))
+	defer slow.Close()
+	client := &http.Client{Timeout: 50 * time.Millisecond}
+	if _, err := OpenGateway(context.Background(), slow.URL+"/desc.xml", client); err == nil {
+		t.Error("slow router must time out")
+	}
+}
+
+func TestParseSSDPResponse(t *testing.T) {
+	raw := "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=120\r\nLocation: http://192.168.1.1:1900/desc.xml\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\nUSN: uuid:abc::urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n"
+	resp, ok := ParseSSDPResponse(raw)
+	if !ok {
+		t.Fatal("valid SSDP response not parsed")
+	}
+	if resp.Location != "http://192.168.1.1:1900/desc.xml" || !isGatewayResponse(resp) {
+		t.Errorf("unexpected parse: %+v", resp)
+	}
+	if _, ok := ParseSSDPResponse("HTTP/1.1 404 Not Found\r\nLOCATION: x\r\n"); ok {
+		t.Error("non-200 reply must be rejected")
+	}
+	if _, ok := ParseSSDPResponse("HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\n"); ok {
+		t.Error("reply without LOCATION must be rejected")
+	}
+	other, _ := ParseSSDPResponse("HTTP/1.1 200 OK\r\nLOCATION: http://x/desc.xml\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n")
+	if isGatewayResponse(other) {
+		t.Error("media renderer must not count as a gateway")
+	}
+}
+
+func TestParseDeviceDescriptionRelativeControlURL(t *testing.T) {
+	desc := `<?xml version="1.0"?><root><device><friendlyName>Router</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:WANPPPConnection:1</serviceType><controlURL>ctl/PPP</controlURL></service></serviceList></device></root>`
+	gw, err := ParseDeviceDescription("http://192.168.1.1:5000/upnp/desc.xml", []byte(desc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gw.ControlURL != "http://192.168.1.1:5000/upnp/ctl/PPP" {
+		t.Errorf("unexpected resolved control URL: %q", gw.ControlURL)
+	}
+	if gw.Name() != "Router" {
+		t.Errorf("unexpected name: %q", gw.Name())
+	}
+}

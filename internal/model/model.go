@@ -46,19 +46,50 @@ type Device struct {
 
 // Summary holds the headline counts shown above the device list.
 type Summary struct {
-	DeviceCount int `json:"device_count"`
-	AICount     int `json:"ai_count"`
-	RiskyCount  int `json:"risky_count"`
-	InfoCount   int `json:"info_count"`
+	DeviceCount   int `json:"device_count"`
+	AICount       int `json:"ai_count"`
+	RiskyCount    int `json:"risky_count"`
+	InfoCount     int `json:"info_count"`
+	ExposureCount int `json:"exposure_count"`
+}
+
+// Exposure is one thing the internet can (or may) reach on the local network.
+type Exposure struct {
+	ID           string   `json:"id"`
+	Title        string   `json:"title"`
+	Why          string   `json:"why"`
+	Severity     string   `json:"severity"`
+	Status       string   `json:"status"`
+	DeviceName   string   `json:"device_name"`
+	DeviceIP     string   `json:"device_ip"`
+	ServiceName  string   `json:"service_name,omitempty"`
+	PlainService string   `json:"plain_service,omitempty"`
+	InternalPort int      `json:"internal_port"`
+	ExternalPort int      `json:"external_port"`
+	Protocol     string   `json:"protocol"`
+	Evidence     string   `json:"evidence"`
+	Tech         TechInfo `json:"tech"`
+	Fixable      bool     `json:"fixable"`
+}
+
+// ExternalCheck reports whether the outside reachability probe ran.
+type ExternalCheck struct {
+	Status       string `json:"status"`
+	PublicIP     string `json:"public_ip,omitempty"`
+	CheckedPorts []int  `json:"checked_ports,omitempty"`
+	CheckedAt    string `json:"checked_at,omitempty"`
+	Note         string `json:"note,omitempty"`
 }
 
 // Result is the complete output of one scan.
 type Result struct {
-	ScannedAt  time.Time `json:"scanned_at"`
-	DurationMS int64     `json:"duration_ms"`
-	Network    Network   `json:"network"`
-	Devices    []Device  `json:"devices"`
-	Summary    Summary   `json:"summary"`
+	ScannedAt     time.Time     `json:"scanned_at"`
+	DurationMS    int64         `json:"duration_ms"`
+	Network       Network       `json:"network"`
+	Devices       []Device      `json:"devices"`
+	Exposures     []Exposure    `json:"exposures"`
+	ExternalCheck ExternalCheck `json:"external_check"`
+	Summary       Summary       `json:"summary"`
 }
 
 // Progress is one plain-language progress update during a scan.
@@ -91,6 +122,19 @@ const (
 	RiskLow    = "low"
 )
 
+// Exposure status values.
+const (
+	ExposureConfirmed = "confirmed"
+	ExposureSuspected = "suspected"
+)
+
+// External check status values.
+const (
+	CheckChecked       = "checked"
+	CheckNotConfigured = "not_configured"
+	CheckError         = "error"
+)
+
 // Summarize counts devices and services by category.
 func Summarize(devices []Device) Summary {
 	s := Summary{DeviceCount: len(devices)}
@@ -114,6 +158,17 @@ func Normalize(r *Result) {
 	if r.Devices == nil {
 		r.Devices = []Device{}
 	}
+	if r.Exposures == nil {
+		r.Exposures = []Exposure{}
+	}
+	if r.ExternalCheck.Status == "" {
+		r.ExternalCheck.Status = CheckNotConfigured
+	}
+	for i := range r.Exposures {
+		if r.Exposures[i].Protocol == "" {
+			r.Exposures[i].Protocol = "tcp"
+		}
+	}
 	for i := range r.Devices {
 		if r.Devices[i].Services == nil {
 			r.Devices[i].Services = []Service{}
@@ -125,4 +180,5 @@ func Normalize(r *Result) {
 		}
 	}
 	r.Summary = Summarize(r.Devices)
+	r.Summary.ExposureCount = len(r.Exposures)
 }
