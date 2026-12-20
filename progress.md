@@ -8,20 +8,20 @@
   Mono, flat matte cool grey-green palette, ruled report layout, readout
   motion) verified PASS (attempt 6); UI v6 split results header
   (Subframe-assisted) implemented and browser-verified.
-- g-005 native desktop packaging/installers: implemented — internal/desktop
-  native shell (GopeedLab/webview_go + fyne.io/systray, tray menu, --smoke),
-  internal/autostart + server /api/desktop + /api/autostart + UI
-  start-at-login row, packaging for Linux (deb/rpm/tar.gz), macOS (.app +
-  dmg), Windows (NSIS per-user), release workflow matrix for Linux/macOS/
-  Windows amd64+arm64. CI run 50658649574 SUCCESS: all six targets built,
-  smoke passed on Linux amd64/arm64, macOS arm64/amd64, Windows amd64;
-  Windows arm64 PE ARM64 build-only; 10 artifacts inspected; ci.yml run
-  50659255126 SUCCESS. Status in_progress; verifier attempt 1 findings fixed
-  (progress state, DESIGN typography role, SPEC race wording, NSIS autostart
-  cleanup, dead --autostart wiring, README status/cleanup note), awaiting
-  re-verification (run 50661592059 SUCCESS).
-- Current highest-priority unfinished feature: `g-005` — verifier re-check,
-  then mark passing.
+- g-005 native desktop packaging/installers: passing (verifier attempt 2
+  PASS, 2026-12-20) — internal/desktop native shell (GopeedLab/webview_go +
+  fyne.io/systray, tray menu, --smoke), internal/autostart + server
+  /api/desktop + /api/autostart + UI start-at-login row, packaging for Linux
+  (deb/rpm/tar.gz), macOS (.app + dmg), Windows (NSIS per-user), release
+  workflow matrix for Linux/macOS/Windows amd64+arm64. CI runs 50658649574
+  and 50661592059 SUCCESS: all six targets built, smoke passed on Linux
+  amd64/arm64, macOS arm64/amd64, Windows amd64; Windows arm64 PE ARM64
+  build-only; 10 artifacts inspected; ci.yml runs success. Manual-only items
+  documented: real tray rendering/clicks, sign-out/start-at-login cycle, tag
+  release publish path, Windows arm64 GUI smoke, signed installers,
+  fresh-machine checklist in README.
+- Current highest-priority unfinished feature: `g-006` Launch kit (landing
+  page, demo, releases, 10 non-technical user tests) — not started.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
   103 Go tests pass (cmd 1, discover 23, server 19, audit 24, probe 3, fix
@@ -460,3 +460,14 @@
   50661592059 SUCCESS on HEAD a6cfb73 (all six targets, smoke on Linux/macOS/
   Windows x64, NSIS rebuild with HKCU Run cleanup); ci.yml run 50660694834
   SUCCESS. Verifier re-check pending.
+
+### Session 016 — 2026-12-20 — g-005 verified PASS
+
+- Independent verifier attempt 2: PASS. All four attempt-1 findings fixed and
+  verified; release CI run 50661592059 SUCCESS on a6cfb73; ci.yml run
+  50660694834 SUCCESS; 103 Go + 7 tool tests, race/vet/gofmt clean; UI v6
+  desktop/mobile L3 and desktop API simulation clean; artifacts inspected.
+- feature_list g-005 marked passing; notes record manual-only items (tray
+  clicks, sign-out cycle, tag release publish, Windows arm64 GUI smoke,
+  signed installers, fresh-machine checklist).
+- Next best step: owner review; then g-006 launch kit.
