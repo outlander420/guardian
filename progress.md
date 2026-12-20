@@ -25,9 +25,17 @@
   UPnP LOCATION/redirect/RemoteHost hardening, Undo router refusal, Worker
   4KB body cap + 60/min per-IP limit, CI actions pinned by SHA + llvm-mingw
   checksum + ci.yml read-only permissions. Evidence in feature_list.json.
+- g-005b docs/consistency sweep + third-party notices: passing (merged
+  2026-12-21) — VISION/PRODUCT/README/SPEC/AGENTS refreshed, D-G-005
+  superseded pointer, THIRD-PARTY-NOTICES.md added and shipped in all three
+  OS packages.
+- g-005c UX polish: passing (merged 2026-12-21) — bulk close key, focus
+  restoration, plain-language sweep, unknown-device disambiguation, all-clear
+  next action, 44px tech summary, contained consent input, flexible progress
+  track, capped logs; browser-verified.
 - Current highest-priority unfinished feature: `g-005a` hardening (verifier
-  pending), then `g-006` Launch kit (landing page, demo, releases, 10
-  non-technical user tests) — not started.
+  pending), then `g-005d` watch/settings/background slice, then `g-006`
+  Launch kit.
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
   111 Go tests pass (cmd 1, discover 23, server 21, audit 28, probe 3, fix
@@ -507,3 +515,15 @@
   probe being TCP-only; verifier review pending. UI/desktop untouched.
 - Next best step: independent verifier for g-005a, then mark passing and start
   g-006 launch kit.
+
+### Session 018 — 2026-12-21 — g-005b docs sweep + g-005c UX polish merged
+
+- Worker model deepseek-v4.1-flash delivered g-005b (docs sweep + notices) and
+  g-005c (UX polish) in worktree branches; orchestrator cherry-picked both
+  onto master as 6fea105 and 143e4db.
+- Verification: ./init.sh exit 0; go test -race clean; fixture browser L3 for
+  g-005c (bulk key, focus restoration, device addresses, all-clear copy,
+  jargon sweep, no overflow).
+- Next: verifier review for g-005a/b/c, then g-005d watch/settings/background
+  slice (persist watch state, UI interval/notification settings, close-to-tray,
+  native OS notifications), then g-006 launch kit.

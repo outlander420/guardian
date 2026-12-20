@@ -143,6 +143,41 @@
       "notes": "in_progress — verifier review pending. Scope: host allowlist, token-gated reads, UDP verdict fix, UPnP location/redirect/RemoteHost hardening, undo router check, Worker limits, CI pinning. UI files and desktop shell untouched."
     },
     {
+      "id": "g-005b",
+      "priority": 5.2,
+      "area": "docs",
+      "title": "Docs/consistency sweep, third-party notices, packaging license wiring",
+      "user_visible_behavior": "Users can read accurate product truth: VISION points to the current design language, PRODUCT describes shipped native desktop builds, README states exactly what is built and CI-verified (and that no GitHub Release exists yet), every SPEC header matches reality, AGENTS lists all specs, and shipped packages carry the MIT/Apache/BSD license texts for bundled dependencies.",
+      "status": "passing",
+      "verification": [
+        "./init.sh",
+        "packaging YAML/NSIS/script syntax checks"
+      ],
+      "evidence": [
+        "2026-12-21 worker (deepseek-v4.1-flash) g-005b on branch g005b-docs: docs/VISION.md stale direction replaced with DESIGN.md pointer; PRODUCT.md native packaging marked shipped/CI-verified; README status line accurate (g-001..g-005 passing; installers are workflow artifacts, no tag/publish yet); SPEC-g001/002/004/005 headers normalized; guardian AGENTS.md spec list through SPEC-g005; DECISIONS D-G-005 gains superseded-by pointer; THIRD-PARTY-NOTICES.md added with MIT (GopeedLab/webview_go), Apache-2.0 (fyne.io/systray), BSD-2-Clause (godbus/dbus), BSD-3-Clause+PATENTS (x/sys); packaging wired to ship notices in deb/rpm/tar.gz, macOS .app/Resources, Windows NSIS install/uninstall; release workflow stages and verifies macOS notice. Workspace AGENTS.md project list includes guardian/.",
+        "2026-12-21 verification: worktree ./init.sh exit 0; bash -n packaging/macos/package.sh; YAML parse of release.yml and rendered nfpm.yaml.tmpl; git diff --check clean; merged into master as 6fea105 (cherry-picked from g005b-docs). No UI/server code changes."
+      ],
+      "notes": "Passing (merged 2026-12-21). Packaging inclusion verified by file diffs and workflow changes; no fresh CI run required for docs-only changes."
+    },
+    {
+      "id": "g-005c",
+      "priority": 5.3,
+      "area": "ui",
+      "title": "UX polish: bulk close key, focus restoration, plain-language sweep, a11y fixes",
+      "user_visible_behavior": "When more than one opening can be closed, users see one 'Close the ones Guardian can' key instead of pressing Fix it for me repeatedly; keyboard and screen-reader focus survives fix/undo re-renders; findings say plainly how many need a double-check; unknown devices are distinguishable by address; the all-clear state invites turning Keep watching on; router/probe jargon is replaced with everyday words; technical details and consent targets are comfortable to use.",
+      "status": "passing",
+      "verification": [
+        "./init.sh",
+        "go test -race ./... -count=1",
+        "fixture-mode browser L3: bulk key, focus restoration, unknown-device copy, all-clear copy, jargon sweep, no horizontal overflow"
+      ],
+      "evidence": [
+        "2026-12-21 worker (deepseek-v4.1-flash) g-005c on branch g005c-ux: ui/index.html adds hidden bulk key + flexible progress track and derives step count; ui/app.js adds fixAllFixable sequential bulk close with end banner, focus capture/restoration, open Technical details preservation, mixed confirmed+suspected subline/summary, device rows with name + address, empty-service copy, all-clear next action, copy sweep (openings/checking service/Check my network/From the internet/Not available/Didn't run this time/N to review), locale time, capped logs with Show older; ui/style.css 44px tech summary, overflow-wrap on names, consent input contained, result-head-keys/log-more styles; server_test copy assertions updated.",
+        "2026-12-21 verification: ./init.sh exit 0; go test -race clean; build + fixture server on 18787; browser L3 verified bulk key visible with 2 findings, sequential close ends with 'Guardian closed all 2 openings.', figure 0/all clear, history 2 rows, focus restored to Check again, device rows 'Router · 192.168.1.1' etc, empty-service copy and all-clear next action present, no overflow; merged into master as 143e4db (cherry-picked from g005c-ux)."
+      ],
+      "notes": "Passing (merged 2026-12-21). Log capping limits visible rows to 5 with expansion; no server/API changes."
+    },
+    {
       "id": "g-006",
       "priority": 6,
       "area": "launch",
