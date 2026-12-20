@@ -62,12 +62,15 @@ small office.
 
 ## Who pays
 
-- **Free core (open source):** full scan, plain-language results, Fix it for
-  me, external verification, undo, manual re-scan.
-- **Pro** (~$4–6/mo or one-time $39): Keep watching (continuous background
-  guardian + alerts after a 14-day trial), multiple networks, history export.
-- **Small office** (~$19–29/mo): more devices/networks, priority fix recipes,
-  exportable evidence for cyber-insurance/compliance.
+- **Free forever (open source):** full scan, plain-language results, Fix it
+  for me, external verification, undo, manual re-scan, **Keep watching**,
+  notifications (desktop and optional ntfy/webhook) and the outside probe.
+  None of these are ever moved behind a paywall (D-G-009).
+- **Pro (later, not built yet):** adds value on top without removing or
+  restricting anything shipped free — for example multiple networks,
+  exportable history and priority fix recipes (~$4–6/mo or one-time $39).
+- **Small office (later):** more devices/networks, priority fix recipes,
+  exportable evidence for cyber-insurance/compliance (~$19–29/mo).
 - Later: ISP/router partnerships, B2B2C bundles.
 - Offline signed license keys (Ed25519) verified in the binary → no licensing
   server, no monthly infra cost.
@@ -137,8 +140,10 @@ paid infrastructure.
 - **Legal/ethical** → onboarding consent that the network is the user's; the
   probe Worker only connects to the requester's own address and never scans
   third-party IPs; the agent sends a nonce the Worker echoes.
-- **Open-core boundary** → core agent stays useful and open; Pro features are
-  clearly separated, no dark patterns.
+- **Open-core boundary** → core agent stays useful and open; Keep watching,
+  notifications and the outside probe stay free forever (D-G-009); Pro later
+  adds value on top without removing shipped free features; clearly
+  separated, no dark patterns.
 
 ## Zero-cost stack
 

@@ -3,6 +3,29 @@
 Append-only decision log. Newest entry first. Format: context, decision,
 alternatives rejected, consequences, evidence.
 
+## D-G-009
+
+- Date: 2026-12-21
+- Status: Accepted
+- Context: g-006 launch material needs an honest free/Pro boundary. Earlier
+  drafts of `docs/VISION.md` put Keep watching behind a Pro trial, but Keep
+  watching, notifications and the outside probe are already shipped as part of
+  the free core and are core to the product promise.
+- Decision: Keep watching, notifications (desktop and optional
+  ntfy/webhook) and the outside probe stay free forever, along with find,
+  fix, verify, undo and manual re-scan. Pro later adds value on top (for
+  example multiple networks, exportable history and priority fix recipes)
+  without removing or restricting any shipped free feature. Pro is not built
+  yet (g-007).
+- Alternatives rejected: moving Keep watching behind a trial or paywall
+  (breaks the "it stays closed" promise and the no-dark-patterns rule);
+  leaving the earlier vision wording in place (contradicts what the app
+  already ships free).
+- Consequences: `docs/VISION.md` and `README.md` describe the same boundary;
+  the landing page repeats it plainly; g-007 must only add new Pro value.
+- Evidence: `docs/VISION.md` "Who pays"; `README.md` "Free and Pro";
+  `site/index.html`; user instruction for g-006a (2026-12-21).
+
 ## D-G-008
 
 - Date: 2026-12-21

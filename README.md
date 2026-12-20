@@ -18,9 +18,23 @@ Release exists yet).
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
 - Interface direction: [`DESIGN.md`](DESIGN.md) (Braun Functionalism)
+- Landing page: [`site/index.html`](site/index.html) (plain static HTML/CSS, deployed to GitHub Pages by `.github/workflows/pages.yml` on push to master; expected URL <https://outlander420.github.io/guardian/> once Pages is enabled)
+- 30-second demo script: [`docs/DEMO.md`](docs/DEMO.md); preview illustration [`site/assets/demo.svg`](site/assets/demo.svg)
+- User-test kit: [`docs/USER-TEST-SCRIPT.md`](docs/USER-TEST-SCRIPT.md) and blank notes template [`docs/USER-TEST-NOTES.md`](docs/USER-TEST-NOTES.md) (10 non-technical participants; **no sessions have been run yet**)
 - Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md), [`docs/SPEC-g005d.md`](docs/SPEC-g005d.md), [`docs/SPEC-g005e.md`](docs/SPEC-g005e.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
+
+## Free and Pro
+
+Free forever (open source): full scan, plain-language results, Fix it for
+me, external verification, undo, manual re-scan, **Keep watching**,
+notifications (desktop and optional ntfy/webhook) and the outside probe.
+None of these are moved behind a paywall (D-G-009).
+
+Pro is not built yet. When it arrives it adds value on top, for example
+multiple networks, exportable history and priority fix recipes, without
+removing or restricting any shipped free feature.
 
 ## Try it (developers)
 
@@ -144,9 +158,10 @@ packages once that release path has been exercised.
 - `internal/desktop/` — native webview window + tray shell (built with `-tags desktop`)
 - `ui/` — embedded vanilla HTML/CSS/JS interface (Braun Functionalism; bundled Schibsted Grotesk + IBM Plex Mono fonts, no external requests)
 - `packaging/` — Linux nfpm/desktop entry, macOS app/DMG script, Windows NSIS installer
+- `site/` — static landing page for GitHub Pages (plain HTML/CSS, bundled fonts, no build step)
 - `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (never shipped)
-- `docs/` — vision, specs, demo fixture
+- `docs/` — vision, specs, demo fixture, demo script and user-test kit
 
 > Working name only; final brand to be chosen before launch. Licensed under
 > AGPL-3.0 (see `LICENSE`).
