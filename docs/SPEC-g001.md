@@ -93,20 +93,25 @@ that claim belongs to g-002).
 - Testable interfaces: `NeighborSource` (parse `ip neigh` Linux, `arp -an`
   macOS, `arp -a` Windows), `PortProbe` (TCP dial + optional HTTP GET with
   short timeout), optional mDNS/SSDP sources, `SelfInfo` (interfaces, gateway).
-- Safety: probe only private/link-local addresses in local subnets; never
-  probe public IPs; bounded concurrency and timeouts.
+- Safety: probe only private/link-local addresses inside the active
+  interface's subnet (neighbours on other private subnets, e.g. VPN or a
+  second NIC, are ignored); never probe public IPs; bounded concurrency and
+  timeouts; a cancelled scan returns an error instead of partial results.
 - Fingerprints:
   - Ollama — 11434; `GET /api/tags` returns JSON with a `models` array.
   - Open WebUI — 3000/8080; `GET /api/config` or HTML title.
-  - LiteLLM — 4000; `GET /health` or `GET /v1/models`.
+  - LiteLLM — 4000; `GET /health/liveliness` returns a body containing `alive`.
   - Jupyter — 8888; `GET /api` returns JSON with a `version` field.
   - ComfyUI — 8188; `GET /system_stats` returns JSON.
-  - OpenClaw gateway — configurable port list + HTML/JSON signature (do not
-    hardcode a single unverified default).
+  - OpenClaw gateway — default port 18789 (source: docs.openclaw.ai/web and
+    docs2.openclaw.ai gateway FAQ, Dec 2026: gateway default port 18789,
+    override with `--openclaw-ports`) + HTML/JSON signature mentioning
+    OpenClaw.
   - Risky: RTSP 554, telnet 23, FTP 21, SMB 445, admin HTTP (router/camera/NAS
     login pages / basic auth realm).
 - Friendly names: self IP → "This computer"; gateway → "Router"; camera
-  signals → "Camera"; hostname if available; otherwise "Unknown device".
+  signals → "Camera"; otherwise "Unknown device" (hostname lookup is out of
+  g-001 scope). mDNS/SSDP discovery is optional and not implemented in g-001.
 
 ## Acceptance tests
 

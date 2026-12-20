@@ -69,7 +69,7 @@ func (s *Scanner) Scan(ctx context.Context, onProgress func(model.Progress)) (mo
 	seeds := map[string]*deviceSeed{}
 	add := func(ip, mac string, self, gateway bool) {
 		ip = strings.TrimSpace(ip)
-		if !IsLocalIPString(ip) {
+		if !IsLocalIPString(ip) || !inLocalSubnet(netInfo, ip) {
 			return
 		}
 		if existing, ok := seeds[ip]; ok {
@@ -127,8 +127,14 @@ func (s *Scanner) Scan(ctx context.Context, onProgress func(model.Progress)) (mo
 
 	emit(onProgress, 3, "Checking what's running on them…")
 	nonAIMatches := s.runProbes(ctx, devices, nonAI)
+	if err := ctx.Err(); err != nil {
+		return model.Result{}, err
+	}
 	emit(onProgress, 4, "Checking for AI servers…")
 	aiMatches := s.runProbes(ctx, devices, ai)
+	if err := ctx.Err(); err != nil {
+		return model.Result{}, err
+	}
 
 	for i := range devices {
 		byPort := map[int]model.Service{}

@@ -2,17 +2,17 @@
 
 ## Current Verified State
 
-- Stage: g-001 implemented, awaiting independent verifier before marking
-  passing. Direction locked in `DECISIONS.md` D-G-001 and `docs/VISION.md`;
-  non-technical-first interface locked in D-G-002; license AGPL-3.0 (D-G-003).
+- Stage: g-001 passing (verifier PASS 2026-12-20). Direction locked in
+  `DECISIONS.md` D-G-001 and `docs/VISION.md`; non-technical-first interface
+  locked in D-G-002; license AGPL-3.0 (D-G-003).
 - Active project: yes — Guardian is the current workspace project.
-- Current active feature: `g-001` Guided app (window shell, consent, scan
-  flow, plain-language results incl. discovery + AI/risky service detection),
-  in_progress. Spec: `docs/SPEC-g001.md`.
+- Current highest-priority unfinished feature: `g-002` Exposure audit and
+  external verification with plain-language problem cards (not started).
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  30 Go tests pass (internal/discover, internal/server), 7 python tool tests
-  pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
+  31 Go tests pass (internal/discover, internal/server; race clean), 7 python
+  tool tests pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in
+  `~/.local/bin`).
 - GitHub: local repo has remote `origin git@github.com:outlander420/guardian.git`
   (SSH auth works as outlander420); repo not created yet — `gh` is not logged
   in, so creation needs `gh auth login` or a repo created on github.com.
@@ -117,9 +117,16 @@
   tool on fixture demo (welcome → consent → scanning steps → results cards,
   details disclosure, rescan, clean console); live scan on sandbox wlan0
   (3 devices, 363ms, found FTP on 192.168.1.1:21).
-- Evidence captured: `feature_list.json` g-001 evidence (pending verifier).
+- Evidence captured: `feature_list.json` g-001 evidence.
+- Verifier: attempt 1 PASS (non-blocking notes only). Post-PASS fixes:
+  subnet-scoped neighbour probing (inLocalSubnet), ctx cancellation returns
+  error instead of partial results, SPEC aligned (LiteLLM liveliness, OpenClaw
+  18789 with docs.openclaw.ai source, hostname out of scope, mDNS/SSDP
+  optional), server timeouts, dead code removed, safe icon lookup. 31 Go tests.
 - Known risks: auto-fix/exposure not yet implemented (g-002/g-003); macOS and
-  Windows paths are unit-tested parsers only (no real OS runtime test yet);
-  UI tested in dark theme; light theme not visually checked yet.
-- Next best step: verifier review of g-001, then activate g-002 (exposure
-  audit + external verification + plain-language problem cards).
+  Windows paths are unit-tested parsers only (no real OS runtime test yet;
+  Windows gateway detection returns empty so Router naming is untested there);
+  mDNS/SSDP discovery not implemented (optional in spec); UI visually checked
+  in dark theme only; live-scan evidence is implementer-run on the sandbox LAN.
+- Next best step: activate g-002 (exposure audit + external verification +
+  plain-language problem cards).

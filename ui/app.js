@@ -123,7 +123,7 @@ function iconFor(kind) {
     unknown: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7"/><path d="M12 17h.01"/>',
   };
   // Static, hard-coded icon markup only; never API data.
-  svg.innerHTML = paths[kind] || paths.unknown;
+  svg.innerHTML = Object.hasOwn(paths, kind) ? paths[kind] : paths.unknown;
   return svg;
 }
 

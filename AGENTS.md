@@ -31,7 +31,7 @@ Run from the project root:
 
 - `cmd/guardian/` — entry point; user-facing default starts the app UI
 - `internal/server/` — local-only API + embedded UI handlers
-- `internal/discover/` — ARP/neigh, mDNS, SSDP/UPnP device discovery
+- `internal/discover/` — neighbour table parsers, service fingerprints, scan orchestration
 - `internal/audit/` — exposure checks (UPnP IGD, NAT-PMP, risky/AI services)
 - `internal/fix/` — auto-fix actions, verification, undo log
 - `internal/probe/` — external reachability probe client (signed tokens)

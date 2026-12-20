@@ -14,6 +14,7 @@ import (
 type NetInfo struct {
 	Interface string
 	LocalIP   string
+	Subnet    string // local interface address in CIDR form, e.g. 192.168.1.24/24
 	Gateway   string
 }
 
@@ -57,11 +58,29 @@ func (s SystemSelfInfo) Current() (NetInfo, error) {
 			return NetInfo{
 				Interface: iface.Name,
 				LocalIP:   ip4.String(),
+				Subnet:    ipNet.String(),
 				Gateway:   detectGateway(goos),
 			}, nil
 		}
 	}
 	return NetInfo{}, errors.New("no local network interface found")
+}
+
+// inLocalSubnet reports whether raw is inside the active interface's subnet.
+// When the subnet is unknown only the machine's own address is allowed.
+func inLocalSubnet(info NetInfo, raw string) bool {
+	if raw == info.LocalIP {
+		return true
+	}
+	if info.Subnet == "" {
+		return false
+	}
+	_, network, err := net.ParseCIDR(info.Subnet)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(raw)
+	return ip != nil && network.Contains(ip)
 }
 
 // IsLocalIP reports whether ip is a private or link-local address that is

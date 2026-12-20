@@ -91,12 +91,13 @@ func TestScannerDetectsServicesAndNamesCamera(t *testing.T) {
 		},
 	}
 	scanner := &Scanner{
-		Net: fakeSelf{info: NetInfo{Interface: "wlan0", LocalIP: "192.168.1.24", Gateway: "192.168.1.1"}},
+		Net: fakeSelf{info: NetInfo{Interface: "wlan0", LocalIP: "192.168.1.24", Subnet: "192.168.1.24/24", Gateway: "192.168.1.1"}},
 		Neighbors: fakeNeighbors{entries: []Neighbor{
 			{IP: "192.168.1.1", MAC: "a4:2b:8c:11:02:10"},
 			{IP: "192.168.1.24", MAC: "3c:22:fb:9a:44:01"},
 			{IP: "192.168.1.31", MAC: "b0:4e:26:71:aa:09"},
 			{IP: "192.168.1.40", MAC: "00:1a:79:5c:2d:11"},
+			{IP: "10.0.0.9", MAC: "aa:bb:cc:dd:ee:01"},
 		}},
 		Prober:        prober,
 		OpenClawPorts: []int{18789},
@@ -128,6 +129,37 @@ func TestScannerDetectsServicesAndNamesCamera(t *testing.T) {
 	if result.Summary.DeviceCount != 4 || result.Summary.AICount != 1 || result.Summary.RiskyCount != 2 || result.Summary.InfoCount != 0 {
 		t.Errorf("unexpected summary: %+v", result.Summary)
 	}
+	// A private address on a different subnet (e.g. a VPN neighbour) is never probed or listed.
+	for _, ip := range prober.probed {
+		if ip == "10.0.0.9" {
+			t.Fatal("neighbour outside the local subnet must not be probed")
+		}
+	}
+	for _, d := range result.Devices {
+		if d.IP == "10.0.0.9" {
+			t.Fatal("neighbour outside the local subnet must not be listed")
+		}
+	}
+}
+
+func TestInLocalSubnet(t *testing.T) {
+	info := NetInfo{LocalIP: "192.168.1.24", Subnet: "192.168.1.24/24"}
+	cases := map[string]bool{
+		"192.168.1.24":  true,
+		"192.168.1.1":   true,
+		"192.168.1.255": true,
+		"192.168.2.5":   false,
+		"10.0.0.1":      false,
+		"8.8.8.8":       false,
+	}
+	for ip, want := range cases {
+		if got := inLocalSubnet(info, ip); got != want {
+			t.Errorf("inLocalSubnet(%s) = %v, want %v", ip, got, want)
+		}
+	}
+	if inLocalSubnet(NetInfo{LocalIP: "192.168.1.24"}, "192.168.1.1") {
+		t.Error("unknown subnet must only allow the machine's own address")
+	}
 }
 
 func TestScannerBuildsPlainLanguageResult(t *testing.T) {
@@ -137,7 +169,7 @@ func TestScannerBuildsPlainLanguageResult(t *testing.T) {
 	// here we check orchestration, naming, safety and summary counts.
 	prober := &fakeProber{}
 	scanner := &Scanner{
-		Net: fakeSelf{info: NetInfo{Interface: "wlan0", LocalIP: "192.168.1.24", Gateway: "192.168.1.1"}},
+		Net: fakeSelf{info: NetInfo{Interface: "wlan0", LocalIP: "192.168.1.24", Subnet: "192.168.1.24/24", Gateway: "192.168.1.1"}},
 		Neighbors: fakeNeighbors{entries: []Neighbor{
 			{IP: "192.168.1.1", MAC: "a4:2b:8c:11:02:10"},
 			{IP: "192.168.1.24", MAC: "3c:22:fb:9a:44:01"},
@@ -195,7 +227,7 @@ func TestScannerBuildsPlainLanguageResult(t *testing.T) {
 
 func TestScannerSkipsNeighborErrors(t *testing.T) {
 	scanner := &Scanner{
-		Net:       fakeSelf{info: NetInfo{LocalIP: "192.168.1.24", Gateway: "192.168.1.1"}},
+		Net:       fakeSelf{info: NetInfo{LocalIP: "192.168.1.24", Subnet: "192.168.1.24/24", Gateway: "192.168.1.1"}},
 		Neighbors: fakeNeighbors{err: context.DeadlineExceeded},
 		Prober:    &fakeProber{},
 	}
