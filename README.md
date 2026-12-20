@@ -61,7 +61,7 @@ machine. The probe only ever checks the requester's own public address.
 - `internal/fix/` — one-click fixes, outside verification, undo history
 - `internal/watch/` — keep-watch scheduler, auto-fix, alerts
 - `internal/notify/` — ntfy / JSON webhook push notifications
-- `ui/` — embedded vanilla HTML/CSS/JS interface (Braun Functionalism; system fonts, no external assets)
+- `ui/` — embedded vanilla HTML/CSS/JS interface (Braun Functionalism; bundled Barlow fonts, no external requests)
 - `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (never shipped)
 - `docs/` — vision, specs, demo fixture

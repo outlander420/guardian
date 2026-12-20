@@ -37,15 +37,19 @@ display itself.
 - `--border #DAD8CD` hairlines, `--border-strong #7F857B` control borders
   (3.05:1 on the ground, 3.63:1 on cards)
 - `--ink #1D1F1B` text, `--muted #5C6058` secondary text
-- `--accent #C9461B` (orange) primary action fill (white text 4.80:1),
+- `--accent #C9461B` (orange) solid primary action fill (white text 4.80:1;
+  hover uses `--accent-strong` 6.36:1),
   `--accent-strong #A93A15` small orange text (6.09:1 on cards),
   `--accent-soft #F8E8DF` problem tint
 - `--green #4E6B46` lamp, `--green-text #3F5A38` (6.49:1 on `--green-soft`),
   `--green-soft #E7EEE2` clear tint
-- `--screen #1E2320` to `--screen-2 #262C28` graphite display,
-  `--screen-ink #F3F2E4` (14.15:1), `--screen-muted #A6ADA3` (6.93:1),
-  `--screen-orange #FF7A45` (6.17:1), `--screen-green #9CCB8F` (8.62:1),
-  `--screen-line #3A413C`
+- `--screen #1E2320` (display bottom) and `--screen-2 #272D29` (display top)
+  form the graphite display gradient. On `--screen` / worst-case top stop
+  `--screen-2`: `--screen-ink #F3F2E4` 14.15:1 / 12.47:1,
+  `--screen-muted #A6ADA3` 6.93:1 / 6.11:1, `--screen-orange #FF7A45`
+  6.17:1 / 5.44:1, `--screen-green #9CCB8F` 8.62:1 / 7.60:1;
+  `--screen-line #3A413C`; the on-display key border is `#727E77`
+  (3.32:1 on `--screen-2`, 3.77:1 on `--screen`; hover `#8A9690` 5.20:1)
 - `--focus #185579` on pale surfaces; `--screen-ink` inside the display
 
 All text pairs meet WCAG AA; control borders and focus rings meet 3:1 on the
@@ -84,10 +88,11 @@ step with a five-segment strip; errors show "!".
   label, title, verification line with lamp, why, Fix it for me (orange) /
   Show me how (outline) buttons, error box, ruled steps well, technical
   details disclosure.
-- Buttons: 10px radius, 42px height (50px large), orange primary with top
-  highlight and soft orange shadow, neutral surface secondary, dark "on
-  display" key for Check again. Checkbox is custom-drawn with a real native
-  input; the watch switch is a native checkbox styled as a tactile toggle.
+- Buttons: 10px radius, 44px minimum height (50px large), solid orange
+  primary with top highlight and soft orange shadow (hover darkens to
+  `--accent-strong`), neutral surface secondary, dark "on display" key for
+  Check again with a visible `#727E77` border. Checkbox and watch switch are
+  custom-drawn around real native inputs with 44px-tall hit areas.
 - Tags are compact outlined labels; logs use hairline rows with lamps and
   aligned time text.
 

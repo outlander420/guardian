@@ -5,8 +5,7 @@ Status: active (g-004). Builds on g-001..g-003. Interface: Braun Functionalism
 
 ## User flow additions
 
-1. Results screen gains a **Keep watching** block (index 03) with a tactile
-   switch ("Watch this network"), a status line and a short note:
+1. Results screen gains a **Keep watching** panel with a tactile switch ("Watch this network"), a status line and a short note:
    - off: "Not watching." (plus "Last check HH:MM." after any check)
    - on: "Watching every N minutes. Last check HH:MM. Next check HH:MM."
    - toggling calls `POST /api/watch/start` or `POST /api/watch/stop`
@@ -22,8 +21,7 @@ Status: active (g-004). Builds on g-001..g-003. Interface: Braun Functionalism
    - An exposure that disappeared since the last check: alert "No longer open"
      (tone success).
    - A failed scan: alert "Check did not finish" (tone danger).
-3. **Alerts** block (index 04, hidden while empty) lists notifications newest
-   first: lamp (green success, orange warning/danger, grey info), title,
+3. **Alerts** panel (hidden while empty) lists notifications newest first: lamp (green success, orange warning/danger, grey info), title,
    message and local time.
 4. The UI polls `GET /api/watch` every 4 seconds; when `last_checked` changes
    it refreshes `/api/last` and `/api/history` and re-renders, so the reading,

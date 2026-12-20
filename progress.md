@@ -333,3 +333,21 @@
 - Known risks: unchanged (real ntfy/router/worker untested; mobile CSS-only;
   browser checks implementer-run).
 - Next best step: g-005 native packaging + installers.
+
+### Session 009 — 2026-12-20 — UI v4 verifier fixes (accessibility)
+
+- Verifier attempt 4 FAIL: primary button gradient/hover dropped white text
+  to 4.17-4.49:1; primary touch targets under 44px (btn-sm 34px, rescan 42px,
+  switch 28px, consent 20px); on-display key border #4C554F 1.82-2.16:1;
+  DESIGN.md screen tokens didn't match rendered display gradient.
+- Fixed: solid var(--accent) primary (4.80:1) with darkening hover
+  var(--accent-strong) (6.36:1); .btn and .btn-sm min-height 44px;
+  .check/.switch 44px hit rows with 44px native inputs; .btn-on-dark border
+  #727E77 (3.32:1 on --screen-2, 3.77:1 on --screen) hover #8A9690 (5.20:1);
+  .display gradient uses var(--screen-2)/var(--screen); DESIGN.md documents
+  both stops' ratios and 44px controls; README font line and SPEC-g004 labels
+  refreshed.
+- Browser recheck: start 50px, rescan/fix/show/undo/dismiss 44px, consent
+  label 44px (input 44x44), switch label 44px (input 46x44), display gradient
+  rgb(39,45,41)->rgb(30,35,32), rescan border rgb(114,126,119), fix flow and
+  watch toggle still work, console clean.
