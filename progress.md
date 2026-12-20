@@ -40,8 +40,11 @@
   + desktop notification controls, native notifier for Linux/macOS/Windows,
   auto-resume on launch. Close-to-tray and single-instance handling remain
   separate follow-ups.
-- Current highest-priority unfinished feature: `g-005e` close-to-tray +
-  single-instance handling (worker pending), then `g-006` Launch kit.
+- g-005e close-to-tray + single-instance guard: in_progress (merged
+  2026-12-21) — close-to-tray implemented for GTK/Cocoa/Win32, per-user
+  single-instance lock, SPEC-g005e/README updates. Verifier pending.
+- Current highest-priority unfinished feature: `g-005e` verifier review, then
+  `g-006` Launch kit.
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
   129 Go tests pass (cmd 2, discover 23, server 23, audit 28, probe 3, fix
@@ -566,3 +569,13 @@
   workspace AGENTS.md flagged for cleanup.
 - Next: g-005e close-to-tray + single-instance handling, then g-006 launch
   kit.
+
+### Session 023 — 2026-12-21 — g-005e close-to-tray + single-instance
+
+- Worker model deepseek-v4.1-flash implemented g-005e on worktree branch
+  g005e-tray (63cbc8f) and it was fast-forward merged into master.
+- Verification: ./init.sh exit 0; go test -race clean; fixture second launch
+  exits cleanly with 'Guardian is already running.' while first instance keeps
+  running; lock file/dir modes verified; cross-compile smoke for Windows
+  amd64/arm64 and macOS arm64.
+- Next: verifier review for g-005e, then g-006 launch kit.

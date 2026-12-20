@@ -198,6 +198,24 @@
       "notes": "Passing (verifier attempt 1 PASS, 2026-12-21). Spec: docs/SPEC-g005d.md. Close-to-tray and single-instance handling remain separate follow-ups. Next: g-006 launch kit."
     },
     {
+      "id": "g-005e",
+      "priority": 5.5,
+      "area": "desktop",
+      "title": "Close-to-tray and single-instance guard",
+      "user_visible_behavior": "Closing the Guardian window keeps the app running in the tray/menu bar and Open Guardian brings it back; starting a second Guardian prints 'Guardian is already running.' and exits cleanly instead of creating a second tray icon or server.",
+      "status": "in_progress",
+      "verification": [
+        "./init.sh",
+        "go test -race ./... -count=1",
+        "fixture-mode second launch exits cleanly and first instance keeps running"
+      ],
+      "evidence": [
+        "2026-12-21 worker (deepseek-v4.1-flash) g-005e on branch g005e-tray: internal/desktop installs close-to-tray on normal runs (GTK delete-event hides, macOS windowShouldClose hides, Windows WndProc intercepts WM_CLOSE) and focusWindow restores hidden windows; new internal/singleinstance per-user lock (Linux/macOS flock, Windows LockFileEx) at user config guardian.lock 0700/0600; cmd/guardian acquires lock before settings/server and prints 'Guardian is already running.' exit 0 when held; go.mod promotes pinned golang.org/x/sys to direct use; SPEC-g005e + README/spec updates. Unit tests for lock acquire/reject/release/idempotence/bad paths/permissions; cross-compiled pure-Go Windows amd64/arm64 and macOS arm64; Linux GTK close snippet syntax-checked.",
+        "2026-12-21 verification (worker): ./init.sh exit 0; go test -race clean; fixture second launch printed 'Guardian is already running.', exited 0, did not bind port, first instance kept running; lock file 0600/dir 0700. Local machine lacks WebKitGTK 4.1 headers, so -tags desktop build and real close-to-tray/tray clicks were not exercised locally; macOS/Windows cgo hooks statically reviewed; Linux tray requires StatusNotifierItem host; Cmd+Q still quits."
+      ],
+      "notes": "in_progress — merged into master as 63cbc8f (fast-forward from g005e-tray); verifier pending. Close-to-tray real-world interaction and tray clicks remain manual checklist items."
+    },
+    {
       "id": "g-006",
       "priority": 6,
       "area": "launch",
