@@ -8,12 +8,11 @@
   (D-G-004); interface direction in `DESIGN.md`. GitHub repo live at
   https://github.com/outlander420/guardian (master pushed).
 - Active project: yes — Guardian is the current workspace project.
-- Stage: g-001, g-002 and g-003 passing (verifier PASS 2026-12-20). Specs:
-  docs/SPEC-g001..g003.md; interface direction DESIGN.md v2 (consumer app).
-- Current active feature: `g-004` Keep watch (background guardian, plain
-  notifications, history), implemented; awaiting independent verifier. Spec:
-  docs/SPEC-g004.md; interface direction DESIGN.md (Braun Functionalism,
-  D-G-005; pinned by owner from the Interfaces collection).
+- Stage: g-001..g-004 passing (verifier PASS 2026-12-20). Specs:
+  docs/SPEC-g001..g004.md; interface direction DESIGN.md (Braun
+  Functionalism, D-G-005; pinned by owner from the Interfaces collection).
+- Current highest-priority unfinished feature: `g-005` Native desktop
+  packaging and installers (Windows/macOS/Linux) — not started.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
   Go tests pass (see latest session for counts; race clean), 7 python tool
@@ -297,5 +296,8 @@
   serializes Start/Stop including wg.Wait (w.mu stays state-only); tests
   TestStopDuringAutoFixDoesNotAlert + TestConcurrentLifecycleDoesNotHang.
   97 Go tests (watch 15), race clean.
-- Next best step: verifier attempt 3 on g-004, then mark passing and start
-  g-005 (native packaging + installers).
+- Verifier attempt 3: PASS (both lifecycle/cancellation fixes independently
+  reproduced clean; 97 Go tests, race clean; fixture L3 re-run). g-004 marked
+  passing.
+- Next best step: g-005 Native desktop packaging and installers
+  (Windows/macOS/Linux); then g-006 launch kit, g-007 Pro licensing.
