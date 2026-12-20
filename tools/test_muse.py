@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import muse
+
+
+@contextlib.contextmanager
+def _quiet_output():
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        yield
 
 
 class _StubHandler(BaseHTTPRequestHandler):
@@ -146,7 +154,8 @@ class MuseClientTest(unittest.TestCase):
                 "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "MUSE_OK"}}],
             },
         }
-        code = muse.main(["--check", "--base-url", self.base_url])
+        with _quiet_output():
+            code = muse.main(["--check", "--base-url", self.base_url])
         self.assertEqual(code, 0)
         self.assertEqual([r["path"] for r in _StubHandler.requests], ["/v1/models", "/v1/chat/completions"])
 
@@ -158,7 +167,8 @@ class MuseClientTest(unittest.TestCase):
                 "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "", "reasoning_content": ""}}],
             },
         }
-        code = muse.main(["--check", "--base-url", self.base_url])
+        with _quiet_output():
+            code = muse.main(["--check", "--base-url", self.base_url])
         self.assertEqual(code, 1)
         self.assertEqual([r["path"] for r in _StubHandler.requests], ["/v1/models", "/v1/chat/completions"])
 

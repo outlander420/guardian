@@ -43,9 +43,11 @@
     stub-server tests.
   - Go 1.27.5 installed to `~/.local/go1.27.5` (free official tarball),
     symlinked into `~/.local/bin`.
-- Verification run: `./init.sh guardian` (see evidence in workspace
-  `features.json` harness-012); `python3 tools/muse.py --check`; workspace
-  `./init.sh`.
+- Verification run: `./init.sh guardian` (7 muse tests pass); live
+  `python3 tools/muse.py --check` -> `MUSE_OK`; workspace `./init.sh` exits 0.
+  Independent verifier: attempt 1 FAIL (status/pending contradiction, missing
+  workspace-init evidence bullet, CLI test only happy path, unrelated UTF-8
+  re-encoding in features.json) -> fixed -> attempt 2 PASS (2026-12-20).
 - Known risks / unresolved:
   - Product name is a working title.
   - Auto-fix scope (UPnP/NAT-PMP first) needs router-compatibility testing on
