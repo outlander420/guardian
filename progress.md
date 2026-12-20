@@ -20,11 +20,13 @@
   documented: real tray rendering/clicks, sign-out/start-at-login cycle, tag
   release publish path, Windows arm64 GUI smoke, signed installers,
   fresh-machine checklist in README.
-- g-005a trust/correctness hardening: in_progress (verifier pending) — Host
-  allowlist (403), token-gated GET reads (401), UDP verdicts stay suspected,
-  UPnP LOCATION/redirect/RemoteHost hardening, Undo router refusal, Worker
-  4KB body cap + 60/min per-IP limit, CI actions pinned by SHA + llvm-mingw
-  checksum + ci.yml read-only permissions. Evidence in feature_list.json.
+- g-005a trust/correctness hardening: passing (verifier attempt 1 PASS,
+  2026-12-21) — Host allowlist (403), token-gated GET reads (401), UDP
+  verdicts stay suspected, UPnP LOCATION/redirect/RemoteHost hardening, Undo
+  router refusal, Worker 4KB body cap + 60/min per-IP limit, CI actions
+  pinned by SHA + llvm-mingw checksum + ci.yml read-only permissions;
+  follow-up fixes: Node 20 Worker test step in ci.yml on ubuntu-latest and
+  Fonts section in THIRD-PARTY-NOTICES.md. Evidence in feature_list.json.
 - g-005b docs/consistency sweep + third-party notices: passing (merged
   2026-12-21) — VISION/PRODUCT/README/SPEC/AGENTS refreshed, D-G-005
   superseded pointer, THIRD-PARTY-NOTICES.md added and shipped in all three
@@ -540,3 +542,18 @@
   endpoints, watch persistence/restart, desktop notification path; browser L3
   controls/persistence/keyboard/no overflow.
 - Next: verifier review for g-005a/b/c/d, then g-006 launch kit.
+
+### Session 020 — 2026-12-21 — g-005a verifier PASS + CI/font follow-ups
+
+- Independent verifier attempt 1 for g-005a: PASS; feature marked passing.
+- Follow-ups from verifier findings: ci.yml runs on ubuntu-latest with pinned
+  actions/setup-node (SHA 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce, v7) and
+  Node 20.x running `node --test probe/worker_test.js`; THIRD-PARTY-NOTICES.md
+  gains a Fonts section for Schibsted Grotesk and IBM Plex Mono (SIL OFL 1.1)
+  referencing ui/fonts/OFL-SchibstedGrotesk.txt and
+  ui/fonts/OFL-IBMPlexMono.txt; SPEC titles normalized to `# SPEC-g001` …
+  `# SPEC-g005d`.
+- Verification: ./init.sh exit 0 (gofmt/vet clean, 129 Go tests + 7 tool
+  tests); `go test -race ./... -count=1` clean; ci.yml YAML parsed. Node
+  unavailable locally, so Worker JS tests run via CI only. Session 019 was
+  already used by the g-005d merge; g-005d worktree untouched.

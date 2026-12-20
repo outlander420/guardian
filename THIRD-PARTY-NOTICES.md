@@ -4,6 +4,16 @@ Guardian is licensed under AGPL-3.0-or-later (see `LICENSE`). The desktop
 builds bundle the third-party Go modules below, each under its own license.
 Full license texts follow.
 
+## Fonts
+
+The app UI self-hosts the following fonts in `ui/fonts/`; license texts are
+included alongside them and shipped with the embedded UI.
+
+- Schibsted Grotesk (variable weight) — SIL Open Font License 1.1; see
+  `ui/fonts/OFL-SchibstedGrotesk.txt`.
+- IBM Plex Mono (400, 500, 600) — SIL Open Font License 1.1; see
+  `ui/fonts/OFL-IBMPlexMono.txt`.
+
 ## github.com/GopeedLab/webview_go
 
 - Version: v0.0.0-20261206135242-1426ed21a877

@@ -1,4 +1,4 @@
-# SPEC g-005d — Persisted watch settings and desktop notifications
+# SPEC-g005d — Persisted watch settings and desktop notifications
 
 Status: passing (g-005d). Builds on g-004 (keep watch) and g-005 (desktop).
 Interface: Braun Functionalism (`DESIGN.md`).
