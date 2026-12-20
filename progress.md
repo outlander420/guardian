@@ -35,17 +35,17 @@
   restoration, plain-language sweep, unknown-device disambiguation, all-clear
   next action, 44px tech summary, contained consent input, flexible progress
   track, capped logs; browser-verified.
-- g-005d watch/settings + native notifications: in_progress (merged
-  2026-12-21) — internal/settings persistence, /api/settings, UI cadence +
-  desktop notification controls, native notifier for Linux/macOS/Windows,
-  auto-resume on launch. Verifier pending; close-to-tray and single-instance
-  handling still separate follow-ups.
-- Current highest-priority unfinished feature: `g-005d` verifier review, then
-  `g-006` Launch kit.
+- g-005d watch/settings + native notifications: passing (verifier attempt 1
+  PASS, 2026-12-21) — internal/settings persistence, /api/settings, UI cadence
+  + desktop notification controls, native notifier for Linux/macOS/Windows,
+  auto-resume on launch. Close-to-tray and single-instance handling remain
+  separate follow-ups.
+- Current highest-priority unfinished feature: `g-005e` close-to-tray +
+  single-instance handling (worker pending), then `g-006` Launch kit.
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  111 Go tests pass (cmd 1, discover 23, server 21, audit 28, probe 3, fix
-  12, watch 15, notify 4, autostart 4), 7 python tool tests pass;
+  129 Go tests pass (cmd 2, discover 23, server 23, audit 28, probe 3, fix
+  12, watch 15, notify 8, autostart 4, settings 5), 7 python tool tests pass;
   `go test -race ./... -count=1` clean separately and in `.github/workflows/ci.yml`.
   Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
 - GitHub: https://github.com/outlander420/guardian (public, AGPL-3.0,
@@ -53,7 +53,7 @@
 - Build-time model: Muse is offline since 2026-12-20 (temporary, build-time
   only, never a runtime dependency); no current frontend work uses it.
   Client retained at `tools/muse.py` for build-time use when available.
-- Decisions: D-G-001..D-G-007; specs docs/SPEC-g001..g005.md.
+- Decisions: D-G-001..D-G-007; specs docs/SPEC-g001..g005d.md.
 
 ## Session Log
 
@@ -557,3 +557,12 @@
   tests); `go test -race ./... -count=1` clean; ci.yml YAML parsed. Node
   unavailable locally, so Worker JS tests run via CI only. Session 019 was
   already used by the g-005d merge; g-005d worktree untouched.
+
+### Session 022 — 2026-12-21 — g-005d verified PASS
+
+- Independent verifier attempt 1: PASS on g-005d. Settings endpoints,
+  persistence, watch auto-resume and desktop notifications verified; UI
+  controls and no new dependencies confirmed; stale baseline block and
+  workspace AGENTS.md flagged for cleanup.
+- Next: g-005e close-to-tray + single-instance handling, then g-006 launch
+  kit.
