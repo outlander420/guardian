@@ -13,7 +13,7 @@ webhook push, persistent history).
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
 - Interface direction: [`DESIGN.md`](DESIGN.md) (Braun Functionalism)
-- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md)
+- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
 
@@ -44,6 +44,51 @@ configured, the agent sends only the candidate port numbers and a random nonce
 to that probe service; files, device names and local addresses stay on the
 machine. The probe only ever checks the requester's own public address.
 
+## Desktop app and installers
+
+Release builds wrap the same local UI in a native OS webview window with a
+tray icon and a **Start Guardian when I sign in** option (in the Keep watching
+panel when running the desktop build).
+
+Download from [GitHub Releases](https://github.com/outlander420/guardian/releases):
+
+- **Windows**: `Guardian-Setup-<version>-windows-amd64.exe` (or `arm64`)
+- **macOS**: `Guardian-<version>-macos-arm64.dmg` (or `amd64`)
+- **Linux**: `Guardian-<version>-linux-amd64.deb` / `.rpm` / `.tar.gz` (or
+  `arm64`); needs GTK 3 and WebKitGTK 4.1 (`libgtk-3-0`,
+  `libwebkit2gtk-4.1-0` on Debian/Ubuntu; `gtk3`, `webkit2gtk4.1` on Fedora).
+
+The builds are unsigned because the project has zero budget. On macOS,
+approve Guardian once in **System Settings > Privacy & Security > Open
+Anyway**. On Windows, if SmartScreen appears choose **More info > Run
+anyway**. Verify downloads against `SHA256SUMS` on the release page.
+
+Build the desktop binary locally (needs a C compiler plus GTK 3/WebKitGTK 4.1
+on Linux, or Xcode command line tools on macOS, or MinGW gcc on Windows):
+
+```sh
+CGO_ENABLED=1 go build -tags desktop -o dist/guardian ./cmd/guardian
+./dist/guardian --fixture docs/fixtures/demo.json
+```
+
+`--smoke` opens the native window, waits for the embedded UI to load, and
+exits 0 (used by CI). Release packaging lives in `packaging/` and
+`.github/workflows/release.yml`; pushing a `v*` tag publishes all packages.
+
+### Fresh-machine smoke checklist
+
+1. Download the installer for your OS from the release page and check its
+   SHA256 against `SHA256SUMS`.
+2. Install and launch from the Start Menu / Applications / app launcher; no
+   terminal opens and no localhost URL is shown.
+3. Confirm the Guardian window loads the welcome screen and the tray/menu-bar
+   icon is present (Open Guardian, Start Guardian when I sign in, Quit
+   Guardian).
+4. With the demo fixture or a real network: scan, open Show me how, Fix it
+   for me, Undo, toggle Keep watching, and toggle Start Guardian when I sign
+   in; sign out and back in to confirm Guardian starts at login.
+5. Quit from the tray; confirm the process and tray icon are gone.
+
 ## Verify
 
 ```sh
@@ -61,7 +106,10 @@ machine. The probe only ever checks the requester's own public address.
 - `internal/fix/` — one-click fixes, outside verification, undo history
 - `internal/watch/` — keep-watch scheduler, auto-fix, alerts
 - `internal/notify/` — ntfy / JSON webhook push notifications
+- `internal/autostart/` — start-at-login entries (Linux XDG, macOS LaunchAgent, Windows HKCU Run)
+- `internal/desktop/` — native webview window + tray shell (built with `-tags desktop`)
 - `ui/` — embedded vanilla HTML/CSS/JS interface (Braun Functionalism; bundled Schibsted Grotesk + IBM Plex Mono fonts, no external requests)
+- `packaging/` — Linux nfpm/desktop entry, macOS app/DMG script, Windows NSIS installer
 - `probe/` — Cloudflare Worker source + deploy notes (free plan)
 - `tools/` — build-time tooling (never shipped)
 - `docs/` — vision, specs, demo fixture

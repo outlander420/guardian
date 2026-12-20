@@ -3,6 +3,70 @@
 Append-only decision log. Newest entry first. Format: context, decision,
 alternatives rejected, consequences, evidence.
 
+## D-G-007
+
+- Date: 2026-12-20
+- Status: Accepted
+- Context: g-005 needs a native window, tray icon and installers for Windows,
+  macOS and Linux on a zero budget, while keeping Go stdlib-first and the
+  embedded vanilla UI with no frontend build step. Upstream
+  `webview/webview_go` is stale and hard-codes the removed WebKitGTK 4.0
+  pkg-config; Wails v3 is a large new framework and its Linux default needs
+  GTK4/WebKitGTK 6.0.
+- Decision: Add two pinned dependencies for the desktop build only:
+  `github.com/GopeedLab/webview_go v0.0.0-20261206135242-1426ed21a877` (MIT,
+  maintained fork using `webkit2gtk-4.1` and exposing window events) and
+  `fyne.io/systray v1.12.2` (Apache-2.0, D-Bus tray on Linux, Cocoa on macOS,
+  native on Windows). Build behind the `desktop` Go build tag so normal
+  `go test ./...` stays cgo-free; start-at-login uses a new stdlib-only
+  `internal/autostart` package. Package with free GitHub-hosted runners
+  (`ubuntu-22.04`, `ubuntu-22.04-arm`, `macos-15`, `macos-15-intel`,
+  `windows-2025`; Windows arm64 cross-compiled with llvm-mingw), `nfpm
+  v2.49.2` for deb/rpm, NSIS for Windows, `hdiutil` + ad-hoc `codesign` for
+  macOS, and `--smoke` webview-load self-tests in CI. No paid signing.
+- Alternatives rejected: upstream `webview/webview_go` (WebKitGTK 4.0
+  removed on modern distros); Wails v2/v3 (maintenance mode or heavy new
+  framework/GTK4 requirement); Electron/Tauri (extra toolchains, large
+  binaries); AppImage (FUSE2 and host WebKitGTK dependencies); paid code
+  signing/notarization (violates zero-budget constraint; documented manual
+  approval instead).
+- Consequences: desktop binaries are built only with `-tags desktop` and
+  cgo; unsigned builds trigger Gatekeeper/SmartScreen once (documented);
+  Linux builds target glibc 2.35+ (Ubuntu 22.04 baseline) and require
+  WebKitGTK 4.1/GTK3; macOS minimum is 13.0 (Go 1.27 requirement); closing
+  the window exits the app while the tray is present.
+- Evidence: `.github/workflows/release.yml`; `internal/desktop`;
+  `internal/autostart`; `packaging/`; research report 2026-12-20 (GopeedLab
+  fork, fyne systray, runner labels and package versions); CI run to be
+  recorded in feature_list.json g-005.
+
+## D-G-006
+
+- Date: 2026-12-20
+- Status: Accepted
+- Context: D-G-005 pinned the Braun Functionalism world with an initial
+  palette/type set; the owner still found the UI AI-made and asked for
+  typography and motion work. Subframe was added as the design source of
+  truth and used to explore a split results header.
+- Decision: Keep the Braun Functionalism world but supersede D-G-005's
+  tokens and type: cool pale grey-green flat matte ground (#E7E8E2), neutral
+  panels (#F6F6F2), flat graphite reading tile (#171815), Schibsted Grotesk
+  variable + IBM Plex Mono (bundled OFL), ruled report layout, and
+  readout-style motion (clip-path reveal, one-shot scan beam per step, figure
+  roll from previous value, finding stagger, breathing watch lamp) with a
+  reduced-motion path. Results use a split header: compact readout tile beside
+  an oversized editorial verdict sentence. Hover styles are gated to
+  `@media (hover: hover)`.
+- Alternatives rejected: keeping the warm cream palette (flagged as an
+  AI-default surface); dashboard hero card with floating shadowed cards;
+  generic fade-up on every section.
+- Consequences: DESIGN.md, PRODUCT.md and ui tokens updated; contrast ratios
+  recomputed; single colour scheme retained; Subframe project
+  9c6a3254975d holds the imported tokens and exploration page.
+- Evidence: DESIGN.md; PRODUCT.md; guardian commits cf89854, 1b4bcf1;
+  Subframe project 9c6a3254975d ("Results — split readout"); verifier
+  attempt 6 PASS for v5.
+
 ## D-G-005
 
 - Date: 2026-12-20

@@ -188,7 +188,8 @@ jobs:
           if [ "${{ matrix.arch }}" = "arm64" ]; then
             curl -fsSL -o llvm-mingw.zip \
               https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
-            unzip -q llvm-mingw.zip -d /c/
+            powershell -NoProfile -Command "Expand-Archive -Path llvm-mingw.zip -DestinationPath C:\ -Force"
+            ls /c/llvm-mingw-20261215-ucrt-x86_64/bin | head -5
             echo "/c/llvm-mingw-20261215-ucrt-x86_64/bin" >> "$GITHUB_PATH"
           fi
       - name: Build desktop binary
@@ -209,15 +210,21 @@ jobs:
         if: matrix.smoke
         shell: pwsh
         run: |
+          $out = "$env:RUNNER_TEMP\smoke.out"
+          $err = "$env:RUNNER_TEMP\smoke.err"
           $p = Start-Process -FilePath "dist\guardian.exe" -ArgumentList @(
             "--smoke", "--port", "0", "--fixture", "docs/fixtures/demo.json",
             "--state-file", "$env:TEMP\guardian-state.json"
-          ) -PassThru
+          ) -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
           if (-not $p.WaitForExit(45000)) {
             $p.Kill()
+            Write-Host "--- smoke stdout ---"; Get-Content $out -ErrorAction SilentlyContinue
+            Write-Host "--- smoke stderr ---"; Get-Content $err -ErrorAction SilentlyContinue
             throw "desktop smoke timed out"
           }
           $p.Refresh()
+          Write-Host "--- smoke stdout ---"; Get-Content $out -ErrorAction SilentlyContinue
+          Write-Host "--- smoke stderr ---"; Get-Content $err -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "desktop smoke failed with exit code $($p.ExitCode)" }
       - name: Build Windows installer
         shell: bash

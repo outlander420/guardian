@@ -165,6 +165,7 @@ func runSmoke(w webview.WebView, cfg Config) error {
 	loaded := make(chan struct{}, 1)
 	failed := make(chan error, 1)
 	if err := w.Bind("guardianSmokeReady", func() {
+		log.Printf("guardian smoke: page reported ready")
 		select {
 		case loaded <- struct{}{}:
 		default:
@@ -173,6 +174,7 @@ func runSmoke(w webview.WebView, cfg Config) error {
 		return fmt.Errorf("bind smoke callback: %w", err)
 	}
 	w.SetEventHandler(func(event webview.Event) {
+		log.Printf("guardian smoke: event %s %s %s", event.Name, event.URL, event.Message)
 		if event.Name == "load-error" {
 			select {
 			case failed <- fmt.Errorf("load error %s: %s", event.URL, event.Message):
@@ -200,8 +202,10 @@ func runSmoke(w webview.WebView, cfg Config) error {
 		}
 	}()
 
+	log.Printf("guardian smoke: navigating to %s", cfg.URL)
 	w.Navigate(cfg.URL)
 	w.Run()
+	log.Printf("guardian smoke: window loop ended")
 	select {
 	case err := <-result:
 		return err
