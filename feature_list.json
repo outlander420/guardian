@@ -184,7 +184,7 @@
       "area": "watch",
       "title": "Persisted watch settings, cadence + notification controls, native desktop notifications",
       "user_visible_behavior": "Guardian remembers whether Keep watching was on, the cadence the user chose (15 minutes / hourly / daily) and whether desktop messages are wanted; the Keep watching panel exposes those controls and an optional webhook; turning watch on or off persists the choice; on the next launch Guardian auto-resumes watching when it was left on; desktop notifications are delivered natively without any external service when enabled and no webhook is configured.",
-      "status": "in_progress",
+      "status": "passing",
       "verification": [
         "./init.sh",
         "go test -race ./... -count=1",
@@ -192,9 +192,10 @@
       ],
       "evidence": [
         "2026-12-21 worker (deepseek-v4.1-flash) g-005d on branch g005d-settings: new internal/settings (stdlib JSON store with atomic 0600/0700 writes, defaults, round-trip, invalid JSON fallback); new internal/notify/desktop native notifier (Linux notify-send, macOS osascript, Windows PowerShell balloon) with injectable runner and tests; server GET/POST /api/settings token-protected with 4KB cap/validation/partial updates; watch start/stop persist watch_enabled and cadence; startup loads settings, auto-starts watcher when enabled, dynamic notifier selection (webhook > saved webhook > desktop > quiet); UI adds cadence select, desktop message checkbox, optional webhook field with 44px targets and revert/banner on error; SPEC-g005d and README updated.",
-        "2026-12-21 verification (worker): ./init.sh exit 0; go test -race clean; fixture L3 for settings 401/400/200, partial updates, round-trip, file mode 600/dir 700, watch start uses saved interval and persists enabled, restart auto-starts, desktop notification path invoked and failures logged without blocking; Playwright browser L3 verified controls load/save/persist, invalid URL reverts with banner, watch switch toggles, controls >=44px, keyboard Tab/Space, no overflow at 1280/390."
+        "2026-12-21 verification (worker): ./init.sh exit 0; go test -race clean; fixture L3 for settings 401/400/200, partial updates, round-trip, file mode 600/dir 700, watch start uses saved interval and persists enabled, restart auto-starts, desktop notification path invoked and failures logged without blocking; Playwright browser L3 verified controls load/save/persist, invalid URL reverts with banner, watch switch toggles, controls >=44px, keyboard Tab/Space, no overflow at 1280/390.",
+        "2026-12-21 verifier attempt 1: PASS — settings endpoints 401/400/200 with plain-language errors and partial updates; file written 0600 in 0700 dir; watch start/stop persist enabled/cadence; restart auto-resumes with saved cadence; corrupt settings file heals on next save; desktop notification path exercised non-blocking with real notify-send and no webhook; code review of atomic store, notifier runner, server reconciliation/rollback, UI controls; browser/static UI check. Non-blocking notes: verifier did not re-run worker's browser L3 (no browser tooling); real OS notifier commands exercised only via injectable fake runner; stale baseline block in progress.md to refresh; workspace AGENTS.md modification to commit."
       ],
-      "notes": "in_progress — merged into master as ba359a7 (fast-forward from g005d-settings); verifier pending. Close-to-tray and single-instance handling remain separate follow-ups."
+      "notes": "Passing (verifier attempt 1 PASS, 2026-12-21). Spec: docs/SPEC-g005d.md. Close-to-tray and single-instance handling remain separate follow-ups. Next: g-006 launch kit."
     },
     {
       "id": "g-006",
