@@ -77,7 +77,11 @@ Role scale:
   tracking -0.038em, balanced, max 11ch.
 - Reading figure: clamp 4.4–7rem, weight 800, line-height 0.78, tabular,
   tracking -0.04em; word variant clamp 2–3.2rem, line-height 1.02.
-- Display heading / results heading: 1.35rem, weight 600, line-height 1.2.
+- Readout caption / display heading: 1.35rem, weight 600, line-height 1.2,
+  tracking -0.018em.
+- Results verdict heading: clamp 2.4–4.25rem (mobile clamp 2.2–3.2rem),
+  weight 800, line-height 0.96, tracking -0.038em, balanced, max 14ch
+  (16ch on mobile).
 - Section titles: 1.05rem, weight 700; finding titles: 1.16rem, weight 700.
 - Lead 1.0625rem/1.6 (max 49ch), body 0.9–0.95rem, notes 0.82–0.84rem,
   data labels 0.72–0.78rem. Technical details values use Plex Mono 0.74rem.

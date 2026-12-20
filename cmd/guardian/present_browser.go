@@ -7,10 +7,9 @@ import "context"
 const desktopBuild = false
 
 type desktopOptions struct {
-	URL             string
-	Autostart       any
-	AutostartLaunch bool
-	Smoke           bool
+	URL       string
+	Autostart any
+	Smoke     bool
 }
 
 func presentDesktop(_ context.Context, _ desktopOptions) error {

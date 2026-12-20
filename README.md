@@ -4,11 +4,14 @@ An autonomous security agent for your home and small-office network: it finds
 what is exposed to the internet, fixes it, verifies the fix from outside, and
 keeps watching.
 
-**Status:** g-004 — Braun Functionalism interface, exposure verdicts (UPnP IGD
-router mappings + requester-IP-only probe), **Fix it for me** (one-click close,
-outside re-check, Undo, guided steps), and **Keep watching** (scheduled
+**Status:** g-001..g-004 passing, g-005 desktop packaging implemented and
+CI-verified — Braun Functionalism interface (split readout results header,
+Schibsted Grotesk + IBM Plex Mono), exposure verdicts (UPnP IGD router
+mappings + requester-IP-only probe), **Fix it for me** (one-click close,
+outside re-check, Undo, guided steps), **Keep watching** (scheduled
 re-checks, automatic fixes for new openings, in-app alerts, optional ntfy /
-webhook push, persistent history).
+webhook push, persistent history), and native desktop builds with tray icon,
+start-at-login and installers for Windows, macOS and Linux.
 
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
@@ -62,6 +65,12 @@ The builds are unsigned because the project has zero budget. On macOS,
 approve Guardian once in **System Settings > Privacy & Security > Open
 Anyway**. On Windows, if SmartScreen appears choose **More info > Run
 anyway**. Verify downloads against `SHA256SUMS` on the release page.
+
+If you enabled **Start Guardian when I sign in**, the per-user login entry is
+removed by the Windows uninstaller; on Linux remove
+`~/.config/autostart/guardian.desktop` and on macOS remove
+`~/Library/LaunchAgents/com.guardian.desktop.plist` (or turn the option off
+before uninstalling).
 
 Build the desktop binary locally (needs a C compiler plus GTK 3/WebKitGTK 4.1
 on Linux, or Xcode command line tools on macOS, or MinGW gcc on Windows):

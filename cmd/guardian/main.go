@@ -45,7 +45,7 @@ func run(args []string) int {
 	stateFile := fs.String("state-file", "", "where to keep the fix history (default: user config dir; fixture mode defaults to memory only)")
 	watchInterval := fs.Duration("watch-interval", 15*time.Minute, "how often keep-watch mode re-checks the network")
 	notifyURL := fs.String("notify-url", os.Getenv("GUARDIAN_NOTIFY_URL"), "optional ntfy topic or webhook URL for keep-watch notifications")
-	autostartLaunch := fs.Bool("autostart", false, "launched by the login entry (desktop builds)")
+	fs.Bool("autostart", false, "launched by the login entry (desktop builds; accepted for login entry compatibility)")
 	smoke := fs.Bool("smoke", false, "open the native window, confirm the local UI loads, and exit (desktop CI smoke)")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -155,10 +155,9 @@ func run(args []string) int {
 
 	if desktopBuild {
 		err := presentDesktop(ctx, desktopOptions{
-			URL:             url,
-			Autostart:       auto,
-			AutostartLaunch: *autostartLaunch,
-			Smoke:           *smoke,
+			URL:       url,
+			Autostart: auto,
+			Smoke:     *smoke,
 		})
 		shutdown()
 		if err != nil {

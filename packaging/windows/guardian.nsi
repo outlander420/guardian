@@ -79,6 +79,7 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\Guardian"
   Delete "$DESKTOP\Guardian.lnk"
 
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Guardian"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Guardian"
   DeleteRegKey HKCU "Software\Guardian"
 SectionEnd

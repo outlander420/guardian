@@ -99,7 +99,8 @@ dependency), MSI/MSIX, Windows arm64 GUI smoke, and installer signing.
 ## Verification
 
 - `./init.sh` (103 Go tests incl. `internal/autostart` and server desktop
-  endpoints, 7 Python tool tests, gofmt, vet, race).
+  endpoints, 7 Python tool tests, gofmt, vet); `go test -race ./... -count=1`
+  is run separately and by `.github/workflows/ci.yml`.
 - GitHub Actions run of `release.yml` (workflow_dispatch) builds all six
   targets, runs smoke on Linux/macOS/Windows x64, verifies DMG signature and
   uploads all packages; tag run publishes a GitHub Release.

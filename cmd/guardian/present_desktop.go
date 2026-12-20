@@ -12,10 +12,9 @@ import (
 const desktopBuild = true
 
 type desktopOptions struct {
-	URL             string
-	Autostart       *autostart.Manager
-	AutostartLaunch bool
-	Smoke           bool
+	URL       string
+	Autostart *autostart.Manager
+	Smoke     bool
 }
 
 func presentDesktop(ctx context.Context, opts desktopOptions) error {

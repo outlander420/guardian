@@ -2,30 +2,38 @@
 
 ## Current Verified State
 
-- Stage: g-001 and g-002 passing (verifier PASS 2026-12-20). Direction locked
-  in `DECISIONS.md` D-G-001; non-technical-first interface locked in D-G-002;
-  license AGPL-3.0 (D-G-003); probe design requester-IP-only + nonce echo
-  (D-G-004); interface direction in `DESIGN.md`. GitHub repo live at
-  https://github.com/outlander420/guardian (master pushed).
-- Active project: yes — Guardian is the current workspace project.
-- Stage: g-001..g-004 passing (verifier PASS 2026-12-20). Specs:
-  docs/SPEC-g001..g004.md; interface direction DESIGN.md (Braun Functionalism
-  in Operate mode, D-G-005; UI v5 with Schibsted Grotesk + IBM Plex Mono,
-  flat matte cool grey-green palette, ruled report layout and readout motion;
-  verifier attempt 6 PASS 2026-12-20; UI v6 split results header
-  Subframe-assisted; desktop autostart + native shell/installers CI-verified
-  pending verifier).
-- Current highest-priority unfinished feature: `g-005` Native desktop
-  packaging and installers (Windows/macOS/Linux) — not started.
+- Stage (2026-12-20): g-001..g-004 passing with verifier PASS; interface
+  direction Braun Functionalism in Operate mode per DESIGN.md (D-G-005,
+  tokens/type superseded by D-G-006): UI v5 (Schibsted Grotesk + IBM Plex
+  Mono, flat matte cool grey-green palette, ruled report layout, readout
+  motion) verified PASS (attempt 6); UI v6 split results header
+  (Subframe-assisted) implemented and browser-verified.
+- g-005 native desktop packaging/installers: implemented — internal/desktop
+  native shell (GopeedLab/webview_go + fyne.io/systray, tray menu, --smoke),
+  internal/autostart + server /api/desktop + /api/autostart + UI
+  start-at-login row, packaging for Linux (deb/rpm/tar.gz), macOS (.app +
+  dmg), Windows (NSIS per-user), release workflow matrix for Linux/macOS/
+  Windows amd64+arm64. CI run 50658649574 SUCCESS: all six targets built,
+  smoke passed on Linux amd64/arm64, macOS arm64/amd64, Windows amd64;
+  Windows arm64 PE ARM64 build-only; 10 artifacts inspected; ci.yml run
+  50659255126 SUCCESS. Status in_progress; verifier attempt 1 findings fixed
+  (progress state, DESIGN typography role, SPEC race wording, NSIS autostart
+  cleanup, dead --autostart wiring, README status/cleanup note), awaiting
+  re-verification.
+- Current highest-priority unfinished feature: `g-005` — verifier re-check,
+  then mark passing.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  Go tests pass (see latest session for counts; race clean), 7 python tool
-  tests pass. Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
-- GitHub: repo live at https://github.com/outlander420/guardian (public,
-  AGPL-3.0, master pushed).
-- Build-time model: Muse at `http://192.168.224.245:8080/v1`, model
-  `muse-glimmer-1.5-30b-uncensored` (temporary, build-time only). Client:
-  `tools/muse.py`; smoke: `python3 tools/muse.py --check`.
+  103 Go tests pass (cmd 1, discover 23, server 19, audit 24, probe 3, fix
+  10, watch 15, notify 4, autostart 4), 7 python tool tests pass;
+  `go test -race ./... -count=1` clean separately and in `.github/workflows/ci.yml`.
+  Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
+- GitHub: https://github.com/outlander420/guardian (public, AGPL-3.0,
+  master pushed).
+- Build-time model: Muse is offline since 2026-12-20 (temporary, build-time
+  only, never a runtime dependency); no current frontend work uses it.
+  Client retained at `tools/muse.py` for build-time use when available.
+- Decisions: D-G-001..D-G-007; specs docs/SPEC-g001..g005.md.
 
 ## Session Log
 
@@ -438,3 +446,15 @@
 - Local: 103 Go tests + 7 tool tests, race/vet/gofmt clean, ./init.sh exit 0.
 - Next: independent verifier for g-005 + UI v6; fix anything flagged; mark
   g-005 passing; then owner review / g-006 launch kit.
+
+### Session 015 — 2026-12-20 — g-005 verifier attempt 1 fixes
+
+- Verifier attempt 1 FAIL findings fixed: refreshed Current Verified State
+  (this block); DESIGN.md adds the results verdict heading role and clarifies
+  readout caption/display heading; SPEC-g005 moves race out of ./init.sh
+  into separate/ci.yml wording; NSIS uninstaller now deletes the HKCU Run
+  Guardian value; README documents Linux/macOS per-user autostart cleanup and
+  updates the status line; removed unused AutostartLaunch field wiring (flag
+  still accepted for login entry compatibility).
+- Re-running baseline + release workflow after NSIS/code changes; verifier
+  re-check pending.
