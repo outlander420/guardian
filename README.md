@@ -18,7 +18,7 @@ Release exists yet).
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
 - Interface direction: [`DESIGN.md`](DESIGN.md) (Braun Functionalism)
-- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md), [`docs/SPEC-g005d.md`](docs/SPEC-g005d.md)
+- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md), [`docs/SPEC-g005d.md`](docs/SPEC-g005d.md), [`docs/SPEC-g005e.md`](docs/SPEC-g005e.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
 
@@ -61,6 +61,15 @@ machine. The probe only ever checks the requester's own public address.
 Release builds wrap the same local UI in a native OS webview window with a
 tray icon and a **Start Guardian when I sign in** option (in the Keep watching
 panel when running the desktop build).
+
+Closing the native window hides Guardian to the tray/menu bar so it keeps
+watching; **Open Guardian** brings the window back and **Quit Guardian** stops
+it. A second launch prints `Guardian is already running.` and exits without
+starting another server or tray icon. Closing to tray uses each OS's native
+window hook (GTK on Linux, `NSWindow` on macOS, Win32 on Windows), so it works
+on all three; on Linux the tray needs a desktop with StatusNotifierItem
+support (GNOME needs an extension), and close/tray clicks stay on the manual
+checklist below because headless CI only checks that the UI loads.
 
 The packaging pipeline in `.github/workflows/release.yml` builds and
 CI-verifies packages for all six targets: Windows amd64/arm64, macOS

@@ -34,8 +34,8 @@ type Config struct {
 	Smoke     bool
 }
 
-// Run opens the native window and blocks until the window closes or the
-// user quits from the tray.
+// Run opens the native window and blocks until the user quits from the tray.
+// Closing the window hides it to the tray; Open Guardian brings it back.
 func Run(ctx context.Context, cfg Config) error {
 	runtime.LockOSThread()
 
@@ -54,6 +54,10 @@ func Run(ctx context.Context, cfg Config) error {
 
 	if cfg.Smoke {
 		return runSmoke(w, cfg)
+	}
+
+	if !installCloseToTray(w.Window()) {
+		log.Printf("guardian: close-to-tray is not available on %s; closing the window will exit", runtime.GOOS)
 	}
 
 	loadFailed := make(chan error, 1)

@@ -27,6 +27,7 @@ import (
 	"guardian/internal/probe"
 	"guardian/internal/server"
 	"guardian/internal/settings"
+	"guardian/internal/singleinstance"
 	"guardian/internal/watch"
 )
 
@@ -55,6 +56,13 @@ func run(args []string) int {
 	if *showVersion {
 		fmt.Println("guardian", version)
 		return 0
+	}
+	lock, done, code := acquireInstanceLock()
+	if done {
+		return code
+	}
+	if lock != nil {
+		defer lock.Release()
 	}
 	visited := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
@@ -216,6 +224,27 @@ func run(args []string) int {
 		}
 		return 0
 	}
+}
+
+// acquireInstanceLock stops a second Guardian process before it creates a
+// tray icon or server. On success the lock stays held until process exit;
+// done=true with the exit code means startup should stop.
+func acquireInstanceLock() (*singleinstance.Lock, bool, int) {
+	path, err := singleinstance.DefaultPath()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "guardian: single-instance check unavailable: %v\n", err)
+		return nil, false, 0
+	}
+	lock, err := singleinstance.Acquire(path)
+	if errors.Is(err, singleinstance.ErrAlreadyRunning) {
+		fmt.Println(singleinstance.Message)
+		return nil, true, 0
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "guardian: single-instance check unavailable: %v\n", err)
+		return nil, false, 0
+	}
+	return lock, false, 0
 }
 
 // loadSettings opens the persisted settings file, falling back to in-memory

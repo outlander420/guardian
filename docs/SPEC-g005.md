@@ -28,8 +28,9 @@ terminal, no visible localhost URL, and no account.
 - Tray menu: **Open Guardian** (focuses the window), **Start Guardian when I
   sign in** (checkable, syncs `internal/autostart`), **Quit Guardian**. The
   tray is initialized with the app icon (`tray.png`/`tray-template.png` on
-  macOS, `tray.ico` on Windows). Closing the window exits the app; the tray
-  is present while it runs.
+  macOS, `tray.ico` on Windows). Closing the window hides it to the tray so
+  Guardian keeps running; Quit Guardian exits (close-to-tray and the
+  single-instance guard are specified in `docs/SPEC-g005e.md`).
 - `--autostart` is accepted by the login entry; `--smoke` is the CI
   self-test: it binds a JS callback, waits for the real page `load` event in
   the webview, fails on native `load-error` or a 20s timeout, and exits 0
