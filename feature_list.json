@@ -217,6 +217,24 @@
       "notes": "Passing (verifier attempt 1 PASS, 2026-12-21). Spec: docs/SPEC-g005e.md; D-G-008 records direct x/sys/windows use. Next: g-006 launch kit."
     },
     {
+      "id": "g-006a",
+      "priority": 6.1,
+      "area": "launch",
+      "title": "Launch kit part 1: honest free/Pro boundary, landing page, user-test kit",
+      "user_visible_behavior": "A public landing page explains in plain words what Guardian does and does not do, how to install it per OS, what the unsigned-build approval means, and that Keep watching/notifications/the outside check are free; the repo carries a 10-participant user-test script and fillable notes so real user testing can start as soon as installs exist.",
+      "status": "passing",
+      "verification": [
+        "./init.sh",
+        "HTML/CSS/SVG sanity checks",
+        "GitHub Actions workflow YAML parse"
+      ],
+      "evidence": [
+        "2026-12-21 worker (deepseek-v4.1-flash) g-006a on branch g006a-kit: DECISIONS D-G-009 records Keep watching/notifications/outside probe free forever with Pro later adding value without removing shipped features; docs/VISION.md Who pays and open-core risk aligned; README gains landing/demo/user-test links and honest Free and Pro section; site/index.html + site/style.css implement a responsive, accessible Braun Functionalism landing page with what it does/does not do, privacy/safety, per-OS install and unsigned approval steps, no-release-published-yet notice, free/Pro section and reduced-motion CSS demo; site/assets/demo.svg placeholder plus self-hosted fonts; .github/workflows/pages.yml deploys site/ on push to master with SHA-pinned actions and minimal permissions; docs/USER-TEST-SCRIPT.md + docs/USER-TEST-NOTES.md provide a 10-participant script and blank fillable template; docs/DEMO.md gives a 30-second demo script.",
+        "2026-12-21 verification (worker): ./init.sh exit 0; HTML/SVG/CSS check script PASS (balanced tags, unique IDs, valid anchors, local assets/fonts exist, alt text, CSS braces, HTML classes in CSS, demo.svg valid XML); pages.yml parsed with PyYAML and all four uses pinned to 40-char SHAs; 10 participant slots confirmed; no terminal commands in launch material; no new runtime dependencies."
+      ],
+      "notes": "Passing (merged into master as cdf0bf5, fast-forward from g006a-kit). Real user tests remain a separate manual step; GitHub Pages deployment and first tag release still to be exercised."
+    },
+    {
       "id": "g-006",
       "priority": 6,
       "area": "launch",

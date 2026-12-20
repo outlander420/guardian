@@ -44,8 +44,12 @@
   PASS, 2026-12-21) — close-to-tray implemented for GTK/Cocoa/Win32, per-user
   single-instance lock, SPEC-g005e/README updates; D-G-008 records direct
   x/sys/windows use.
-- Current highest-priority unfinished feature: `g-006` Launch kit (landing
-  page, demo, releases, 10 non-technical user tests) — not started.
+- g-006a launch kit part 1: passing (merged 2026-12-21) — landing page,
+  honest free/Pro boundary (D-G-009), 10-participant user-test script/notes
+  template, Pages workflow, demo script. Real user tests and first tag release
+  still pending.
+- Current highest-priority unfinished feature: exercise the tagged release
+  publish path (v0.1.0), then real user tests (g-006b).
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
   129 Go tests pass (cmd 2, discover 23, server 23, audit 28, probe 3, fix
@@ -587,3 +591,12 @@
   stale-lock recovery, fail-open behavior and webview Quit interplay all
   verified; close-to-tray remains manual-only on real hardware.
 - Next: g-006 launch kit.
+
+### Session 025 — 2026-12-21 — g-006a launch kit part 1
+
+- Worker model deepseek-v4.1-flash implemented g-006a on worktree branch
+  g006a-kit (cdf0bf5) and it was fast-forward merged into master.
+- Verification: ./init.sh exit 0; HTML/CSS/SVG sanity PASS; pages.yml parsed
+  with SHA-pinned actions; 10 participant slots; no new runtime deps.
+- Next: exercise the tagged release publish path, then real user tests
+  (g-006b).
