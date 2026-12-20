@@ -33,9 +33,13 @@
   restoration, plain-language sweep, unknown-device disambiguation, all-clear
   next action, 44px tech summary, contained consent input, flexible progress
   track, capped logs; browser-verified.
-- Current highest-priority unfinished feature: `g-005a` hardening (verifier
-  pending), then `g-005d` watch/settings/background slice, then `g-006`
-  Launch kit.
+- g-005d watch/settings + native notifications: in_progress (merged
+  2026-12-21) — internal/settings persistence, /api/settings, UI cadence +
+  desktop notification controls, native notifier for Linux/macOS/Windows,
+  auto-resume on launch. Verifier pending; close-to-tray and single-instance
+  handling still separate follow-ups.
+- Current highest-priority unfinished feature: `g-005d` verifier review, then
+  `g-006` Launch kit.
 - Current blocker: none.
 - Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
   111 Go tests pass (cmd 1, discover 23, server 21, audit 28, probe 3, fix
@@ -527,3 +531,12 @@
 - Next: verifier review for g-005a/b/c, then g-005d watch/settings/background
   slice (persist watch state, UI interval/notification settings, close-to-tray,
   native OS notifications), then g-006 launch kit.
+
+### Session 019 — 2026-12-21 — g-005d watch/settings + native notifications
+
+- Worker model deepseek-v4.1-flash implemented g-005d on worktree branch
+  g005d-settings (ba359a7) and it was fast-forward merged into master.
+- Verification: ./init.sh exit 0; go test -race clean; fixture L3 for settings
+  endpoints, watch persistence/restart, desktop notification path; browser L3
+  controls/persistence/keyboard/no overflow.
+- Next: verifier review for g-005a/b/c/d, then g-006 launch kit.
