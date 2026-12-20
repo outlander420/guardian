@@ -19,7 +19,7 @@
   50659255126 SUCCESS. Status in_progress; verifier attempt 1 findings fixed
   (progress state, DESIGN typography role, SPEC race wording, NSIS autostart
   cleanup, dead --autostart wiring, README status/cleanup note), awaiting
-  re-verification.
+  re-verification (run 50661592059 SUCCESS).
 - Current highest-priority unfinished feature: `g-005` — verifier re-check,
   then mark passing.
 - Current blocker: none.
@@ -456,5 +456,7 @@
   Guardian value; README documents Linux/macOS per-user autostart cleanup and
   updates the status line; removed unused AutostartLaunch field wiring (flag
   still accepted for login entry compatibility).
-- Re-running baseline + release workflow after NSIS/code changes; verifier
-  re-check pending.
+- Re-verification: baseline ./init.sh exit 0; release workflow run
+  50661592059 SUCCESS on HEAD a6cfb73 (all six targets, smoke on Linux/macOS/
+  Windows x64, NSIS rebuild with HKCU Run cleanup); ci.yml run 50660694834
+  SUCCESS. Verifier re-check pending.
