@@ -10,8 +10,9 @@
 - Active project: yes — Guardian is the current workspace project.
 - Stage: g-001..g-004 passing (verifier PASS 2026-12-20). Specs:
   docs/SPEC-g001..g004.md; interface direction DESIGN.md (Braun Functionalism
-  in Operate mode, D-G-005; UI v4 with Barlow type and reading display,
-  verifier attempt 5 PASS 2026-12-20).
+  in Operate mode, D-G-005; UI v5 with Schibsted Grotesk + IBM Plex Mono,
+  flat matte cool grey-green palette, ruled report layout and readout motion;
+  verifier attempt 6 PASS 2026-12-20).
 - Current highest-priority unfinished feature: `g-005` Native desktop
   packaging and installers (Windows/macOS/Linux) — not started.
 - Current blocker: none.
@@ -378,3 +379,16 @@
   all-clear/alerts console clean; impeccable detect: type [] and only
   cramped-padding heuristic warnings left.
 - Next: verifier attempt 6, then g-005 after owner acceptance.
+
+### Session 012 — 2026-12-20 — UI v5 verified PASS
+
+- Independent verifier attempt 6: PASS. Typography (Schibsted Grotesk
+  variable + IBM Plex Mono, old Barlow gone), flat matte palette/layout,
+  readout motion + reduced-motion path, desktop 1280x900 and mobile 390x844
+  L3, detector (type [], only cramped-padding heuristics), contrast ratios,
+  97 Go + 7 tool tests, race/vet/gofmt, docs/repo all pass.
+- Non-blocking notes left as-is: --screen-2 documented but unused, heading
+  programmatic focus has no visible outline (controls keep rings), unused
+  plex-mono-600, detector padding heuristics.
+- Next: owner review of UI v5; on acceptance start g-005 native packaging +
+  installers.
