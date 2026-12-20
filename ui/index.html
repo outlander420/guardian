@@ -159,6 +159,25 @@
           </label>
           <p id="watch-status" class="watch-status" aria-live="polite">Not watching.</p>
           <p class="watch-note">Guardian checks again on a schedule and closes new openings automatically where it can.</p>
+          <div class="watch-settings">
+            <label class="field" for="watch-cadence">
+              <span class="field-label">How often</span>
+              <select id="watch-cadence" class="select-input">
+                <option value="900">Every 15 minutes</option>
+                <option value="3600">Every hour</option>
+                <option value="86400">Daily</option>
+              </select>
+            </label>
+            <label class="check watch-check" for="desktop-notify-toggle">
+              <input type="checkbox" id="desktop-notify-toggle">
+              <span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+              <span>Send me a message when something changes</span>
+            </label>
+            <label class="field" for="notify-url-input">
+              <span class="field-label">Send to my own service (optional)</span>
+              <input type="url" id="notify-url-input" class="text-input" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/hook">
+            </label>
+          </div>
           <label class="check autostart-row" id="autostart-row" for="autostart-toggle" hidden>
             <input type="checkbox" id="autostart-toggle">
             <span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>

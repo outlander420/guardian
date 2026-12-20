@@ -32,6 +32,8 @@ let historyActions = [];
 let watchStatus = { running: false, interval_seconds: 900, auto_fix: true, checks: 0, notifications: [] };
 let banner = null;
 let desktopState = { desktop: false, autostart_available: false, autostart_enabled: false };
+let settingsState = { watch_enabled: false, watch_interval_seconds: 900, desktop_notifications: false, notify_url: "" };
+let settingsBusy = false;
 let autostartBusy = false;
 let pendingFix = new Set();
 let pendingUndo = new Set();
@@ -102,6 +104,14 @@ function formatTime(iso) {
 
 function intervalText(seconds) {
   const sec = Number(seconds) || 0;
+  if (sec >= 86400 && sec % 86400 === 0) {
+    const days = sec / 86400;
+    return `${days} ${plural(days, "day", "days")}`;
+  }
+  if (sec >= 3600 && sec % 3600 === 0) {
+    const hours = sec / 3600;
+    return `${hours} ${plural(hours, "hour", "hours")}`;
+  }
   if (sec >= 60 && sec % 60 === 0) {
     const mins = sec / 60;
     return `${mins} ${plural(mins, "minute", "minutes")}`;
@@ -600,6 +610,61 @@ async function toggleAutostart(enabled) {
   renderBanner();
 }
 
+/* ---------- Watch settings ---------- */
+
+function renderSettings() {
+  const cadence = $("watch-cadence");
+  if (cadence) {
+    const seconds = Number(settingsState.watch_interval_seconds) || 900;
+    const value = String(seconds);
+    const dynamic = cadence.querySelector('option[data-dynamic="true"]');
+    const hasFixed = Array.from(cadence.options).some((opt) => opt.dataset.dynamic !== "true" && opt.value === value);
+    if (hasFixed) {
+      if (dynamic) dynamic.remove();
+    } else if (!dynamic || dynamic.value !== value) {
+      if (dynamic) dynamic.remove();
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.dataset.dynamic = "true";
+      opt.textContent = `Every ${intervalText(seconds)}`;
+      cadence.appendChild(opt);
+    }
+    cadence.value = value;
+    cadence.disabled = settingsBusy;
+  }
+  const desktopToggle = $("desktop-notify-toggle");
+  if (desktopToggle) {
+    desktopToggle.checked = Boolean(settingsState.desktop_notifications);
+    desktopToggle.disabled = settingsBusy;
+  }
+  const notifyInput = $("notify-url-input");
+  if (notifyInput) {
+    notifyInput.value = settingsState.notify_url || "";
+    notifyInput.disabled = settingsBusy;
+  }
+}
+
+async function saveSettings(patch) {
+  if (settingsBusy) return false;
+  settingsBusy = true;
+  const before = Object.assign({}, settingsState);
+  settingsState = Object.assign({}, settingsState, patch);
+  let ok = false;
+  try {
+    const data = await api("/api/settings", { method: "POST", body: JSON.stringify(patch) });
+    if (data && typeof data === "object") settingsState = Object.assign({}, before, data);
+    banner = null;
+    ok = true;
+  } catch (err) {
+    settingsState = before;
+    banner = { tone: "error", text: err.message };
+  }
+  settingsBusy = false;
+  renderBanner();
+  renderSettings();
+  return ok;
+}
+
 /* ---------- Watch mode + alerts ---------- */
 
 function renderWatch() {
@@ -1011,6 +1076,28 @@ $("retry-btn").addEventListener("click", startScan);
 $("watch-toggle").addEventListener("change", (event) => {
   toggleWatch(event.target.checked);
 });
+$("watch-cadence").addEventListener("change", async (event) => {
+  const seconds = Number(event.target.value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return;
+  const ok = await saveSettings({ watch_interval_seconds: Math.round(seconds) });
+  if (ok && watchStatus.running) {
+    await loadWatch();
+    renderWatch();
+    renderAlerts();
+  }
+});
+$("desktop-notify-toggle").addEventListener("change", (event) => {
+  saveSettings({ desktop_notifications: event.target.checked });
+});
+$("notify-url-input").addEventListener("change", (event) => {
+  saveSettings({ notify_url: event.target.value.trim() });
+});
+$("notify-url-input").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    event.target.blur();
+  }
+});
 $("autostart-toggle").addEventListener("change", (event) => {
   toggleAutostart(event.target.checked);
 });
@@ -1020,11 +1107,12 @@ setStepState(1);
 
 (async function loadInitial() {
   try {
-    const [last, hist, watch, desktop] = await Promise.all([
+    const [last, hist, watch, desktop, settingsData] = await Promise.all([
       api("/api/last").catch(() => null),
       api("/api/history").catch(() => ({ actions: [] })),
       api("/api/watch").catch(() => null),
       api("/api/desktop").catch(() => null),
+      api("/api/settings").catch(() => null),
     ]);
     historyActions = hist && Array.isArray(hist.actions) ? hist.actions : [];
     if (watch && typeof watch === "object") {
@@ -1035,6 +1123,10 @@ setStepState(1);
       desktopState = Object.assign({}, desktopState, desktop);
       renderDesktop();
     }
+    if (settingsData && typeof settingsData === "object") {
+      settingsState = Object.assign({}, settingsState, settingsData);
+    }
+    renderSettings();
     if (last && (last.summary || last.devices)) {
       currentResult = last;
       renderAll();

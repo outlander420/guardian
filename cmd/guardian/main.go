@@ -26,6 +26,7 @@ import (
 	"guardian/internal/notify"
 	"guardian/internal/probe"
 	"guardian/internal/server"
+	"guardian/internal/settings"
 	"guardian/internal/watch"
 )
 
@@ -54,6 +55,24 @@ func run(args []string) int {
 	if *showVersion {
 		fmt.Println("guardian", version)
 		return 0
+	}
+	visited := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+
+	settingsMgr := loadSettings()
+	flagIntervalSet := visited["watch-interval"] && *watchInterval > 0
+	if flagIntervalSet {
+		if seconds := int((*watchInterval + time.Second - 1) / time.Second); seconds >= 1 {
+			if _, err := settingsMgr.Update(func(s *settings.Settings) {
+				s.WatchIntervalSeconds = seconds
+			}); err != nil {
+				fmt.Fprintf(os.Stderr, "guardian: could not save settings: %v\n", err)
+			}
+		}
+	}
+	effectiveInterval := time.Duration(settingsMgr.Get().WatchIntervalSeconds) * time.Second
+	if flagIntervalSet {
+		effectiveInterval = *watchInterval
 	}
 
 	var scanner server.Scanner
@@ -98,20 +117,28 @@ func run(args []string) int {
 		fixer = &fix.Manager{Gateways: findGateways, Probe: fixProber, Store: store}
 	}
 
-	var notifier watch.Notifier
-	if strings.TrimSpace(*notifyURL) != "" {
-		notifier = &notify.Webhook{URL: *notifyURL}
+	notifier := &settingsNotifier{
+		settings:    settingsMgr,
+		overrideURL: strings.TrimSpace(*notifyURL),
+		desktop:     &notify.Desktop{},
 	}
 	watcher := watch.New(watch.Config{
 		Scanner:  scanner,
 		Fixer:    fixer,
 		Notifier: notifier,
-		Interval: *watchInterval,
+		Interval: effectiveInterval,
 		AutoFix:  true,
 	})
 
 	token := server.RandomToken()
-	cfg := server.Config{Version: version, Token: token, Scanner: scanner, Fixer: fixer, Watcher: watcher}
+	cfg := server.Config{
+		Version:  version,
+		Token:    token,
+		Scanner:  scanner,
+		Fixer:    fixer,
+		Watcher:  watcher,
+		Settings: settingsMgr,
+	}
 	var auto *autostart.Manager
 	if desktopBuild {
 		if manager, err := autostart.New(); err == nil {
@@ -146,6 +173,12 @@ func run(args []string) int {
 	go func() {
 		errCh <- httpServer.Serve(ln)
 	}()
+	defer watcher.Stop()
+	if settingsMgr.Get().WatchEnabled {
+		if err := srv.StartWatch(context.Background(), effectiveInterval, true); err != nil {
+			fmt.Fprintf(os.Stderr, "guardian: could not start keep watching: %v\n", err)
+		}
+	}
 
 	shutdown := func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -183,6 +216,49 @@ func run(args []string) int {
 		}
 		return 0
 	}
+}
+
+// loadSettings opens the persisted settings file, falling back to in-memory
+// defaults when the config directory or file cannot be read.
+func loadSettings() *settings.Manager {
+	path, err := settings.ResolvePath("")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "guardian: settings will not be saved: %v\n", err)
+		return settings.NewMemoryManager()
+	}
+	mgr, err := settings.NewManager(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "guardian: could not read settings, using defaults: %v\n", err)
+		return settings.NewMemoryManager()
+	}
+	return mgr
+}
+
+// settingsNotifier picks a delivery path per alert from the live settings. An
+// explicit CLI/env webhook wins, then the saved webhook URL, then native
+// desktop notifications when enabled.
+type settingsNotifier struct {
+	settings    *settings.Manager
+	overrideURL string
+	desktop     *notify.Desktop
+}
+
+func (n *settingsNotifier) Notify(ctx context.Context, note model.Notification) error {
+	if n == nil || n.settings == nil {
+		return nil
+	}
+	current := n.settings.Get()
+	target := strings.TrimSpace(n.overrideURL)
+	if target == "" {
+		target = strings.TrimSpace(current.NotifyURL)
+	}
+	if target != "" {
+		return (&notify.Webhook{URL: target}).Notify(ctx, note)
+	}
+	if current.DesktopNotifications && n.desktop != nil {
+		return n.desktop.Notify(ctx, note)
+	}
+	return nil
 }
 
 // historyStore opens the persisted fix history, falling back to memory when

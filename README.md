@@ -18,7 +18,7 @@ Release exists yet).
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
 - Interface direction: [`DESIGN.md`](DESIGN.md) (Braun Functionalism)
-- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md)
+- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md), [`docs/SPEC-g005d.md`](docs/SPEC-g005d.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
 
@@ -42,6 +42,13 @@ the outside check), `--state-file path` (fix history file; default user config
 dir; fixture mode keeps history in memory unless given), `--watch-interval 15m`
 (keep-watch cadence), `--notify-url URL` (ntfy topic or JSON webhook; or
 `GUARDIAN_NOTIFY_URL`).
+
+The Keep watching panel remembers your choices in the config folder next to
+the fix history (`<config dir>/guardian/settings.json`): how often to check
+(every 15 minutes, every hour or daily), whether to send a desktop message when
+something changes, and an optional webhook URL (`--notify-url` or
+`GUARDIAN_NOTIFY_URL` still override it). Turning watching on or off is saved
+too, so Guardian resumes watching on the next launch.
 
 The app is local-only: the UI and API are bound to `127.0.0.1` and the API
 requires a per-session token embedded in the page. If a probe URL is
@@ -122,7 +129,8 @@ packages once that release path has been exercised.
 - `internal/model/` — shared JSON contract
 - `internal/fix/` — one-click fixes, outside verification, undo history
 - `internal/watch/` — keep-watch scheduler, auto-fix, alerts
-- `internal/notify/` — ntfy / JSON webhook push notifications
+- `internal/notify/` — ntfy / JSON webhook push notifications and native desktop notifications
+- `internal/settings/` — persisted keep-watch settings (cadence, desktop messages, webhook URL)
 - `internal/autostart/` — start-at-login entries (Linux XDG, macOS LaunchAgent, Windows HKCU Run)
 - `internal/desktop/` — native webview window + tray shell (built with `-tags desktop`)
 - `ui/` — embedded vanilla HTML/CSS/JS interface (Braun Functionalism; bundled Schibsted Grotesk + IBM Plex Mono fonts, no external requests)

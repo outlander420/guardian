@@ -1,6 +1,17 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"guardian/internal/model"
+	"guardian/internal/notify"
+	"guardian/internal/settings"
+)
 
 func TestParsePorts(t *testing.T) {
 	cases := []struct {
@@ -24,5 +35,84 @@ func TestParsePorts(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+func TestSettingsNotifierSelection(t *testing.T) {
+	hits := 0
+	gotTitle := ""
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		var payload map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		gotTitle, _ = payload["title"].(string)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer hook.Close()
+
+	desktopCalls := make(chan string, 4)
+	desktop := &notify.Desktop{
+		GOOS: "linux",
+		Run: func(ctx context.Context, name string, args ...string) error {
+			desktopCalls <- name
+			return nil
+		},
+	}
+	mgr := settings.NewMemoryManager()
+	n := &settingsNotifier{settings: mgr, desktop: desktop}
+	note := model.Notification{Title: "Alert", Message: "Something changed.", Tone: "danger", At: time.Now()}
+
+	// Defaults are quiet.
+	if err := n.Notify(context.Background(), note); err != nil {
+		t.Fatalf("quiet notify: %v", err)
+	}
+	if hits != 0 {
+		t.Fatalf("webhook should not fire by default, hits=%d", hits)
+	}
+	select {
+	case <-desktopCalls:
+		t.Fatal("desktop notifier should not run by default")
+	default:
+	}
+
+	// Desktop notifications when enabled.
+	if _, err := mgr.Update(func(s *settings.Settings) { s.DesktopNotifications = true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Notify(context.Background(), note); err != nil {
+		t.Fatalf("desktop notify: %v", err)
+	}
+	select {
+	case name := <-desktopCalls:
+		if name != "notify-send" {
+			t.Fatalf("desktop command = %q, want notify-send", name)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("desktop notifier did not run")
+	}
+
+	// Saved webhook takes precedence over desktop notifications.
+	if _, err := mgr.Update(func(s *settings.Settings) { s.NotifyURL = hook.URL }); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Notify(context.Background(), note); err != nil {
+		t.Fatalf("webhook notify: %v", err)
+	}
+	if hits != 1 || gotTitle != "Alert" {
+		t.Fatalf("webhook hits=%d title=%q, want 1/Alert", hits, gotTitle)
+	}
+	select {
+	case <-desktopCalls:
+		t.Fatal("desktop notifier must not run when a webhook is set")
+	default:
+	}
+
+	// An explicit CLI/env override wins even when saved settings are empty.
+	override := &settingsNotifier{settings: settings.NewMemoryManager(), overrideURL: hook.URL, desktop: desktop}
+	if err := override.Notify(context.Background(), note); err != nil {
+		t.Fatalf("override notify: %v", err)
+	}
+	if hits != 2 {
+		t.Fatalf("override webhook hits=%d, want 2", hits)
 	}
 }

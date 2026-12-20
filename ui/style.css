@@ -1306,6 +1306,60 @@ h1 {
   max-width: 42ch;
 }
 
+.watch-settings {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+}
+
+.field-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.select-input,
+.text-input {
+  font: inherit;
+  font-size: 0.86rem;
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.text-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.select-input:focus-visible,
+.text-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.watch-check {
+  align-items: flex-start;
+  padding: 8px 0;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.watch-check .check-box {
+  margin-top: 1px;
+}
+
 .autostart-row {
   width: 100%;
   margin-top: 14px;

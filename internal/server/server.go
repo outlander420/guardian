@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -13,6 +14,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +24,7 @@ import (
 	"guardian/internal/discover"
 	"guardian/internal/fix"
 	"guardian/internal/model"
+	"guardian/internal/settings"
 	"guardian/ui"
 )
 
@@ -59,8 +62,9 @@ type Config struct {
 	Fixer     Fixer
 	Watcher   WatchController
 	Autostart AutostartController
-	Desktop   bool          // true when running inside the native desktop shell
-	Timeout   time.Duration // overall scan timeout; defaults to 3 minutes
+	Desktop   bool              // true when running inside the native desktop shell
+	Timeout   time.Duration     // overall scan timeout; defaults to 3 minutes
+	Settings  *settings.Manager // persisted user settings; defaults to in-memory
 }
 
 type runState struct {
@@ -87,6 +91,9 @@ func New(cfg Config) *Server {
 	}
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 3 * time.Minute
+	}
+	if cfg.Settings == nil {
+		cfg.Settings = settings.NewMemoryManager()
 	}
 	return &Server{cfg: cfg}
 }
@@ -120,6 +127,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/watch", s.handleWatchStatus)
 	mux.HandleFunc("POST /api/watch/start", s.handleWatchStart)
 	mux.HandleFunc("POST /api/watch/stop", s.handleWatchStop)
+	mux.HandleFunc("GET /api/settings", s.handleSettingsGet)
+	mux.HandleFunc("POST /api/settings", s.handleSettingsUpdate)
 	mux.HandleFunc("GET /api/desktop", s.handleDesktop)
 	mux.HandleFunc("POST /api/autostart", s.handleAutostart)
 
@@ -515,6 +524,35 @@ func (s *Server) handleWatchStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, status)
 }
 
+// StartWatch starts keep-watch mode seeded from the last scan result. An
+// interval <= 0 uses the saved watch cadence setting. It is shared by the
+// startup auto-start path and POST /api/watch/start.
+func (s *Server) StartWatch(ctx context.Context, interval time.Duration, autoFix bool) error {
+	if s.cfg.Watcher == nil {
+		return errors.New("watch mode is not available")
+	}
+	if interval <= 0 {
+		interval = time.Duration(s.cfg.Settings.Get().WatchIntervalSeconds) * time.Second
+	}
+	s.mu.Lock()
+	seed := cloneResult(s.last)
+	s.mu.Unlock()
+	onResult := func(result model.Result) {
+		cp := cloneResult(&result)
+		s.mu.Lock()
+		s.last = cp
+		s.mu.Unlock()
+	}
+	return s.cfg.Watcher.Start(ctx, onResult, seed, interval, autoFix)
+}
+
+func (s *Server) setWatchEnabled(enabled bool) error {
+	_, err := s.cfg.Settings.Update(func(st *settings.Settings) {
+		st.WatchEnabled = enabled
+	})
+	return err
+}
+
 func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
 	if !s.tokenOK(r) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
@@ -528,7 +566,7 @@ func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
 		IntervalSeconds int   `json:"interval_seconds"`
 		AutoFix         *bool `json:"auto_fix"`
 	}
-	// An empty body is fine: use the watcher's default interval and auto-fix.
+	// An empty body is fine: use the saved cadence and auto-fix.
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
 		return
@@ -538,17 +576,13 @@ func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
 		autoFix = *body.AutoFix
 	}
 	interval := time.Duration(body.IntervalSeconds) * time.Second
-	s.mu.Lock()
-	seed := cloneResult(s.last)
-	s.mu.Unlock()
-	onResult := func(result model.Result) {
-		cp := cloneResult(&result)
-		s.mu.Lock()
-		s.last = cp
-		s.mu.Unlock()
-	}
-	if err := s.cfg.Watcher.Start(context.Background(), onResult, seed, interval, autoFix); err != nil {
+	if err := s.StartWatch(context.Background(), interval, autoFix); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not start keep-watch mode."})
+		return
+	}
+	if err := s.setWatchEnabled(true); err != nil {
+		s.cfg.Watcher.Stop()
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not save settings."})
 		return
 	}
 	status := s.cfg.Watcher.Status()
@@ -568,11 +602,105 @@ func (s *Server) handleWatchStop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.cfg.Watcher.Stop()
+	if err := s.setWatchEnabled(false); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not save settings."})
+		return
+	}
 	status := s.cfg.Watcher.Status()
 	if status.Notifications == nil {
 		status.Notifications = []model.Notification{}
 	}
 	writeJSON(w, http.StatusOK, status)
+}
+
+func (s *Server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.cfg.Settings.Get())
+}
+
+func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	var body struct {
+		WatchEnabled         *bool   `json:"watch_enabled"`
+		WatchIntervalSeconds *int    `json:"watch_interval_seconds"`
+		DesktopNotifications *bool   `json:"desktop_notifications"`
+		NotifyURL            *string `json:"notify_url"`
+	}
+	if err := json.Unmarshal(trimmed, &body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	if body.WatchIntervalSeconds != nil {
+		v := *body.WatchIntervalSeconds
+		if v < settings.MinIntervalSeconds || v > settings.MaxIntervalSeconds {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Check interval is out of range."})
+			return
+		}
+	}
+	var notifyURL string
+	if body.NotifyURL != nil {
+		notifyURL = strings.TrimSpace(*body.NotifyURL)
+		if notifyURL != "" {
+			u, err := url.Parse(notifyURL)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter a web address starting with http:// or https://."})
+				return
+			}
+		}
+	}
+	updated, err := s.cfg.Settings.Update(func(st *settings.Settings) {
+		if body.WatchEnabled != nil {
+			st.WatchEnabled = *body.WatchEnabled
+		}
+		if body.WatchIntervalSeconds != nil {
+			st.WatchIntervalSeconds = *body.WatchIntervalSeconds
+		}
+		if body.DesktopNotifications != nil {
+			st.DesktopNotifications = *body.DesktopNotifications
+		}
+		if body.NotifyURL != nil {
+			st.NotifyURL = notifyURL
+		}
+	})
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not save settings."})
+		return
+	}
+	if s.cfg.Watcher != nil {
+		status := s.cfg.Watcher.Status()
+		wantRunning := status.Running
+		if body.WatchEnabled != nil {
+			wantRunning = *body.WatchEnabled
+		}
+		intervalChanged := body.WatchIntervalSeconds != nil && updated.WatchIntervalSeconds != status.IntervalSeconds
+		switch {
+		case !wantRunning:
+			if status.Running {
+				s.cfg.Watcher.Stop()
+			}
+		case !status.Running:
+			_ = s.StartWatch(context.Background(), 0, true)
+		case intervalChanged:
+			_ = s.StartWatch(context.Background(), time.Duration(updated.WatchIntervalSeconds)*time.Second, status.AutoFix)
+		}
+	}
+	writeJSON(w, http.StatusOK, updated)
 }
 
 func (s *Server) desktopState() map[string]any {

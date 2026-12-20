@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -15,6 +17,7 @@ import (
 	"guardian/internal/discover"
 	"guardian/internal/fix"
 	"guardian/internal/model"
+	"guardian/internal/settings"
 )
 
 func demoScanner(t *testing.T) *discover.FixtureScanner {
@@ -74,6 +77,12 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"Checking what the internet can see",
 		"Keep watching",
 		"Watch this network",
+		"How often",
+		"Every 15 minutes",
+		"Every hour",
+		"Daily",
+		"Send me a message when something changes",
+		"Send to my own service (optional)",
 		"What I did",
 		"Runs on this computer",
 		"port numbers and a random code",
@@ -113,7 +122,7 @@ func TestAssetsServe(t *testing.T) {
 		}
 	}
 	css := readAll(t, get(t, ts.URL+"/style.css", nil))
-	for _, want := range []string{".notice.tone-warning", ".notice.tone-success", ".notice.tone-error", ".tag-risky", ".lamp-orange", ".display-figure.tone-problem", ".display-figure.tone-clear", ".switch input:checked"} {
+	for _, want := range []string{".notice.tone-warning", ".notice.tone-success", ".notice.tone-error", ".tag-risky", ".lamp-orange", ".display-figure.tone-problem", ".display-figure.tone-clear", ".switch input:checked", ".watch-settings", ".select-input", ".text-input"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("style.css missing %q", want)
 		}
@@ -130,6 +139,7 @@ func TestAssetsServe(t *testing.T) {
 		"Fix it for me", "Show me how", "How to close it yourself", "Undo",
 		"Closing it…", "tone: \"error\"", "? \"success\" : \"warning\"",
 		"Watching every", "Not watching.", "toggleWatch",
+		"/api/settings", "saveSettings", "watch_interval_seconds", "desktop_notifications", "notify_url",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js missing %q", want)
@@ -244,7 +254,7 @@ func TestUnauthenticatedReadsRejected(t *testing.T) {
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 
-	paths := []string{"/api/last", "/api/history", "/api/watch", "/api/scan/abc"}
+	paths := []string{"/api/last", "/api/history", "/api/watch", "/api/settings", "/api/scan/abc"}
 	for _, path := range paths {
 		if resp := get(t, ts.URL+path, nil); resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("GET %s without token: want 401, got %d", path, resp.StatusCode)
@@ -1125,5 +1135,217 @@ func TestDesktopEndpointsUnavailable(t *testing.T) {
 	}
 	if resp := postJSON(t, ts.URL+"/api/autostart", "test-token", map[string]any{"enabled": true}); resp.StatusCode != http.StatusNotImplemented {
 		t.Fatalf("POST /api/autostart without controller status %d, want 501", resp.StatusCode)
+	}
+}
+
+func postRaw(t *testing.T, url, token, body string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("X-Guardian-Token", token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+	return resp
+}
+
+func TestSettingsEndpoints(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "guardian", "settings.json")
+	mgr, err := settings.NewManager(path)
+	if err != nil {
+		t.Fatalf("settings manager: %v", err)
+	}
+	watchCtl := &fakeWatchController{}
+	srv := New(Config{
+		Version:  "test",
+		Token:    "test-token",
+		Scanner:  demoScanner(t),
+		Watcher:  watchCtl,
+		Settings: mgr,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	// Token protection.
+	if resp := get(t, ts.URL+"/api/settings", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("GET /api/settings without token: want 401, got %d", resp.StatusCode)
+	}
+	if resp := postJSON(t, ts.URL+"/api/settings", "", map[string]any{"watch_enabled": true}); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("POST /api/settings without token: want 401, got %d", resp.StatusCode)
+	}
+
+	// Defaults.
+	resp := get(t, ts.URL+"/api/settings", map[string]string{"X-Guardian-Token": "test-token"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/settings: want 200, got %d", resp.StatusCode)
+	}
+	var got settings.Settings
+	decode(t, resp, &got)
+	if got != settings.Defaults() {
+		t.Fatalf("initial settings = %+v, want %+v", got, settings.Defaults())
+	}
+
+	// Malformed and out-of-range updates are rejected.
+	badBodies := []string{
+		"",
+		"not json",
+		"[]",
+		"null",
+		`{"watch_interval_seconds":0}`,
+		`{"watch_interval_seconds":-1}`,
+		`{"watch_interval_seconds":99999999}`,
+		`{"watch_interval_seconds":"soon"}`,
+		`{"notify_url":"ftp://example.com/hook"}`,
+		`{"notify_url":"not a url"}`,
+		`{"notify_url":123}`,
+		`{"watch_enabled":"yes"}`,
+		`{"notify_url":"` + strings.Repeat("a", 5000) + `"}`,
+	}
+	for _, body := range badBodies {
+		resp := postRaw(t, ts.URL+"/api/settings", "test-token", body)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("POST /api/settings %q: want 400, got %d", body, resp.StatusCode)
+		}
+	}
+	if status := mgr.Get(); status != settings.Defaults() {
+		t.Fatalf("invalid updates changed settings: %+v", status)
+	}
+
+	// Partial update persists and round-trips.
+	resp = postJSON(t, ts.URL+"/api/settings", "test-token", map[string]any{"watch_interval_seconds": 3600})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST interval: want 200, got %d", resp.StatusCode)
+	}
+	decode(t, resp, &got)
+	if got.WatchIntervalSeconds != 3600 || got.DesktopNotifications || got.NotifyURL != "" || got.WatchEnabled {
+		t.Fatalf("unexpected settings after interval update: %+v", got)
+	}
+	resp = postJSON(t, ts.URL+"/api/settings", "test-token", map[string]any{
+		"desktop_notifications": true,
+		"notify_url":            "  https://example.com/hook  ",
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST notify switch: want 200, got %d", resp.StatusCode)
+	}
+	decode(t, resp, &got)
+	if !got.DesktopNotifications || got.NotifyURL != "https://example.com/hook" || got.WatchIntervalSeconds != 3600 {
+		t.Fatalf("unexpected settings after notify update: %+v", got)
+	}
+	resp = get(t, ts.URL+"/api/settings", map[string]string{"X-Guardian-Token": "test-token"})
+	decode(t, resp, &got)
+	if !got.DesktopNotifications || got.NotifyURL != "https://example.com/hook" || got.WatchIntervalSeconds != 3600 {
+		t.Fatalf("GET /api/settings did not reflect update: %+v", got)
+	}
+
+	// watch_enabled through settings starts the watcher; interval changes
+	// while running restart it, and disabling stops it.
+	resp = postJSON(t, ts.URL+"/api/settings", "test-token", map[string]any{"watch_enabled": true})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST watch_enabled: want 200, got %d", resp.StatusCode)
+	}
+	decode(t, resp, &got)
+	if !got.WatchEnabled {
+		t.Fatalf("watch_enabled not saved: %+v", got)
+	}
+	if status := watchCtl.Status(); !status.Running || status.IntervalSeconds != 3600 {
+		t.Fatalf("watch_enabled should start watcher at saved interval: %+v", status)
+	}
+	resp = postJSON(t, ts.URL+"/api/settings", "test-token", map[string]any{"watch_interval_seconds": 86400})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST interval while running: want 200, got %d", resp.StatusCode)
+	}
+	if status := watchCtl.Status(); !status.Running || status.IntervalSeconds != 86400 {
+		t.Fatalf("interval change should restart watcher: %+v", status)
+	}
+	resp = postJSON(t, ts.URL+"/api/settings", "test-token", map[string]any{"watch_enabled": false})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST watch_enabled false: want 200, got %d", resp.StatusCode)
+	}
+	if status := watchCtl.Status(); status.Running {
+		t.Fatalf("watch_enabled false should stop watcher: %+v", status)
+	}
+
+	// The on-disk file matches the final state.
+	reloaded, err := settings.NewManager(path)
+	if err != nil {
+		t.Fatalf("reload settings: %v", err)
+	}
+	want := settings.Settings{
+		WatchEnabled:         false,
+		WatchIntervalSeconds: 86400,
+		DesktopNotifications: true,
+		NotifyURL:            "https://example.com/hook",
+	}
+	if reloaded.Get() != want {
+		t.Fatalf("persisted settings = %+v, want %+v", reloaded.Get(), want)
+	}
+	if info, err := os.Stat(path); err != nil {
+		t.Fatalf("stat settings: %v", err)
+	} else if info.Mode().Perm() != 0o600 {
+		t.Errorf("settings file mode = %o, want 600", info.Mode().Perm())
+	}
+}
+
+func TestWatchPersistsEnabledState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	mgr, err := settings.NewManager(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mgr.Update(func(s *settings.Settings) { s.WatchIntervalSeconds = 1800 }); err != nil {
+		t.Fatal(err)
+	}
+	watchCtl := &fakeWatchController{}
+	srv := New(Config{
+		Version:  "test",
+		Token:    "test-token",
+		Scanner:  demoScanner(t),
+		Watcher:  watchCtl,
+		Settings: mgr,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	// Starting without a body uses the saved cadence.
+	resp := postJSON(t, ts.URL+"/api/watch/start", "test-token", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("start watch: want 200, got %d", resp.StatusCode)
+	}
+	var status model.WatchStatus
+	decode(t, resp, &status)
+	if !status.Running || status.IntervalSeconds != 1800 {
+		t.Fatalf("start should use saved interval 1800: %+v", status)
+	}
+	if !mgr.Get().WatchEnabled {
+		t.Fatal("watch start must persist watch_enabled=true")
+	}
+	reloaded, err := settings.NewManager(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reloaded.Get().WatchEnabled || reloaded.Get().WatchIntervalSeconds != 1800 {
+		t.Fatalf("persisted start settings = %+v", reloaded.Get())
+	}
+
+	resp = postJSON(t, ts.URL+"/api/watch/stop", "test-token", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("stop watch: want 200, got %d", resp.StatusCode)
+	}
+	if mgr.Get().WatchEnabled {
+		t.Fatal("watch stop must persist watch_enabled=false")
+	}
+	reloaded, err = settings.NewManager(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Get().WatchEnabled {
+		t.Fatal("persisted watch_enabled should be false after stop")
 	}
 }
