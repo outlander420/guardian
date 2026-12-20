@@ -575,6 +575,12 @@ h1 {
   color: var(--success);
 }
 
+.banner.tone-warning {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
 .banner.tone-error {
   background: var(--danger-bg);
   border-color: var(--danger-border);

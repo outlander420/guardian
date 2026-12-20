@@ -31,7 +31,8 @@ Flags: `--no-open` (do not launch a browser), `--port N` (default 8787; `0`
 picks a free port), `--fixture path.json` (replay a saved result),
 `--openclaw-ports 18789,18790` (ports checked for an OpenClaw gateway),
 `--probe-url URL` (external probe Worker; or `GUARDIAN_PROBE_URL`; empty skips
-the outside check).
+the outside check), `--state-file path` (fix history file; default user config
+dir; fixture mode keeps history in memory unless given).
 
 The app is local-only: the UI and API are bound to `127.0.0.1` and the API
 requires a per-session token embedded in the page. If a probe URL is

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 
 	"guardian/internal/model"
@@ -79,13 +80,29 @@ func (s *Store) Find(id string) (model.Action, bool) {
 	return model.Action{}, false
 }
 
-// List returns a copy of the actions, newest first.
+// List returns a copy of the actions, newest first by time (ties keep the
+// most recently recorded action first).
 func (s *Store) List() []model.Action {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]model.Action, 0, len(s.actions))
-	for i := len(s.actions) - 1; i >= 0; i-- {
-		out = append(out, s.actions[i])
+	type indexed struct {
+		action model.Action
+		order  int
+	}
+	items := make([]indexed, len(s.actions))
+	for i, action := range s.actions {
+		items[i] = indexed{action: action, order: i}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		ti, tj := items[i].action.At, items[j].action.At
+		if !ti.Equal(tj) {
+			return ti.After(tj)
+		}
+		return items[i].order > items[j].order
+	})
+	out := make([]model.Action, len(items))
+	for i, item := range items {
+		out[i] = item.action
 	}
 	return out
 }

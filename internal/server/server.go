@@ -225,11 +225,30 @@ func (s *Server) handleLast(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.last)
 }
 
+// cloneResult returns a deep-enough copy for handing to a Fixer or encoding
+// a response without sharing mutable slices with the live last result.
+func cloneResult(r *model.Result) *model.Result {
+	if r == nil {
+		return nil
+	}
+	out := *r
+	out.Exposures = append([]model.Exposure(nil), r.Exposures...)
+	out.Devices = make([]model.Device, len(r.Devices))
+	for i, d := range r.Devices {
+		dc := d
+		dc.Services = append([]model.Service(nil), d.Services...)
+		out.Devices[i] = dc
+	}
+	out.ExternalCheck.CheckedPorts = append([]int(nil), r.ExternalCheck.CheckedPorts...)
+	return &out
+}
+
+// removeExposure returns a new slice without exposureID (never rewrites in place).
 func removeExposure(result *model.Result, exposureID string) {
 	if result == nil {
 		return
 	}
-	kept := result.Exposures[:0]
+	kept := make([]model.Exposure, 0, len(result.Exposures))
 	for _, exp := range result.Exposures {
 		if exp.ID != exposureID {
 			kept = append(kept, exp)
@@ -255,15 +274,15 @@ func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	result := s.last
+	snapshot := cloneResult(s.last)
 	s.mu.Unlock()
-	if result == nil {
+	if snapshot == nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "Run a check first."})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	action, err := s.cfg.Fixer.Fix(ctx, result, body.ExposureID)
+	action, err := s.cfg.Fixer.Fix(ctx, snapshot, body.ExposureID)
 	if err != nil {
 		switch {
 		case errors.Is(err, fix.ErrNotFound):
@@ -280,7 +299,7 @@ func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
 		removeExposure(s.last, action.ExposureID)
 		model.Normalize(s.last)
 	}
-	updated := s.last
+	updated := cloneResult(s.last)
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"action": action, "result": updated})
 }
@@ -302,15 +321,15 @@ func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	result := s.last
+	snapshot := cloneResult(s.last)
 	s.mu.Unlock()
-	if result == nil {
+	if snapshot == nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "Run a check first."})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	action, err := s.cfg.Fixer.Undo(ctx, result, body.ActionID)
+	action, err := s.cfg.Fixer.Undo(ctx, snapshot, body.ActionID)
 	if err != nil {
 		switch {
 		case errors.Is(err, fix.ErrActionNotFound):
@@ -332,12 +351,14 @@ func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !exists {
-			s.last.Exposures = append(s.last.Exposures, *action.Exposure)
-			audit.SortExposures(s.last.Exposures)
+			restored := append([]model.Exposure(nil), s.last.Exposures...)
+			restored = append(restored, *action.Exposure)
+			audit.SortExposures(restored)
+			s.last.Exposures = restored
 			model.Normalize(s.last)
 		}
 	}
-	updated := s.last
+	updated := cloneResult(s.last)
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"action": action, "result": updated})
 }

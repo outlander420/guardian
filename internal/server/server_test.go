@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -104,6 +105,12 @@ func TestAssetsServe(t *testing.T) {
 			t.Errorf("GET %s body too small (%d bytes)", path, len(body))
 		}
 	}
+	css := readAll(t, get(t, ts.URL+"/style.css", nil))
+	for _, want := range []string{".banner.tone-warning", ".banner.tone-success", ".banner.tone-error", ".badge-warning", ".status-icon.tone-success"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("style.css missing %q", want)
+		}
+	}
 	js := readAll(t, get(t, ts.URL+"/app.js", nil))
 	for _, want := range []string{
 		"Technical details", "Needs attention", "Worth a look", "This device",
@@ -111,7 +118,7 @@ func TestAssetsServe(t *testing.T) {
 		"Not double-checked from outside", "Nothing on your network can be seen from the internet.",
 		"We couldn't check from the internet this time.", "AI service", "Dark mode", "Light mode",
 		"Fix it for me", "Show me how", "How to close it yourself", "Undo",
-		"Closing it…", "All clear",
+		"Closing it…", "All clear", "tone: \"warning\"", "tone: \"error\"",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js missing %q", want)
@@ -555,4 +562,156 @@ func TestHistoryEmptyAndNoFixer(t *testing.T) {
 	if resp.StatusCode != http.StatusNotImplemented {
 		t.Errorf("fix without fixer: want 501, got %d", resp.StatusCode)
 	}
+}
+
+// blockingFixer lets tests hold a fix in flight while reading the shared
+// result, to exercise concurrent fix requests under -race.
+type blockingFixer struct {
+	mu      sync.Mutex
+	actions []model.Action
+	entered chan string
+	gate    chan struct{}
+	undoErr error
+}
+
+func (f *blockingFixer) Fix(ctx context.Context, result *model.Result, exposureID string) (model.Action, error) {
+	found := false
+	for _, exp := range result.Exposures {
+		if exp.ID == exposureID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return model.Action{}, fix.ErrNotFound
+	}
+	f.entered <- exposureID
+	<-f.gate
+	action := model.Action{
+		ID: "act-" + exposureID, ExposureID: exposureID, Title: "Closed finding",
+		Status: model.ActionFixed, Verified: true, At: time.Now().UTC(),
+	}
+	f.mu.Lock()
+	f.actions = append(f.actions, action)
+	f.mu.Unlock()
+	return action, nil
+}
+
+func (f *blockingFixer) Undo(ctx context.Context, result *model.Result, actionID string) (model.Action, error) {
+	if f.undoErr != nil {
+		return model.Action{}, f.undoErr
+	}
+	return model.Action{}, fix.ErrActionNotFound
+}
+
+func (f *blockingFixer) History() []model.Action {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]model.Action(nil), f.actions...)
+}
+
+func TestConcurrentFixRequestsAreSafe(t *testing.T) {
+	demo, err := discover.LoadFixture("../../docs/fixtures/demo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixer := &blockingFixer{entered: make(chan string, 2), gate: make(chan struct{})}
+	srv := New(Config{
+		Version: "test",
+		Token:   "test-token",
+		Scanner: &discover.FixtureScanner{Result: demo},
+		Fixer:   fixer,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	id := startScan(t, ts.URL)
+	if state := waitDone(t, ts.URL, id); state.Status != "done" {
+		t.Fatalf("scan failed: %+v", state)
+	}
+
+	ids := []string{"exp-tcp-11434", "exp-tcp-554"}
+	codes := make([]int, 2)
+	var wg sync.WaitGroup
+	for i, expID := range ids {
+		wg.Add(1)
+		go func(i int, expID string) {
+			defer wg.Done()
+			resp := postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": expID})
+			codes[i] = resp.StatusCode
+		}(i, expID)
+	}
+	// Wait until both handlers are inside Fix (holding the snapshot), then let them finish.
+	for i := 0; i < 2; i++ {
+		select {
+		case <-fixer.entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("fixers did not start concurrently")
+		}
+	}
+	close(fixer.gate)
+	wg.Wait()
+	for i, code := range codes {
+		if code != http.StatusOK {
+			t.Errorf("concurrent fix %s: want 200, got %d", ids[i], code)
+		}
+	}
+	resp := get(t, ts.URL+"/api/last", nil)
+	var last model.Result
+	decode(t, resp, &last)
+	if last.Summary.ExposureCount != 0 || len(last.Exposures) != 0 {
+		t.Errorf("both exposures should be removed: %+v", last.Exposures)
+	}
+}
+
+func TestUndoRouterErrorReturns502(t *testing.T) {
+	demo, err := discover.LoadFixture("../../docs/fixtures/demo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sim := &fix.Simulated{}
+	failing := &undoFailingFixer{Simulated: sim}
+	srv := New(Config{
+		Version: "test",
+		Token:   "test-token",
+		Scanner: &discover.FixtureScanner{Result: demo},
+		Fixer:   failing,
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	id := startScan(t, ts.URL)
+	if state := waitDone(t, ts.URL, id); state.Status != "done" {
+		t.Fatalf("scan failed: %+v", state)
+	}
+	resp := postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": "exp-tcp-11434"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("fix: want 200, got %d", resp.StatusCode)
+	}
+	var fixed fixResponse
+	decode(t, resp, &fixed)
+	resp = postJSON(t, ts.URL+"/api/undo", "test-token", map[string]string{"action_id": fixed.Action.ID})
+	if resp.StatusCode != http.StatusBadGateway {
+		t.Fatalf("undo router error: want 502, got %d", resp.StatusCode)
+	}
+	var payload map[string]string
+	decode(t, resp, &payload)
+	if !strings.Contains(payload["error"], "router did not accept") {
+		t.Errorf("unexpected error payload: %+v", payload)
+	}
+	// The exposure must remain fixed after a failed undo.
+	resp = get(t, ts.URL+"/api/last", nil)
+	var last model.Result
+	decode(t, resp, &last)
+	if last.Summary.ExposureCount != 1 {
+		t.Errorf("failed undo must not restore the exposure: %+v", last.Exposures)
+	}
+}
+
+type undoFailingFixer struct {
+	*fix.Simulated
+}
+
+func (u *undoFailingFixer) Undo(ctx context.Context, result *model.Result, actionID string) (model.Action, error) {
+	return model.Action{}, errors.New("the router did not accept the undo")
 }

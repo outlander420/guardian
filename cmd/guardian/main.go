@@ -147,6 +147,7 @@ func historyStore(explicit string) *fix.Store {
 	}
 	store, err := fix.NewStore(path)
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "guardian: could not read the fix history, starting a new one: %v\n", err)
 		return fix.NewMemoryStore()
 	}
 	return store

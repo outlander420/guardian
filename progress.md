@@ -231,8 +231,18 @@
   (banner + 1 problem found + What I did) → Undo (2 problems found, Put back
   row); dark theme; console clean.
 - Evidence captured: feature_list.json g-003 (verifier pending).
+- Verifier attempt 1: FAIL — data race in fix/undo handlers, missing amber
+  banner CSS for unverified fixes, NAT-PMP fix overclaim in feature/docs.
+  Fixes: deep-copy snapshot + non-in-place mutation + cloned response under
+  lock (75 Go tests now: server 14; race clean);
+  lock (TestConcurrentFixRequestsAreSafe under -race), .banner.tone-warning
+  rule + warning icon + error banner in catch, UPnP-only wording in
+  feature/SPEC/progress, Store.List ordered by At, TestUndoRouterErrorReturns502,
+  README --state-file, stderr warning on unreadable history, DESIGN button
+  sizes.
 - Known risks: real router Add/Delete SOAP only tested against httptest fake
-  router; Undo via NAT-PMP not wired; direct exposures remain manual steps;
-  mobile visual check still CSS-only.
-- Next best step: verifier review of g-003, then mark passing and start g-004
-  (Keep watch).
+  router; NAT-PMP client exists (external address/delete) but is not part of
+  discovery or the fix/undo flow (UPnP IGD only); direct exposures remain
+  manual steps; mobile visual check still CSS-only.
+- Next best step: verifier attempt 2 on g-003, then mark passing and start
+  g-004 (Keep watch).

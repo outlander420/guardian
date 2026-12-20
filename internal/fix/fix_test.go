@@ -346,8 +346,9 @@ func TestSimulatedFixAndUndo(t *testing.T) {
 
 func TestStoreListOrderAndErrors(t *testing.T) {
 	store := NewMemoryStore()
-	a := model.Action{ID: "a1", Status: model.ActionFixed}
-	b := model.Action{ID: "a2", Status: model.ActionFixed}
+	t1 := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	a := model.Action{ID: "a1", Status: model.ActionFixed, At: t1}
+	b := model.Action{ID: "a2", Status: model.ActionFixed, At: t1.Add(time.Minute)}
 	if err := store.Append(a); err != nil {
 		t.Fatal(err)
 	}
@@ -358,12 +359,24 @@ func TestStoreListOrderAndErrors(t *testing.T) {
 	if len(list) != 2 || list[0].ID != "a2" || list[1].ID != "a1" {
 		t.Errorf("list should be newest first: %+v", list)
 	}
+	// Updating an older action with a newer time moves it to the top.
 	a.Status = model.ActionUndone
+	a.At = t1.Add(2 * time.Minute)
 	if err := store.Update(a); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := store.Find("a1"); got.Status != model.ActionUndone {
 		t.Errorf("update failed: %+v", got)
+	}
+	if list = store.List(); list[0].ID != "a1" || list[1].ID != "a2" {
+		t.Errorf("list should follow At time, newest first: %+v", list)
+	}
+	// Zero-time actions fall back to insertion order, newest first.
+	zero := NewMemoryStore()
+	_ = zero.Append(model.Action{ID: "z1"})
+	_ = zero.Append(model.Action{ID: "z2"})
+	if zl := zero.List(); zl[0].ID != "z2" || zl[1].ID != "z1" {
+		t.Errorf("zero-time actions should be newest-inserted first: %+v", zl)
 	}
 	if err := store.Update(model.Action{ID: "missing"}); !errors.Is(err, ErrActionNotFound) {
 		t.Errorf("want ErrActionNotFound, got %v", err)

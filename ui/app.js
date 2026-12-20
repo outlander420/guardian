@@ -253,7 +253,7 @@ function renderBanner() {
   }
   box.hidden = false;
   box.className = "banner tone-" + (banner.tone || "success");
-  box.appendChild(svgIcon(banner.tone === "error" ? ICONS.alertTriangle : ICONS.checkCircle));
+  box.appendChild(svgIcon(banner.tone === "success" || !banner.tone ? ICONS.checkCircle : ICONS.alertTriangle));
   box.appendChild(el("p", banner.text, "banner-text"));
   const actions = el("div", null, "banner-actions");
   if (banner.actionId) {
@@ -594,6 +594,7 @@ async function fixExposure(exposureId) {
     pendingFix.delete(exposureId);
     failedFixes[exposureId] = err.message;
     openSteps.add(exposureId);
+    banner = { tone: "error", text: err.message };
     renderAll();
   }
 }

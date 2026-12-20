@@ -79,7 +79,8 @@ external requests.
 
 ## Components and states
 
-- Buttons: 10px radius, 44px min height, blue primary with white text,
+- Buttons: 10px radius, 44px min height (36px for small inline buttons like
+  Fix it for me / Undo), blue primary with white text,
   white secondary with border, pressed scale 0.98, visible focus ring.
 - Badges: small rounded pills for real states only ("Checked from the
   internet", "Not double-checked from outside", "This device", "AI service",

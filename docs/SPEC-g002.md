@@ -63,9 +63,10 @@ problem cards. Fixing them is g-003.
   - If the router's WAN address differs from the address the probe saw, the
     external check note explains that the provider shares the address (CGNAT)
     or a VPN is on.
-- **NAT-PMP** (RFC 6886): the protocol cannot enumerate mappings, so it is
-  implemented for the external address and for deleting a known mapping
-  (used by g-003), not for discovery.
+- **NAT-PMP** (RFC 6886): the protocol cannot enumerate mappings, so the
+  client is implemented for the external address and for deleting a known
+  mapping only. It is not wired into discovery or the g-003 fix flow; fixes
+  and undo use UPnP IGD mappings.
 - **Probe contract**: the Worker probes only `CF-Connecting-IP` (never a
   client-supplied address), validates/dedupes/caps ports at 20 and times out
   after 2s. The agent sends a random per-request nonce; the Worker echoes it

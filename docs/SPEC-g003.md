@@ -40,7 +40,8 @@ Status: active (g-003). Builds on g-001 and g-002. Interface direction:
   lease_duration, error, exposure}` with statuses `fixed`, `unverified`,
   `failed`, `undone`.
 - `internal/audit`: `Gateway` gains `DeleteMapping(ctx, protocol,
-  externalPort)` and `AddMapping(ctx, PortMapping)`; `UPnPGateway.AddMapping`
+  externalPort)` and `AddMapping(ctx, PortMapping)` (UPnP IGD gateways only;
+  NAT-PMP is not part of the fix flow); `UPnPGateway.AddMapping`
   sends the `AddPortMapping` SOAP action (XML-escaped description); every
   exposure gets plain `Steps` (mapping: 3 steps, direct: 4 steps); exported
   `SortExposures`.
@@ -83,4 +84,4 @@ Status: active (g-003). Builds on g-001 and g-002. Interface direction:
 
 IPv6 exposure fixing; fixing direct (non-mapping) exposures automatically
 (guided steps only); logging into the router for DMZ changes; NAT-PMP based
-enumeration.
+enumeration, fixing or undo (UPnP IGD only).
