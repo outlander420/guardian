@@ -153,7 +153,20 @@ function setStepState(step) {
   });
   $("progress-track").setAttribute("aria-valuenow", String(clamped));
   $("step-index").textContent = `0${clamped} / 05`;
-  $("scan-reading").textContent = STEP_NAMES[clamped - 1];
+  const reading = $("scan-reading");
+  const next = STEP_NAMES[clamped - 1];
+  if (reading.textContent !== next) {
+    reading.textContent = next;
+    reading.classList.remove("is-swapping");
+    void reading.offsetWidth;
+    reading.classList.add("is-swapping");
+  }
+  const scanDisplay = document.querySelector(".display-scan");
+  if (scanDisplay) {
+    scanDisplay.classList.remove("is-stepping");
+    void scanDisplay.offsetWidth;
+    scanDisplay.classList.add("is-stepping");
+  }
 }
 
 async function startScan() {
@@ -332,8 +345,15 @@ function renderStatus() {
   const result = currentResult;
   const r = reading(result);
   const figure = $("status-figure");
-  figure.textContent = r.figure;
-  figure.className = "display-figure" + (r.tone ? " " + r.tone : "");
+  const changed = figure.textContent !== r.figure;
+  figure.classList.remove("tone-problem", "tone-clear");
+  if (r.tone) figure.classList.add(r.tone);
+  if (changed) {
+    figure.textContent = r.figure;
+    figure.classList.remove("is-ticking");
+    void figure.offsetWidth;
+    figure.classList.add("is-ticking");
+  }
   $("results-heading").textContent = r.heading;
   $("results-subline").textContent = r.subline;
   $("status-lamp").className = "lamp " + r.lamp;
@@ -363,8 +383,10 @@ function buildFinding(exp) {
   const head = el("div", null, "finding-head");
   head.appendChild(iconTile(findingIcon(exp), "finding-icon" + sev.icon));
   const headText = el("div", null, "finding-headtext");
-  headText.appendChild(el("p", sev.text, sev.cls));
-  headText.appendChild(el("h4", exp.title || "Something can be seen from the internet", "finding-title"));
+  const titleRow = el("div", null, "finding-title-row");
+  titleRow.appendChild(el("h4", exp.title || "Something can be seen from the internet", "finding-title"));
+  titleRow.appendChild(el("span", sev.text, sev.cls));
+  headText.appendChild(titleRow);
   const status = el("p", null, "finding-status");
   status.appendChild(el("span", null, "lamp " + (confirmed ? "lamp-green" : "lamp-orange")));
   status.appendChild(el("span", confirmed ? "Checked from the internet" : "Not double-checked from outside"));

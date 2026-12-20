@@ -147,8 +147,8 @@ func TestAssetsServe(t *testing.T) {
 		}
 	}
 	for name, wantType := range map[string]string{
-		"/fonts/barlow-600.woff2":               "font/woff2",
-		"/fonts/barlow-semicondensed-700.woff2": "font/woff2",
+		"/fonts/schibsted-grotesk-var.woff2": "font/woff2",
+		"/fonts/plex-mono-500.woff2":         "font/woff2",
 	} {
 		resp := get(t, ts.URL+name, nil)
 		if resp.StatusCode != http.StatusOK {

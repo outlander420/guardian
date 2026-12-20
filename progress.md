@@ -359,3 +359,22 @@
   lifecycle, fonts, CSP, contrast, docs and repo state pass.
 - HEAD d68850f pushed; g-004 remains passing; g-005 not started (awaiting
   owner acceptance of UI v4).
+
+### Session 011 — 2026-12-20 — UI v5 typography + motion refresh (less AI-made)
+
+- Goal: owner said the UI still looked AI-made and asked for typography and
+  motion work (Muse is now offline; all work done directly).
+- Completed: self-hosted Schibsted Grotesk (variable 400-900) + IBM Plex Mono
+  (400/500/600) replacing Barlow; cool pale grey-green flat housing ground
+  (#E7E8E2) with neutral panels (#F6F6F2) and no gradients/shadows; flat
+  graphite display; findings as ruled rows on the ground with inline severity
+  tags; +/− technical details marker; themed selection/caret/scrollbar;
+  readout motion (display clip-path reveal, one-shot 760ms orange beam per
+  scan step, step-title swap, figure tick, finding stagger, panel arrival,
+  banner drop, 1px key press, switch thumb slide, breathing Watching lamp),
+  all reduced-motion aware; DESIGN.md, PRODUCT.md, README updated.
+- Verification: 97 Go tests + 7 tool tests, race/vet/gofmt clean, ./init.sh
+  exit 0; contrast AA; browser L3 welcome/scan/results/steps/fix/undo/watch/
+  all-clear/alerts console clean; impeccable detect: type [] and only
+  cramped-padding heuristic warnings left.
+- Next: verifier attempt 6, then g-005 after owner acceptance.

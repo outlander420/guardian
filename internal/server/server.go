@@ -146,15 +146,12 @@ func (s *Server) handleAsset(name, contentType string) http.HandlerFunc {
 	}
 }
 
-// allowedFonts is the fixed allow-list of bundled Barlow font files.
+// allowedFonts is the fixed allow-list of bundled Schibsted Grotesk and IBM Plex Mono font files.
 var allowedFonts = map[string]bool{
-	"barlow-400.woff2":               true,
-	"barlow-500.woff2":               true,
-	"barlow-600.woff2":               true,
-	"barlow-700.woff2":               true,
-	"barlow-semicondensed-500.woff2": true,
-	"barlow-semicondensed-600.woff2": true,
-	"barlow-semicondensed-700.woff2": true,
+	"schibsted-grotesk-var.woff2": true,
+	"plex-mono-400.woff2":         true,
+	"plex-mono-500.woff2":         true,
+	"plex-mono-600.woff2":         true,
 }
 
 func (s *Server) handleFont(w http.ResponseWriter, r *http.Request) {

@@ -40,7 +40,10 @@ a closed hole, not a dashboard to interpret.
 ## Interface direction
 
 Catalog-pinned by the owner: **Braun Functionalism** from the Interfaces
-collection, executed in Operate mode (see `DESIGN.md`): Barlow type, warm
-limestone ground and warm-white panels, one dark graphite reading display with
-oversized tabular numerals, orange as the single action and signal colour, and
-standard web controls around it.
+collection, executed in Operate mode (see `DESIGN.md`): flat matte pale
+grey-green ground and neutral off-white panels with hairline rules (no
+gradients or shadows),
+Schibsted Grotesk type with IBM Plex Mono readouts, one flat graphite reading
+display with oversized tabular numerals, orange as the single action and
+signal colour, standard web controls, and readout-style motion that respects
+reduced motion.

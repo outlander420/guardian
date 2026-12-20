@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="guardian-token" content="{{TOKEN}}">
 <title>Guardian · Home network monitor</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231D1F1B'/%3E%3Crect x='6' y='6' width='8.5' height='8.5' rx='1.5' fill='%23C9461B'/%3E%3Crect x='17.5' y='6' width='8.5' height='8.5' rx='1.5' fill='%23F3F2E4'/%3E%3Crect x='6' y='17.5' width='8.5' height='8.5' rx='1.5' fill='%23F3F2E4'/%3E%3Crect x='17.5' y='17.5' width='8.5' height='8.5' rx='1.5' fill='%239CCB8F'/%3E%3C/svg%3E">
-<link rel="preload" href="/fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181915'/%3E%3Crect x='6' y='6' width='8.5' height='8.5' rx='1.5' fill='%23C9461B'/%3E%3Crect x='17.5' y='6' width='8.5' height='8.5' rx='1.5' fill='%23F2F0E6'/%3E%3Crect x='6' y='17.5' width='8.5' height='8.5' rx='1.5' fill='%23F2F0E6'/%3E%3Crect x='17.5' y='17.5' width='8.5' height='8.5' rx='1.5' fill='%239CCB8F'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/schibsted-grotesk-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
 </head>
@@ -17,7 +17,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32"><rect x="4" y="4" width="11" height="11" rx="2" fill="#C9461B"/><rect x="17" y="4" width="11" height="11" rx="2" fill="#F3F2E4"/><rect x="4" y="17" width="11" height="11" rx="2" fill="#F3F2E4"/><rect x="17" y="17" width="11" height="11" rx="2" fill="#9CCB8F"/></svg>
+        <svg viewBox="0 0 32 32"><rect x="4" y="4" width="11" height="11" rx="2" fill="#C9461B"/><rect x="17" y="4" width="11" height="11" rx="2" fill="#F2F0E6"/><rect x="4" y="17" width="11" height="11" rx="2" fill="#F2F0E6"/><rect x="17" y="17" width="11" height="11" rx="2" fill="#9CCB8F"/></svg>
       </span>
       <div class="brand-copy">
         <span class="brand-name">Guardian</span>
@@ -99,12 +99,12 @@
         </div>
       </div>
       <h2 id="scanning-heading" class="sr-only" tabindex="-1">Checking your network</h2>
-      <ol class="scan-steps card">
-        <li data-step="1"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Looking at your Wi-Fi</span></li>
-        <li data-step="2"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Finding devices</span></li>
-        <li data-step="3"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking what's running on them</span></li>
-        <li data-step="4"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking for AI servers</span></li>
-        <li data-step="5"><span class="step-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking what the internet can see</span></li>
+      <ol class="scan-steps">
+        <li data-step="1"><span class="step-marker" aria-hidden="true"><span class="step-num">1</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Looking at your Wi-Fi</span></li>
+        <li data-step="2"><span class="step-marker" aria-hidden="true"><span class="step-num">2</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Finding devices</span></li>
+        <li data-step="3"><span class="step-marker" aria-hidden="true"><span class="step-num">3</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking what's running on them</span></li>
+        <li data-step="4"><span class="step-marker" aria-hidden="true"><span class="step-num">4</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking for AI servers</span></li>
+        <li data-step="5"><span class="step-marker" aria-hidden="true"><span class="step-num">5</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking what the internet can see</span></li>
       </ol>
     </section>
 
