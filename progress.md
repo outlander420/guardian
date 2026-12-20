@@ -8,9 +8,10 @@
   (D-G-004); interface direction in `DESIGN.md`. GitHub repo live at
   https://github.com/outlander420/guardian (master pushed).
 - Active project: yes — Guardian is the current workspace project.
-- Current active feature: `g-003` Fix it for me (one-click fix, proof, undo,
-  guided router steps), implemented; awaiting independent verifier. Spec:
-  docs/SPEC-g003.md; interface direction DESIGN.md v2 (consumer app).
+- Stage: g-001, g-002 and g-003 passing (verifier PASS 2026-12-20). Specs:
+  docs/SPEC-g001..g003.md; interface direction DESIGN.md v2 (consumer app).
+- Current highest-priority unfinished feature: `g-004` Keep watch (background
+  guardian, plain notifications, history) — not started.
 - Current blocker: none.
 - Baseline (2026-12-20): `./init.sh` exits 0 — gofmt clean, go vet clean,
   Go tests pass (see latest session for counts; race clean), 7 python tool
@@ -234,8 +235,8 @@
 - Verifier attempt 1: FAIL — data race in fix/undo handlers, missing amber
   banner CSS for unverified fixes, NAT-PMP fix overclaim in feature/docs.
   Fixes: deep-copy snapshot + non-in-place mutation + cloned response under
-  lock (75 Go tests now: server 14; race clean);
-  lock (TestConcurrentFixRequestsAreSafe under -race), .banner.tone-warning
+  lock (TestConcurrentFixRequestsAreSafe under -race; 75 Go tests now,
+  server 14; race clean), .banner.tone-warning
   rule + warning icon + error banner in catch, UPnP-only wording in
   feature/SPEC/progress, Store.List ordered by At, TestUndoRouterErrorReturns502,
   README --state-file, stderr warning on unreadable history, DESIGN button
@@ -244,5 +245,8 @@
   router; NAT-PMP client exists (external address/delete) but is not part of
   discovery or the fix/undo flow (UPnP IGD only); direct exposures remain
   manual steps; mobile visual check still CSS-only.
-- Next best step: verifier attempt 2 on g-003, then mark passing and start
-  g-004 (Keep watch).
+- Verifier attempt 2: PASS (all 3 attempt-1 issues fixed; 75 Go tests, race
+  clean; /tmp concurrent fix+undo race repro passes; fixture fix/undo/history
+  lifecycle verified). g-003 marked passing.
+- Next best step: g-004 Keep watch (background guardian, plain notifications,
+  history).

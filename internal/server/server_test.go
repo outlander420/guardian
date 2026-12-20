@@ -637,7 +637,20 @@ func TestConcurrentFixRequestsAreSafe(t *testing.T) {
 		wg.Add(1)
 		go func(i int, expID string) {
 			defer wg.Done()
-			resp := postJSON(t, ts.URL+"/api/fix", "test-token", map[string]string{"exposure_id": expID})
+			payload, _ := json.Marshal(map[string]string{"exposure_id": expID})
+			req, err := http.NewRequest(http.MethodPost, ts.URL+"/api/fix", strings.NewReader(string(payload)))
+			if err != nil {
+				codes[i] = -1
+				return
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Guardian-Token", "test-token")
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				codes[i] = -1
+				return
+			}
+			_ = resp.Body.Close()
 			codes[i] = resp.StatusCode
 		}(i, expID)
 	}
