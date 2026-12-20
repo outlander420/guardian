@@ -392,3 +392,23 @@
   plex-mono-600, detector padding heuristics.
 - Next: owner review of UI v5; on acceptance start g-005 native packaging +
   installers.
+
+### Session 013 — 2026-12-20 — UI v6 (Subframe-assisted) + g-005 autostart foundation
+
+- Subframe: created project 9c6a3254975d (Guardian, empty template), imported
+  the v5 tokens as theme tokens (colors/typography/corners), built
+  "Results — split readout" page on canvas "Guardian UI" and captured
+  screenshot_page. The split header (compact dark readout tile left +
+  oversized editorial verdict right) was a clear improvement and is now
+  implemented in ui/index.html, ui/style.css, ui/app.js:
+  dynamic verdict sentences ("Two things are open to the internet."), readout
+  caption, summary line, Check again key in the header footer; figure rolls
+  from its previous value; hover styles gated to @media (hover: hover).
+- g-005 foundation: internal/autostart (Linux .desktop, macOS LaunchAgent,
+  Windows HKCU Run; injectable runner; 4 tests); server /api/desktop +
+  /api/autostart (token-protected, 501 in browser dev) + 2 tests; UI
+  "Start Guardian when I log in" checkbox hidden unless desktop shell reports
+  autostart available.
+- Verification: 101 Go tests + 7 tool tests, race/vet/gofmt clean,
+  ./init.sh exit 0; browser L3 results split header, fix, undo, watch clean.
+- Next: g-005 native shell (webview + tray), release CI, installers, smoke.

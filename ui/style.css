@@ -450,11 +450,6 @@ h1 {
   color: var(--on-accent);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: #8e2f10;
-}
-
 .btn-primary:active:not(:disabled) {
   background: #96320f;
 }
@@ -472,19 +467,10 @@ h1 {
   color: var(--ink);
 }
 
-.btn-secondary:hover:not(:disabled) {
-  background: var(--surface-2);
-}
-
 .btn-on-dark {
   background: #2f3632;
   border-color: #727e77;
   color: var(--screen-ink);
-}
-
-.btn-on-dark:hover:not(:disabled) {
-  background: #3a423d;
-  border-color: #8a9690;
 }
 
 .btn-lg {
@@ -548,6 +534,7 @@ h1 {
 }
 
 .display-figure {
+  position: relative;
   font-family: var(--font);
   font-size: clamp(4.4rem, 10vw, 7rem);
   font-weight: 800;
@@ -862,8 +849,78 @@ h1 {
 
 /* Results layout */
 
-.display-result {
+.result-head {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 36px;
+  align-items: stretch;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border);
   margin-bottom: 26px;
+}
+
+.display-readout {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 224px;
+}
+
+.display-main-stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex: none;
+}
+
+.display-figure-caption {
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+  color: var(--screen-ink);
+}
+
+.display-readout .display-stats {
+  margin-top: 22px;
+}
+
+.result-headline {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 0;
+}
+
+.result-headline h2 {
+  font-size: clamp(2.4rem, 5vw, 4.25rem);
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.038em;
+  color: var(--ink);
+  max-width: 14ch;
+  text-wrap: balance;
+}
+
+.result-sub {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 54ch;
+}
+
+.result-head-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.result-summary {
+  font-size: 0.84rem;
+  color: var(--muted);
 }
 
 .results-grid {
@@ -1099,11 +1156,6 @@ h1 {
   content: "-";
 }
 
-.tech summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .tech dl {
   margin-top: 8px;
 }
@@ -1243,6 +1295,14 @@ h1 {
   line-height: 1.5;
   color: var(--muted);
   max-width: 42ch;
+}
+
+.autostart-row {
+  width: 100%;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.86rem;
 }
 
 /* Logs */
@@ -1423,6 +1483,27 @@ h1 {
   max-width: 70ch;
 }
 
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-strong);
+    border-color: #8e2f10;
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+
+  .btn-on-dark:hover:not(:disabled) {
+    background: #3a423d;
+    border-color: #8a9690;
+  }
+
+  .tech summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
 /* Motion */
 
 @keyframes display-reveal {
@@ -1471,12 +1552,23 @@ h1 {
 
 @keyframes figure-tick {
   from {
-    opacity: 0.25;
+    opacity: 0;
     transform: translateY(0.18em);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes figure-out {
+  from {
+    opacity: 0.55;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.18em);
   }
 }
 
@@ -1558,6 +1650,16 @@ h1 {
     animation: figure-tick 360ms var(--ease-out) both;
   }
 
+  .display-figure.is-ticking::before {
+    content: attr(data-prev);
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: inherit;
+    pointer-events: none;
+    animation: figure-out 280ms var(--ease-out) both;
+  }
+
   #scan-reading.is-swapping {
     animation: step-swap 320ms var(--ease-out) both;
   }
@@ -1601,6 +1703,21 @@ h1 {
 
   .display-welcome {
     max-width: 620px;
+  }
+
+  .result-head {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 22px 0;
+  }
+
+  .display-readout {
+    min-height: 0;
+  }
+
+  .result-headline h2 {
+    font-size: clamp(2.2rem, 8vw, 3.2rem);
+    max-width: 16ch;
   }
 
   .results-grid {

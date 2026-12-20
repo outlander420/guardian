@@ -43,7 +43,7 @@ Catalog-pinned by the owner: **Braun Functionalism** from the Interfaces
 collection, executed in Operate mode (see `DESIGN.md`): flat matte pale
 grey-green ground and neutral off-white panels with hairline rules (no
 gradients or shadows),
-Schibsted Grotesk type with IBM Plex Mono readouts, one flat graphite reading
-display with oversized tabular numerals, orange as the single action and
-signal colour, standard web controls, and readout-style motion that respects
+Schibsted Grotesk type with IBM Plex Mono readouts, a compact flat graphite
+reading tile with oversized tabular numerals beside an editorial verdict,
+orange as the single action and signal colour, standard web controls, and readout-style motion that respects
 reduced motion.

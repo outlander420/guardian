@@ -111,25 +111,29 @@
     <section id="screen-results" class="screen" hidden aria-labelledby="results-heading">
       <div id="banner" class="notice" role="status" aria-live="polite" hidden></div>
 
-      <div class="display display-result" id="status-display">
-        <div class="display-top">
-          <span class="display-label" id="status-label">Network reading</span>
-          <span class="lamp" id="status-lamp" aria-hidden="true"></span>
-        </div>
-        <div class="display-main">
-          <div class="display-figure" id="status-figure">0</div>
-          <div class="display-text">
-            <h2 id="results-heading" tabindex="-1"></h2>
-            <p id="results-subline" class="display-sub"></p>
+      <div class="result-head">
+        <div class="display display-readout" id="status-display">
+          <div class="display-top">
+            <span class="display-label" id="status-label">Network reading</span>
+            <span class="lamp" id="status-lamp" aria-hidden="true"></span>
           </div>
-        </div>
-        <div class="display-foot">
+          <div class="display-main display-main-stack">
+            <div class="display-figure" id="status-figure">0</div>
+            <p class="display-figure-caption" id="status-figure-caption"></p>
+          </div>
           <dl class="display-stats" id="results-stats">
             <div><dt>Devices</dt><dd id="stat-devices">0</dd></div>
             <div><dt>Outside check</dt><dd id="stat-outside">Not yet</dd></div>
             <div><dt>Watching</dt><dd id="stat-watch">Off</dd></div>
           </dl>
-          <button type="button" id="rescan-btn" class="btn btn-on-dark">Check again</button>
+        </div>
+        <div class="result-headline">
+          <h2 id="results-heading" tabindex="-1"></h2>
+          <p id="results-subline" class="result-sub"></p>
+          <div class="result-head-foot">
+            <p id="results-summary" class="result-summary"></p>
+            <button type="button" id="rescan-btn" class="btn btn-on-dark">Check again</button>
+          </div>
         </div>
       </div>
 
@@ -154,6 +158,11 @@
           </label>
           <p id="watch-status" class="watch-status" aria-live="polite">Not watching.</p>
           <p class="watch-note">Guardian checks again on a schedule and closes new openings automatically where it can.</p>
+          <label class="check autostart-row" id="autostart-row" for="autostart-toggle" hidden>
+            <input type="checkbox" id="autostart-toggle">
+            <span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+            <span>Start Guardian when I log in</span>
+          </label>
         </section>
 
         <section class="panel alerts-panel" id="alerts-section" aria-labelledby="alerts-heading" hidden>

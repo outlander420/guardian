@@ -957,3 +957,90 @@ func TestEmptySlicesEncodeAsArrays(t *testing.T) {
 		t.Errorf("/api/last must not contain null slices: %s", last[:300])
 	}
 }
+
+type fakeAutostart struct {
+	available bool
+	enabled   bool
+	setErr    error
+	lastSet   *bool
+}
+
+func (f *fakeAutostart) Available() bool { return f.available }
+func (f *fakeAutostart) Enabled() (bool, error) {
+	if f.setErr != nil && f.lastSet == nil {
+		return false, f.setErr
+	}
+	return f.enabled, nil
+}
+func (f *fakeAutostart) Set(enabled bool) error {
+	if f.setErr != nil {
+		return f.setErr
+	}
+	f.enabled = enabled
+	f.lastSet = &enabled
+	return nil
+}
+
+func TestDesktopAutostartEndpoints(t *testing.T) {
+	ctl := &fakeAutostart{available: true}
+	srv := New(Config{Version: "test", Token: "test-token", Scanner: demoScanner(t), Autostart: ctl, Desktop: true})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	if resp := get(t, ts.URL+"/api/desktop", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("GET /api/desktop without token status %d, want 401", resp.StatusCode)
+	}
+	resp := get(t, ts.URL+"/api/desktop", map[string]string{"X-Guardian-Token": "test-token"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/desktop status %d", resp.StatusCode)
+	}
+	var state map[string]any
+	decode(t, resp, &state)
+	if state["desktop"] != true || state["autostart_available"] != true || state["autostart_enabled"] != false {
+		t.Fatalf("unexpected desktop state: %+v", state)
+	}
+
+	if resp := postJSON(t, ts.URL+"/api/autostart", "", map[string]any{"enabled": true}); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("POST /api/autostart without token status %d, want 401", resp.StatusCode)
+	}
+	if resp := postJSON(t, ts.URL+"/api/autostart", "test-token", map[string]any{}); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("POST /api/autostart missing enabled status %d, want 400", resp.StatusCode)
+	}
+	resp = postJSON(t, ts.URL+"/api/autostart", "test-token", map[string]any{"enabled": true})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /api/autostart enable status %d", resp.StatusCode)
+	}
+	decode(t, resp, &state)
+	if state["autostart_enabled"] != true || ctl.lastSet == nil || !*ctl.lastSet {
+		t.Fatalf("autostart not enabled: state=%+v ctl=%+v", state, ctl)
+	}
+	resp = postJSON(t, ts.URL+"/api/autostart", "test-token", map[string]any{"enabled": false})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /api/autostart disable status %d", resp.StatusCode)
+	}
+	decode(t, resp, &state)
+	if state["autostart_enabled"] != false || ctl.enabled {
+		t.Fatalf("autostart not disabled: state=%+v ctl=%+v", state, ctl)
+	}
+
+	ctl.setErr = errors.New("disk full")
+	if resp := postJSON(t, ts.URL+"/api/autostart", "test-token", map[string]any{"enabled": true}); resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("POST /api/autostart error status %d, want 500", resp.StatusCode)
+	}
+}
+
+func TestDesktopEndpointsUnavailable(t *testing.T) {
+	srv := New(Config{Version: "test", Token: "test-token", Scanner: demoScanner(t)})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	resp := get(t, ts.URL+"/api/desktop", map[string]string{"X-Guardian-Token": "test-token"})
+	var state map[string]any
+	decode(t, resp, &state)
+	if state["desktop"] != false || state["autostart_available"] != false {
+		t.Fatalf("browser dev state should be unavailable: %+v", state)
+	}
+	if resp := postJSON(t, ts.URL+"/api/autostart", "test-token", map[string]any{"enabled": true}); resp.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("POST /api/autostart without controller status %d, want 501", resp.StatusCode)
+	}
+}

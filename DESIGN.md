@@ -23,9 +23,10 @@ marks clear and watching states.
 
 - **ENERGY 2**: one decisive focal point per screen — the flat reading display.
 - **RHYTHM 2**: asymmetric welcome (large headline, consent and checks left;
-  reading display right), results as a display band over a two-column report
-  (findings left on the ground; watch, alerts and history right; devices in a
-  flat panel below).
+  reading display right), results opening with a split header (compact
+  graphite readout tile left; oversized editorial verdict and Check again key
+  right) over a two-column report (findings left on the ground; watch, alerts
+  and history right; devices in a flat panel below).
 - **MOTION 2**: motion behaves like a mechanical readout: the scan is the one
   authored sequence (clip-path reveal, one-shot orange beam sweep per step,
   step title swap, segmented progress), the status figure ticks when it
@@ -86,11 +87,12 @@ Role scale:
 A flat graphite panel (`--screen`), 1px dark border, 14px radius, no gradient
 or shadow. Inside: a small sentence-case label and a state lamp on top; an
 oversized numeral (orange for problems, green for clear, ink for neutral)
-beside a plain headline and subline; a footer of readout stats separated by
-hairlines with the "Check again" key on the right. The welcome screen shows
-the same display at rest ("Ready", three "Not yet" readouts); scanning shows
-the current step with a five-segment strip and a 2px orange beam along the
-bottom edge; errors show "!".
+with a short caption below; and a footer of readout stats separated by
+hairlines. On the welcome screen it sits at rest ("Ready", three "Not yet"
+readouts); on results it is a compact readout tile beside the editorial
+verdict; scanning uses a full-width version showing the current step with a
+five-segment strip and a 2px orange beam along the bottom edge; errors show
+"!".
 
 ## Layout and components
 
@@ -100,14 +102,19 @@ bottom edge; errors show "!".
 - Welcome: two-column grid (headline, lead, consent row, orange key and the
   three-item "What Guardian checks" ruled list on the left; reading display
   on the right). Collapses to one column under 920px.
-- Results: banner (when present), flat reading display band, then a report
-  grid: "What the internet can see" findings on the ground at left, separated
-  by hairlines (no cards, no shadows), each with a 36px outlined icon square,
-  title with inline severity tag, verification line with lamp, why text,
-  action keys, flat steps well, technical details disclosure; right rail has
-  "Keep watching" (flat bordered panel), "Alerts" and "What I did" panels;
-  "Devices on your Wi-Fi" is a flat panel across the bottom with ruled device
-  rows and indented service rows.
+- Results: banner (when present), then a split header row: a compact flat
+  graphite readout tile (label + lamp, figure, caption, three stats) at left
+  (5 of 12 columns) and, at right, an oversized editorial verdict sentence
+  (e.g. "Two things are open to the internet."), a subline, and a footer row
+  with a plain summary line and the "Check again" key. Below a hairline rule,
+  a report grid: "What the internet can see" findings on the ground at left,
+  separated by hairlines (no cards, no shadows), each with a 36px outlined
+  icon square, title with inline severity tag, verification line with lamp,
+  why text, action keys, flat steps well, technical details disclosure; right
+  rail has "Keep watching" (flat bordered panel), "Alerts" and "What I did"
+  panels; "Devices on your Wi-Fi" is a flat panel across the bottom with ruled
+  device rows and indented service rows. The header collapses to one column
+  under 920px.
 - Buttons: 8px radius, 44px minimum height (50px large), solid orange primary
   with a 1px darker border (hover darkens to `--accent-strong`, active
   darkens further and presses 1px), neutral surface secondary, dark "on
@@ -122,10 +129,12 @@ bottom edge; errors show "!".
   2px orange beam sweeping across the display's bottom edge on each step
   change (760ms), step-title swap on each progress change, and segmented
   progress filling green/orange.
-- Feedback: the reading figure ticks (translate + fade, 360ms) whenever its
-  value changes; findings enter once with a 40–160ms stagger (380ms); panels
-  arrive at 90–130ms; banner drops 6px in; keys press 1px; the switch thumb
-  slides; the Watching lamp breathes (opacity 1→0.4, 2.8s) while live.
+- Feedback: the reading figure rolls from its previous value (old value
+  fades up 280ms while the new one rises 360ms); findings enter once with a
+  40–160ms stagger (380ms); panels arrive at 90–130ms; banner drops 6px in;
+  keys press 1px; the switch thumb slides; the Watching lamp breathes
+  (opacity 1→0.4, 2.8s) while live. Hover changes are gated to
+  `@media (hover: hover)` so touch devices do not keep stuck hover states.
 - Easing is exponential ease-out `cubic-bezier(0.16, 1, 0.3, 1)`. Content is
   visible by default; spatial animation only runs under
   `prefers-reduced-motion: no-preference`, and reduced motion keeps color and

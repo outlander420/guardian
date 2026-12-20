@@ -31,6 +31,8 @@ let currentResult = null;
 let historyActions = [];
 let watchStatus = { running: false, interval_seconds: 900, auto_fix: true, checks: 0, notifications: [] };
 let banner = null;
+let desktopState = { desktop: false, autostart_available: false, autostart_enabled: false };
+let autostartBusy = false;
 let pendingFix = new Set();
 let pendingUndo = new Set();
 let failedFixes = {};
@@ -286,6 +288,31 @@ function renderBanner() {
 
 /* ---------- Reading (status display) ---------- */
 
+function numberWord(n) {
+  const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+  return n >= 0 && n < words.length ? words[n] : String(n);
+}
+
+function summaryLine(result, confirmed, suspected) {
+  const exposures = result.exposures || [];
+  const check = result.external_check || {};
+  const dc = (result.summary || {}).device_count || 0;
+  if (exposures.length) {
+    const fixable = exposures.filter((e) => e.fixable).length;
+    const manual = exposures.length - fixable;
+    if (manual === 0) {
+      return fixable === 1 ? "Guardian can close this for you." : "Guardian can close these for you.";
+    }
+    if (fixable === 0) {
+      return manual === 1 ? "One quick walk-through closes it." : "A quick walk-through closes each one.";
+    }
+    return `${fixable} can be closed for you · ${manual} ${plural(manual, "needs", "need")} a quick walk-through.`;
+  }
+  if (check.status === "checked") return "Guardian checks from outside again after any change.";
+  if (dc === 0) return "Make sure you're connected to Wi-Fi and try again.";
+  return "The outside check did not run this time.";
+}
+
 function reading(result) {
   const summary = result.summary || {};
   const dc = summary.device_count || 0;
@@ -301,8 +328,10 @@ function reading(result) {
       figure: String(confirmed),
       tone: "tone-problem",
       lamp: "lamp-orange",
-      heading: confirmed === 1 ? "problem found" : "problems found",
+      caption: confirmed === 1 ? "problem found" : "problems found",
+      heading: `${numberWord(confirmed)} ${confirmed === 1 ? "thing is" : "things are"} open to the internet.`,
       subline: devices + (check.status === "checked" ? ` · checked from the internet${time ? " at " + time : ""}` : ""),
+      summary: summaryLine(result, confirmed, suspected),
     };
   }
   if (suspected > 0) {
@@ -310,8 +339,10 @@ function reading(result) {
       figure: String(suspected),
       tone: "",
       lamp: "lamp-orange",
-      heading: suspected === 1 ? "thing to double-check" : "things to double-check",
+      caption: suspected === 1 ? "thing to double-check" : "things to double-check",
+      heading: `${numberWord(suspected)} ${suspected === 1 ? "thing needs" : "things need"} a double-check.`,
       subline: `${devices} · not checked from outside`,
+      summary: summaryLine(result, confirmed, suspected),
     };
   }
   if (check.status === "checked") {
@@ -319,8 +350,10 @@ function reading(result) {
       figure: "0",
       tone: "tone-clear",
       lamp: "lamp-green",
-      heading: "Nothing can be seen from the internet",
+      caption: "all clear",
+      heading: "Nothing can be seen from the internet.",
       subline: devices + (time ? ` · checked at ${time}` : ""),
+      summary: summaryLine(result, confirmed, suspected),
     };
   }
   if (dc === 0) {
@@ -328,16 +361,20 @@ function reading(result) {
       figure: "0",
       tone: "",
       lamp: "lamp-idle",
-      heading: "No devices found",
+      caption: "no devices",
+      heading: "No devices found.",
       subline: "Make sure you're connected to Wi-Fi and try again.",
+      summary: summaryLine(result, confirmed, suspected),
     };
   }
   return {
     figure: String(dc),
     tone: "",
     lamp: "lamp-idle",
-    heading: dc === 1 ? "device on your Wi-Fi" : "devices on your Wi-Fi",
+    caption: dc === 1 ? "device on your Wi-Fi" : "devices on your Wi-Fi",
+    heading: `${dc} ${dc === 1 ? "device is" : "devices are"} on your Wi-Fi.`,
     subline: "The outside check did not run this time.",
+    summary: summaryLine(result, confirmed, suspected),
   };
 }
 
@@ -345,17 +382,21 @@ function renderStatus() {
   const result = currentResult;
   const r = reading(result);
   const figure = $("status-figure");
-  const changed = figure.textContent !== r.figure;
+  const previous = figure.textContent;
+  const changed = previous !== r.figure;
   figure.classList.remove("tone-problem", "tone-clear");
   if (r.tone) figure.classList.add(r.tone);
   if (changed) {
+    if (previous) figure.dataset.prev = previous;
     figure.textContent = r.figure;
     figure.classList.remove("is-ticking");
     void figure.offsetWidth;
     figure.classList.add("is-ticking");
   }
+  $("status-figure-caption").textContent = r.caption;
   $("results-heading").textContent = r.heading;
   $("results-subline").textContent = r.subline;
+  $("results-summary").textContent = r.summary;
   $("status-lamp").className = "lamp " + r.lamp;
 
   const summary = result.summary || {};
@@ -477,6 +518,49 @@ function renderExposures() {
   }
   note.hidden = false;
   note.textContent = "We couldn't check from the internet this time." + (check.note ? " " + check.note : "");
+}
+
+/* ---------- Desktop integration ---------- */
+
+function renderDesktop() {
+  const row = $("autostart-row");
+  const toggle = $("autostart-toggle");
+  if (!row || !toggle) return;
+  const show = Boolean(desktopState.autostart_available);
+  row.hidden = !show;
+  if (show) {
+    toggle.checked = Boolean(desktopState.autostart_enabled);
+    toggle.disabled = autostartBusy;
+  }
+}
+
+async function loadDesktop() {
+  try {
+    const data = await api("/api/desktop");
+    if (data && typeof data === "object") {
+      desktopState = Object.assign({}, desktopState, data);
+      renderDesktop();
+    }
+  } catch {
+    // Keep the row hidden outside the desktop shell.
+  }
+}
+
+async function toggleAutostart(enabled) {
+  if (autostartBusy) return;
+  autostartBusy = true;
+  renderDesktop();
+  try {
+    const data = await api("/api/autostart", { method: "POST", body: JSON.stringify({ enabled }) });
+    if (data && typeof data === "object") desktopState = Object.assign({}, desktopState, data);
+    banner = null;
+  } catch (err) {
+    desktopState.autostart_enabled = !enabled;
+    banner = { tone: "error", text: err.message };
+  }
+  autostartBusy = false;
+  renderDesktop();
+  renderBanner();
 }
 
 /* ---------- Watch mode + alerts ---------- */
@@ -766,20 +850,28 @@ $("retry-btn").addEventListener("click", startScan);
 $("watch-toggle").addEventListener("change", (event) => {
   toggleWatch(event.target.checked);
 });
+$("autostart-toggle").addEventListener("change", (event) => {
+  toggleAutostart(event.target.checked);
+});
 
 setStepState(1);
 
 (async function loadInitial() {
   try {
-    const [last, hist, watch] = await Promise.all([
+    const [last, hist, watch, desktop] = await Promise.all([
       api("/api/last").catch(() => null),
       api("/api/history").catch(() => ({ actions: [] })),
       api("/api/watch").catch(() => null),
+      api("/api/desktop").catch(() => null),
     ]);
     historyActions = hist && Array.isArray(hist.actions) ? hist.actions : [];
     if (watch && typeof watch === "object") {
       watchStatus = Object.assign({}, watchStatus, watch);
       if (!Array.isArray(watchStatus.notifications)) watchStatus.notifications = [];
+    }
+    if (desktop && typeof desktop === "object") {
+      desktopState = Object.assign({}, desktopState, desktop);
+      renderDesktop();
     }
     if (last && (last.summary || last.devices)) {
       currentResult = last;

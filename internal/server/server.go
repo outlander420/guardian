@@ -42,14 +42,23 @@ type WatchController interface {
 	Status() model.WatchStatus
 }
 
+// AutostartController configures whether Guardian opens at login.
+type AutostartController interface {
+	Available() bool
+	Enabled() (bool, error)
+	Set(enabled bool) error
+}
+
 // Config holds the server dependencies.
 type Config struct {
-	Version string
-	Token   string
-	Scanner Scanner
-	Fixer   Fixer
-	Watcher WatchController
-	Timeout time.Duration // overall scan timeout; defaults to 3 minutes
+	Version   string
+	Token     string
+	Scanner   Scanner
+	Fixer     Fixer
+	Watcher   WatchController
+	Autostart AutostartController
+	Desktop   bool          // true when running inside the native desktop shell
+	Timeout   time.Duration // overall scan timeout; defaults to 3 minutes
 }
 
 type runState struct {
@@ -109,6 +118,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/watch", s.handleWatchStatus)
 	mux.HandleFunc("POST /api/watch/start", s.handleWatchStart)
 	mux.HandleFunc("POST /api/watch/stop", s.handleWatchStop)
+	mux.HandleFunc("GET /api/desktop", s.handleDesktop)
+	mux.HandleFunc("POST /api/autostart", s.handleAutostart)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -484,6 +495,52 @@ func (s *Server) handleWatchStop(w http.ResponseWriter, r *http.Request) {
 		status.Notifications = []model.Notification{}
 	}
 	writeJSON(w, http.StatusOK, status)
+}
+
+func (s *Server) desktopState() map[string]any {
+	state := map[string]any{
+		"desktop":             s.cfg.Desktop,
+		"autostart_available": false,
+		"autostart_enabled":   false,
+	}
+	if s.cfg.Autostart != nil && s.cfg.Autostart.Available() {
+		state["autostart_available"] = true
+		if on, err := s.cfg.Autostart.Enabled(); err == nil {
+			state["autostart_enabled"] = on
+		}
+	}
+	return state
+}
+
+func (s *Server) handleDesktop(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.desktopState())
+}
+
+func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.Autostart == nil || !s.cfg.Autostart.Available() {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "Start at login is not available in this build."})
+		return
+	}
+	var body struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || body.Enabled == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	if err := s.cfg.Autostart.Set(*body.Enabled); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not update the start-at-login setting."})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.desktopState())
 }
 
 func newScanID() string {
