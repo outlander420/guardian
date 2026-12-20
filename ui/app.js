@@ -38,9 +38,12 @@ let openSteps = new Set();
 
 const ICONS = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8.2 12.4 2.6 2.6 5-5.6"/>',
   monitor: '<rect x="3" y="4.5" width="18" height="11.5" rx="1.5"/><path d="M8.5 20h7M12 16v4"/>',
   router: '<rect x="2.5" y="10" width="19" height="7" rx="1.5"/><path d="M6.5 13.5h.01M10 13.5h.01M8.5 7.2a5 5 0 0 1 7 0M6.3 5a8 8 0 0 1 11.4 0"/>',
   camera: '<rect x="3" y="6.5" width="13" height="11" rx="1.5"/><path d="M16 10.5l5-2.5v8l-5-2.5"/><circle cx="9.5" cy="12" r="2.5"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+  alert: '<path d="M12 4.5 21 19H3L12 4.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/>',
   unknown: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.7"/><circle cx="12" cy="16.5" r=".7" fill="currentColor" stroke="none"/>',
 };
 
@@ -64,11 +67,19 @@ function svgIcon(paths, className) {
   return svg;
 }
 
-function pictogram(kind) {
-  const span = el("span", null, "pictogram");
+function iconTile(iconPaths, className) {
+  const span = el("span", null, className);
   span.setAttribute("aria-hidden", "true");
-  span.appendChild(svgIcon(Object.hasOwn(ICONS, kind) ? ICONS[kind] : ICONS.unknown));
+  span.appendChild(svgIcon(iconPaths));
   return span;
+}
+
+function findingIcon(exp) {
+  const name = (exp.service_name || "").toLowerCase();
+  if (name.includes("rtsp") || name.includes("camera")) return ICONS.camera;
+  if (name.includes("admin") || name.includes("device")) return ICONS.router;
+  if (["ollama", "open webui", "litellm", "jupyter", "comfyui", "openclaw"].some((n) => name.includes(n))) return ICONS.cpu;
+  return ICONS.alert;
 }
 
 function plural(n, one, many) {
@@ -79,7 +90,7 @@ function formatTime(iso) {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function intervalText(seconds) {
@@ -242,13 +253,13 @@ function renderBanner() {
   box.appendChild(el("p", banner.text, "notice-text"));
   const actions = el("div", null, "notice-actions");
   if (banner.actionId) {
-    const undo = el("button", "Undo", "key key-pale key-sm");
+    const undo = el("button", "Undo", "btn btn-secondary btn-sm");
     undo.type = "button";
     undo.disabled = pendingUndo.has(banner.actionId);
     undo.addEventListener("click", () => undoAction(banner.actionId));
     actions.appendChild(undo);
   }
-  const dismiss = el("button", null, "key key-pale key-sm");
+  const dismiss = el("button", null, "btn btn-secondary btn-sm");
   dismiss.type = "button";
   dismiss.setAttribute("aria-label", "Dismiss message");
   dismiss.appendChild(svgIcon(ICONS.close));
@@ -271,69 +282,76 @@ function reading(result) {
   const check = result.external_check || {};
   const time = formatTime(check.checked_at);
   const devices = `${dc} ${plural(dc, "device", "devices")} on your Wi-Fi`;
-  const metaDevices = `Devices ${dc}`;
 
   if (confirmed > 0) {
     return {
       figure: String(confirmed),
       tone: "tone-problem",
+      lamp: "lamp-orange",
       heading: confirmed === 1 ? "problem found" : "problems found",
       subline: devices + (check.status === "checked" ? ` · checked from the internet${time ? " at " + time : ""}` : ""),
-      meta: `${metaDevices} · Outside check done${time ? " · " + time : ""}`,
     };
   }
   if (suspected > 0) {
     return {
       figure: String(suspected),
       tone: "",
+      lamp: "lamp-orange",
       heading: suspected === 1 ? "thing to double-check" : "things to double-check",
       subline: `${devices} · not checked from outside`,
-      meta: `${metaDevices} · Outside check not run`,
     };
   }
   if (check.status === "checked") {
     return {
       figure: "0",
       tone: "tone-clear",
+      lamp: "lamp-green",
       heading: "Nothing can be seen from the internet",
       subline: devices + (time ? ` · checked at ${time}` : ""),
-      meta: `${metaDevices} · Outside check done${time ? " · " + time : ""}`,
     };
   }
   if (dc === 0) {
     return {
       figure: "0",
       tone: "",
+      lamp: "lamp-idle",
       heading: "No devices found",
       subline: "Make sure you're connected to Wi-Fi and try again.",
-      meta: "Devices 0",
     };
   }
   return {
     figure: String(dc),
     tone: "",
+    lamp: "lamp-idle",
     heading: dc === 1 ? "device on your Wi-Fi" : "devices on your Wi-Fi",
     subline: "The outside check did not run this time.",
-    meta: `${metaDevices} · Outside check not set up`,
   };
 }
 
 function renderStatus() {
-  const r = reading(currentResult);
+  const result = currentResult;
+  const r = reading(result);
   const figure = $("status-figure");
   figure.textContent = r.figure;
   figure.className = "display-figure" + (r.tone ? " " + r.tone : "");
   $("results-heading").textContent = r.heading;
   $("results-subline").textContent = r.subline;
-  $("results-meta").textContent = r.meta;
+  $("status-lamp").className = "lamp " + r.lamp;
+
+  const summary = result.summary || {};
+  const check = result.external_check || {};
+  $("stat-devices").textContent = String(summary.device_count || 0);
+  $("stat-outside").textContent = check.status === "checked" ? "Done" : check.status === "error" ? "Failed" : "Not set up";
+  $("stat-watch").textContent = watchStatus.running ? "On" : "Off";
+  $("devices-count").textContent = `${summary.device_count || 0} ${plural(summary.device_count || 0, "device", "devices")}`;
 }
 
 /* ---------- Findings ---------- */
 
 function severityInfo(severity) {
-  if (severity === "high") return { text: "Needs attention", cls: "finding-kicker", mark: "finding-mark" };
-  if (severity === "medium") return { text: "Worth a look", cls: "finding-kicker sev-medium", mark: "finding-mark sev-medium" };
-  return { text: "Info", cls: "finding-kicker sev-low", mark: "finding-mark sev-low" };
+  if (severity === "high") return { text: "Needs attention", cls: "finding-kicker", icon: "" };
+  if (severity === "medium") return { text: "Worth a look", cls: "finding-kicker sev-medium", icon: " sev-medium" };
+  return { text: "Info", cls: "finding-kicker sev-low", icon: " sev-low" };
 }
 
 function buildFinding(exp) {
@@ -343,7 +361,7 @@ function buildFinding(exp) {
   const confirmed = exp.status === "confirmed";
 
   const head = el("div", null, "finding-head");
-  head.appendChild(el("span", null, sev.mark));
+  head.appendChild(iconTile(findingIcon(exp), "finding-icon" + sev.icon));
   const headText = el("div", null, "finding-headtext");
   headText.appendChild(el("p", sev.text, sev.cls));
   headText.appendChild(el("h4", exp.title || "Something can be seen from the internet", "finding-title"));
@@ -366,14 +384,14 @@ function buildFinding(exp) {
 
   const actions = el("div", null, "key-row");
   if (exp.fixable) {
-    const fix = el("button", pendingFix.has(exp.id) ? "Closing it…" : "Fix it for me", "key key-dark key-sm");
+    const fix = el("button", pendingFix.has(exp.id) ? "Closing it…" : "Fix it for me", "btn btn-primary btn-sm");
     fix.type = "button";
     fix.disabled = pendingFix.has(exp.id);
     fix.addEventListener("click", () => fixExposure(exp.id));
     actions.appendChild(fix);
   }
   if (steps.length) {
-    const toggle = el("button", "Show me how", "key key-pale key-sm");
+    const toggle = el("button", "Show me how", "btn btn-secondary btn-sm");
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", String(openSteps.has(exp.id)));
     toggle.addEventListener("click", () => {
@@ -407,12 +425,14 @@ function buildFinding(exp) {
 function renderExposures() {
   const list = $("exposure-list");
   const note = $("internet-note");
+  const count = $("findings-count");
   list.replaceChildren();
   note.hidden = true;
   note.textContent = "";
   const result = currentResult;
   const exposures = result.exposures || [];
   const check = result.external_check || {};
+  count.textContent = exposures.length ? `${exposures.length} open` : check.status === "checked" ? "All clear" : "Not checked";
 
   if (exposures.length) {
     exposures.forEach((exp) => list.appendChild(buildFinding(exp)));
@@ -424,7 +444,7 @@ function renderExposures() {
   }
   if (check.status === "checked") {
     const clear = el("div", null, "all-clear");
-    clear.appendChild(el("span", null, "lamp lamp-green"));
+    clear.appendChild(svgIcon(ICONS.check));
     clear.appendChild(el("span", "Nothing on your network can be seen from the internet."));
     list.appendChild(clear);
     if (check.note) {
@@ -454,6 +474,10 @@ function renderWatch() {
   } else {
     status.textContent = "Not watching." + (last ? ` Last check ${last}.` : "");
   }
+  const chip = $("watch-chip");
+  chip.hidden = !watchStatus.running;
+  if (watchStatus.running) $("watch-chip-text").textContent = "Watching";
+  if ($("stat-watch")) $("stat-watch").textContent = watchStatus.running ? "On" : "Off";
 }
 
 function renderAlerts() {
@@ -461,6 +485,7 @@ function renderAlerts() {
   const list = $("alert-list");
   list.replaceChildren();
   const notes = Array.isArray(watchStatus.notifications) ? watchStatus.notifications : [];
+  $("alerts-count").textContent = notes.length ? String(notes.length) : "";
   if (!notes.length) {
     section.hidden = true;
     return;
@@ -511,6 +536,7 @@ async function toggleWatch(enabled) {
   renderBanner();
   renderWatch();
   renderAlerts();
+  if (currentResult) renderStatus();
 }
 
 async function pollWatch() {
@@ -544,6 +570,7 @@ function renderHistory() {
   const section = $("history-section");
   const list = $("history-list");
   list.replaceChildren();
+  $("history-count").textContent = historyActions.length ? String(historyActions.length) : "";
   if (!historyActions.length) {
     section.hidden = true;
     return;
@@ -553,8 +580,7 @@ function renderHistory() {
     const item = el("div", null, "log-item");
     let lamp = "lamp-green";
     if (action.status === "undone") lamp = "lamp-idle";
-    else if (action.status === "failed") lamp = "lamp-orange";
-    else if (action.status === "unverified") lamp = "lamp-orange";
+    else if (action.status === "failed" || action.status === "unverified") lamp = "lamp-orange";
     item.appendChild(el("span", null, "lamp " + lamp));
     const copy = el("div", null, "log-copy");
     copy.appendChild(el("p", action.title || "Change", "log-title"));
@@ -562,7 +588,7 @@ function renderHistory() {
     copy.appendChild(el("p", (action.detail || "") + (when ? " · " + when : ""), "log-detail"));
     item.appendChild(copy);
     if (action.status === "fixed" || action.status === "unverified") {
-      const undo = el("button", "Undo", "key key-pale key-sm");
+      const undo = el("button", "Undo", "btn btn-secondary btn-sm");
       undo.type = "button";
       undo.disabled = pendingUndo.has(action.id);
       undo.addEventListener("click", () => undoAction(action.id));
@@ -612,7 +638,8 @@ function renderDevices() {
   devices.forEach((device) => {
     const row = el("article", null, "device");
     const head = el("div", null, "device-head");
-    head.appendChild(pictogram(device.kind));
+    const icon = Object.hasOwn(ICONS, device.kind) ? ICONS[device.kind] : ICONS.unknown;
+    head.appendChild(iconTile(icon, "device-icon"));
     head.appendChild(el("h4", device.name || "Unknown device", "device-name"));
     if (device.is_self) head.appendChild(el("span", "This device", "tag"));
     row.appendChild(head);

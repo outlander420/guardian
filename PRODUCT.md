@@ -40,6 +40,7 @@ a closed hole, not a dashboard to interpret.
 ## Interface direction
 
 Catalog-pinned by the owner: **Braun Functionalism** from the Interfaces
-collection (see `DESIGN.md`). A pale instrument housing, a dark recessed
-display for readings, round tactile keys for actions, and one orange signal
-accent.
+collection, executed in Operate mode (see `DESIGN.md`): Barlow type, warm
+limestone ground and warm-white panels, one dark graphite reading display with
+oversized tabular numerals, orange as the single action and signal colour, and
+standard web controls around it.

@@ -9,8 +9,9 @@
   https://github.com/outlander420/guardian (master pushed).
 - Active project: yes — Guardian is the current workspace project.
 - Stage: g-001..g-004 passing (verifier PASS 2026-12-20). Specs:
-  docs/SPEC-g001..g004.md; interface direction DESIGN.md (Braun
-  Functionalism, D-G-005; pinned by owner from the Interfaces collection).
+  docs/SPEC-g001..g004.md; interface direction DESIGN.md (Braun Functionalism
+  in Operate mode, D-G-005; refreshed UI v4 with Barlow type and reading
+  display).
 - Current highest-priority unfinished feature: `g-005` Native desktop
   packaging and installers (Windows/macOS/Linux) — not started.
 - Current blocker: none.
@@ -301,3 +302,34 @@
   passing.
 - Next best step: g-005 Native desktop packaging and installers
   (Windows/macOS/Linux); then g-006 launch kit, g-007 Pro licensing.
+
+### Session 008 — 2026-12-20 — UI refresh v4 (Braun Functionalism in Operate mode)
+
+- Goal: Owner still found the UI not good enough; rebuild it with the
+  impeccable skill as a working product first, with Braun lending type,
+  palette, density and one signature move.
+- Completed:
+  - DESIGN.md rewritten for the v4 direction; PRODUCT.md interface line
+    updated.
+  - Bundled Barlow (400/500/600/700) + Barlow Semi Condensed (500/600/700)
+    OFL fonts (~158 KB) in ui/fonts; /fonts/{name} allow-listed route with
+    tests; CSP unchanged.
+  - ui/index.html, ui/style.css, ui/app.js rewritten: top bar with 2x2 tile
+    mark + Watching chip; asymmetric welcome (copy + consent + checks list
+    left, graphite reading display right); results with reading display band
+    (big tabular figure, heading, subline, Devices/Outside check/Watching
+    stats, Check again key) and 2-column grid (findings left; Keep watching,
+    Alerts, What I did right; devices below); finding cards with relevant
+    icons (camera/chip/router/alert), orange primary keys, steps well,
+    technical details; custom checkbox/switch; 24h time readouts; entrance
+    stagger + press feedback (reduced-motion aware).
+  - Disabled primary button neutral; banner dismiss icon sized.
+- Verification run: ./init.sh exit 0; 97 Go tests + 7 tool tests; go vet /
+  gofmt / race clean; contrast pairs AA (lowest white on accent 4.80,
+  accent-strong on ground 5.12, border-strong 3.05+); browser L3: welcome,
+  scanning, results (orange 2 problems found), watch on (green switch,
+  Watching chip, stat On), fix (banner + 1 problem found + What I did), watch
+  auto-fix tick (green 0, all-clear, Alerts, no repeat alerts), console clean.
+- Known risks: unchanged (real ntfy/router/worker untested; mobile CSS-only;
+  browser checks implementer-run).
+- Next best step: g-005 native packaging + installers.

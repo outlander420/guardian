@@ -98,6 +98,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /style.css", s.handleAsset("style.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /app.js", s.handleAsset("app.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /fonts/{name}", s.handleFont)
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/scan", s.handleStartScan)
 	mux.HandleFunc("GET /api/scan/{id}", s.handleScanState)
@@ -143,6 +144,33 @@ func (s *Server) handleAsset(name, contentType string) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(data)
 	}
+}
+
+// allowedFonts is the fixed allow-list of bundled Barlow font files.
+var allowedFonts = map[string]bool{
+	"barlow-400.woff2":               true,
+	"barlow-500.woff2":               true,
+	"barlow-600.woff2":               true,
+	"barlow-700.woff2":               true,
+	"barlow-semicondensed-500.woff2": true,
+	"barlow-semicondensed-600.woff2": true,
+	"barlow-semicondensed-700.woff2": true,
+}
+
+func (s *Server) handleFont(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !allowedFonts[name] {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := fs.ReadFile(ui.Files, "fonts/"+name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "font/woff2")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write(data)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

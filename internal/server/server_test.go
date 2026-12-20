@@ -70,7 +70,7 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"Keep watching",
 		"Watch this network",
 		"What I did",
-		"Guardian runs on this computer",
+		"Runs on this computer",
 		"port numbers and a random code",
 		"Home network monitor",
 	} {
@@ -144,6 +144,26 @@ func TestAssetsServe(t *testing.T) {
 		}
 		if strings.Contains(line, "${") || strings.Contains(line, "device.") || strings.Contains(line, "service.") || strings.Contains(line, "exp.") {
 			t.Errorf("app.js assigns dynamic data via innerHTML: %s", strings.TrimSpace(line))
+		}
+	}
+	for name, wantType := range map[string]string{
+		"/fonts/barlow-600.woff2":               "font/woff2",
+		"/fonts/barlow-semicondensed-700.woff2": "font/woff2",
+	} {
+		resp := get(t, ts.URL+name, nil)
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s status %d", name, resp.StatusCode)
+		}
+		if ct := resp.Header.Get("Content-Type"); ct != wantType {
+			t.Errorf("GET %s content-type %q", name, ct)
+		}
+		if len(readAll(t, resp)) < 1000 {
+			t.Errorf("GET %s body too small", name)
+		}
+	}
+	for _, path := range []string{"/fonts/nope.woff2", "/fonts/..%2findex.html"} {
+		if resp := get(t, ts.URL+path, nil); resp.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s: want 404, got %d", path, resp.StatusCode)
 		}
 	}
 }
