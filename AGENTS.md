@@ -1,0 +1,63 @@
+# AGENTS.md — guardian (working name)
+
+Autonomous security agent for home and small-office networks: finds what is
+exposed to the internet, fixes it, verifies the fix from outside, keeps
+watching. Product brief: `docs/VISION.md`.
+
+## Tech Stack
+
+- Agent: Go (single static binary, stdlib-first, cross-compiled releases)
+- Local UI: embedded vanilla HTML/JS served on localhost (no build step)
+- External reachability probe: Cloudflare Worker (free tier, `cloudflare:sockets`)
+- Dev tooling: Python 3 stdlib only (`tools/muse.py`, build-time model client)
+- Tests: `go test ./...` with fixtures/mocks (no real LAN or internet needed)
+
+## Quick Start
+
+Run from the project root:
+
+- Baseline: `./init.sh` (harness checks, gofmt, go vet, go test, muse tool tests)
+- Test: `go test ./...`
+- Vet: `go vet ./...`
+- Format check: `gofmt -l .` (must print nothing)
+- Run agent: `go run ./cmd/guardian scan`
+- Muse client check: `python3 tools/muse.py --check` (build-time only)
+
+## Module Map
+
+- `cmd/guardian/` — CLI entry point
+- `internal/discover/` — ARP/neigh, mDNS, SSDP/UPnP device discovery
+- `internal/audit/` — exposure checks (UPnP IGD, NAT-PMP, risky/AI services)
+- `internal/fix/` — auto-fix actions, verification, undo log
+- `internal/probe/` — external reachability probe client (signed tokens)
+- `internal/webui/` — embedded local dashboard
+- `tools/` — build-time tooling (Muse client), never shipped in the binary
+- `docs/` — product vision and design notes
+
+## Hard Constraints
+
+1. Local-first: no telemetry, no cloud account required, no paid runtime
+   service. Nothing in the shipped product may call the Muse endpoint.
+2. Only scan networks the user owns or is explicitly authorised to test.
+   External probing requires a one-time token issued by the agent; never scan
+   third-party IPs.
+3. Every auto-fix must be logged, reversible (undo), and limited to risky or
+   user-approved items.
+4. Go stdlib-first; new dependencies need a recorded reason in `DECISIONS.md`.
+5. Tests must pass offline using fixtures/mocks; no real network dependency.
+6. `gofmt`, `go vet`, and tests clean before any task is done; user-visible
+   behavior needs a recorded end-to-end run.
+7. Never commit secrets, tokens, or real network captures of other people.
+
+## Docs
+
+- `docs/VISION.md` — product brief, wedge, business model, MVP scope
+- `DECISIONS.md` — append-only, hard-to-reverse decisions
+- `feature_list.json` — feature states, verification, evidence
+- `progress.md` — current verified state + session log
+
+## Definition of Done
+
+`./init.sh` exits 0; feature verification commands ran with evidence recorded
+in `feature_list.json`; independent verifier passed for Tier 2 / cross-file
+behavior changes; work committed in the project repo.

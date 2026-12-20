@@ -1,0 +1,17 @@
+# Go build output
+/guardian
+/bin/
+*.exe
+*.test
+*.out
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local runtime data
+/state/
+*.log
+.env
