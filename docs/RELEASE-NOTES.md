@@ -1,0 +1,56 @@
+# Guardian release notes
+
+## v0.1.1 — 2026-12-22
+
+A small follow-up to `v0.1.0` focused on the openings Guardian cannot close
+automatically.
+
+### Guided close for direct exposures
+
+- Findings that are not UPnP mappings (router services, DMZ hosts, manual
+  port forwards) now show plain steps for closing them yourself.
+- The steps match the service: FTP, Telnet, a camera, SMB, an admin page or a
+  generic case.
+- When Guardian can read the router brand from the router's own data, the
+  steps include a brand hint (TP-Link, Netgear, Asus, Linksys or Xfinity).
+  Menus differ between router models, so treat the wording as a hint, not an
+  exact path.
+- **Open router settings** opens the router's admin page in a new tab when
+  the router address is a private address.
+- **I closed it, check again** starts a fresh check from the card so you can
+  see whether the opening is gone.
+- Automatic closing is still limited to UPnP mappings. Guardian does not log
+  in to the router or change router settings itself.
+
+### Already included in these desktop builds (first shipped in v0.1.0)
+
+- UX polish: bulk close key, focus restoration, plain-language copy sweep,
+  clearer unknown-device wording, a next step on the all-clear screen, and
+  tidier progress and log presentation.
+- Saved Keep watching settings: check cadence, desktop messages, optional
+  webhook address and whether watching is on; watching resumes on the next
+  launch.
+- Desktop notifications, plus optional ntfy/webhook alerts.
+- Closing the window hides Guardian to the tray/menu bar while it keeps
+  watching; the tray menu has **Open Guardian**, **Start Guardian when I sign
+  in** and **Quit Guardian**.
+- A second launch exits with `Guardian is already running.` instead of
+  starting another server.
+
+### Landing page and docs
+
+- The landing page and README now point to the latest release, and the
+  landing page links a public feedback discussion.
+- `docs/MARKETING.md` adds a launch playbook with ready-to-post copy.
+
+### Still honest about the limits
+
+- Builds are unsigned (zero-budget project). On macOS approve Guardian once
+  in **System Settings > Privacy & Security > Open Anyway**; on Windows
+  choose **More info > Run anyway** if SmartScreen appears. Check downloads
+  against `SHA256SUMS`.
+- The 10-participant non-technical user test has not been run yet; the script
+  and blank notes are in `docs/USER-TEST-SCRIPT.md` and
+  `docs/USER-TEST-NOTES.md`.
+- Real tray clicks, sign-out/start-at-login and fresh-machine installs remain
+  manual checklist items in `README.md`.

@@ -13,12 +13,13 @@ optional ntfy / webhook push, persistent history), **guided close for direct
 exposures** (service-aware steps, router settings shortcut, card re-check, and
 an optional router-brand hint), and native desktop builds
 with tray icon, start-at-login and installers for Windows, macOS and Linux
-(desktop builds and installers are published from the `v0.1.0` GitHub
-Release).
+(desktop builds and installers are published from GitHub Releases; the latest
+is `v0.1.1`).
 
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
 - Interface direction: [`DESIGN.md`](DESIGN.md) (Braun Functionalism)
+- Release notes: [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md)
 - Landing page: [`site/index.html`](site/index.html) (plain static HTML/CSS, deployed to GitHub Pages by `.github/workflows/pages.yml` on push to master; live at <https://outlander420.github.io/guardian/>)
 - 30-second demo script: [`docs/DEMO.md`](docs/DEMO.md); preview illustration [`site/assets/demo.svg`](site/assets/demo.svg)
 - User-test kit: [`docs/USER-TEST-SCRIPT.md`](docs/USER-TEST-SCRIPT.md) and blank notes template [`docs/USER-TEST-NOTES.md`](docs/USER-TEST-NOTES.md) (10 non-technical participants; **no sessions have been run yet**)
@@ -89,9 +90,11 @@ checklist below because headless CI only checks that the UI loads.
 
 The packaging pipeline in `.github/workflows/release.yml` builds and
 CI-verifies packages for all six targets: Windows amd64/arm64, macOS
-amd64/arm64 and Linux amd64/arm64. The first tagged release is live:
-**[v0.1.0](https://github.com/outlander420/guardian/releases/tag/v0.1.0)**.
-It contains:
+amd64/arm64 and Linux amd64/arm64. The latest tagged release is
+**[v0.1.1](https://github.com/outlander420/guardian/releases/tag/v0.1.1)**
+(see [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) for what changed;
+[v0.1.0](https://github.com/outlander420/guardian/releases/tag/v0.1.0) was the
+first tagged build). Each release contains:
 
 - **Windows**: `Guardian-Setup-<version>-windows-amd64.exe` (or `arm64`)
 - **macOS**: `Guardian-<version>-macos-arm64.dmg` (or `amd64`)
@@ -120,13 +123,13 @@ CGO_ENABLED=1 go build -tags desktop -o dist/guardian ./cmd/guardian
 
 `--smoke` opens the native window, waits for the embedded UI to load, and
 exits 0 (used by CI). Release packaging lives in `packaging/` and
-`.github/workflows/release.yml`; a `v*` tag is configured to publish all
-packages once that release path has been exercised.
+`.github/workflows/release.yml`; pushing a `v*` tag publishes all packages to
+a GitHub Release.
 
 ### Fresh-machine smoke checklist
 
-1. Use the installer artifact for your OS from the CI run (or a future
-   release) and check its SHA256 against `SHA256SUMS`.
+1. Use the installer artifact for your OS from the release (or a CI run) and
+   check its SHA256 against `SHA256SUMS`.
 2. Install and launch from the Start Menu / Applications / app launcher; no
    terminal opens and no localhost URL is shown.
 3. Confirm the Guardian window loads the welcome screen and the tray/menu-bar

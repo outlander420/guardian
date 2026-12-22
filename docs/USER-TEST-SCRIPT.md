@@ -60,7 +60,7 @@ the shared notes file.
 
 - Facilitator plus one note-taker if possible. One person talks; one writes.
 - Give the participant the installer for their OS (unsigned build from the
-  CI artifact or a future release). Do not pre-install it.
+  published GitHub Release). Do not pre-install it.
 - Use the sample network fixture unless the participant explicitly chooses
   their own network and confirms they own it. If a real finding appears,
   pause and explain before touching anything.

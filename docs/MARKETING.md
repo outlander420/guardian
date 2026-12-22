@@ -1,4 +1,4 @@
-# Marketing playbook — Guardian 0.1.0
+# Marketing playbook — Guardian 0.1.1
 
 Goal: get 10+ real non-technical users to install and try Guardian, and collect
 honest feedback.
@@ -44,7 +44,7 @@ the internet and closes it for you.
 > - No account, no telemetry, no terminal
 >
 > Landing page: <https://outlander420.github.io/guardian/>
-> Download: <https://github.com/outlander420/guardian/releases/tag/v0.1.0>
+> Download: <https://github.com/outlander420/guardian/releases/tag/v0.1.1>
 >
 > Builds are unsigned, so Windows/macOS will ask you to approve it once.
 > If you try it, tell me what confused you — that is the most useful feedback.
@@ -66,7 +66,7 @@ the internet
 >
 > Code: <https://github.com/outlander420/guardian>
 > Landing page: <https://outlander420.github.io/guardian/>
-> Download: <https://github.com/outlander420/guardian/releases/tag/v0.1.0>
+> Download: <https://github.com/outlander420/guardian/releases/tag/v0.1.1>
 >
 > Ask me anything about the scan, the probe safety model, or the UI.
 
@@ -85,8 +85,8 @@ the internet
 
 **Post 3:**
 
-> If you want to test it, the 0.1.0 builds are here:
-> <https://github.com/outlander420/guardian/releases/tag/v0.1.0>
+> If you want to test it, the 0.1.1 builds are here:
+> <https://github.com/outlander420/guardian/releases/tag/v0.1.1>
 > Tell me what confused you. That is the most useful feedback.
 
 ### Friend / family DM
@@ -94,7 +94,7 @@ the internet
 > Can you do a 5-minute favor? I built a small app that checks whether your
 > home Wi-Fi is exposing anything to the internet. If you can install it and
 > press one button, I want to see where it confuses you.
-> <https://github.com/outlander420/guardian/releases/tag/v0.1.0>
+> <https://github.com/outlander420/guardian/releases/tag/v0.1.1>
 
 ## What not to say
 
