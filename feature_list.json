@@ -256,6 +256,24 @@
       "notes": "Passing (verifier attempt 1 PASS, 2026-12-22). Spec: docs/SPEC-g005f.md. Automatic close remains limited to UPnP mappings; router login/settings changes stay manual. Next: user feedback on guided close, brand-specific wording when real router/model is known."
     },
     {
+      "id": "g-005g",
+      "priority": 5.7,
+      "area": "fix",
+      "title": "Router-agnostic guided close",
+      "user_visible_behavior": "Direct exposures get service-aware guided steps that work across routers, with no brand names or brand-specific menu paths. Users still get Open router settings and I closed it, check again.",
+      "status": "in_progress",
+      "verification": [
+        "./init.sh",
+        "go test -race ./... -count=1",
+        "fixture-mode L3: direct FTP exposure shows generic service-aware steps with no brand copy and keeps both user keys"
+      ],
+      "evidence": [
+        "2026-12-23 worker (deepseek-v4.1-flash) g-005g on branch g005g-generic-guided: removed internal/audit/brand.go and RouterBrand/router_brand, removed brand step parameters and UI brand hint, kept service-aware generic steps for FTP/Telnet/camera/SMB/admin and the Open router settings + I closed it check again keys; updated tests to router-agnostic assertions; updated SPEC-g005f/README/release notes.",
+        "2026-12-23 verification (worker): ./init.sh exit 0; go test -race clean; fixture mode on 18789 with direct FTP exposure returned 4 generic service-aware steps with no brand copy and both keys; served app.js/style.css contained no brand names."
+      ],
+      "notes": "in_progress — merged into master as dd225e7 (fast-forward from g005g-generic-guided); verifier pending. v0.1.1 release still contains the earlier brand-specific wording; a new release will carry the router-agnostic version."
+    },
+    {
       "id": "g-006",
       "priority": 6,
       "area": "launch",
