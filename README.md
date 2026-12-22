@@ -9,7 +9,9 @@ readout results header, Schibsted Grotesk + IBM Plex Mono), exposure verdicts
 (UPnP IGD router mappings + requester-IP-only probe), **Fix it for me**
 (one-click close, outside re-check, Undo, guided steps), **Keep watching**
 (scheduled re-checks, automatic fixes for new openings, in-app alerts,
-optional ntfy / webhook push, persistent history), and native desktop builds
+optional ntfy / webhook push, persistent history), **guided close for direct
+exposures** (service-aware steps, router settings shortcut, card re-check, and
+an optional router-brand hint), and native desktop builds
 with tray icon, start-at-login and installers for Windows, macOS and Linux
 (desktop builds and installers are published from the `v0.1.0` GitHub
 Release).
@@ -21,7 +23,7 @@ Release).
 - 30-second demo script: [`docs/DEMO.md`](docs/DEMO.md); preview illustration [`site/assets/demo.svg`](site/assets/demo.svg)
 - User-test kit: [`docs/USER-TEST-SCRIPT.md`](docs/USER-TEST-SCRIPT.md) and blank notes template [`docs/USER-TEST-NOTES.md`](docs/USER-TEST-NOTES.md) (10 non-technical participants; **no sessions have been run yet**)
 - Marketing playbook: [`docs/MARKETING.md`](docs/MARKETING.md) (channels, ready-to-post copy, 7-day plan)
-- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md), [`docs/SPEC-g005d.md`](docs/SPEC-g005d.md), [`docs/SPEC-g005e.md`](docs/SPEC-g005e.md)
+- Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md), [`docs/SPEC-g005d.md`](docs/SPEC-g005d.md), [`docs/SPEC-g005e.md`](docs/SPEC-g005e.md), [`docs/SPEC-g005f.md`](docs/SPEC-g005f.md)
 - External probe: [`probe/README.md`](probe/README.md)
 - Decisions: [`DECISIONS.md`](DECISIONS.md)
 

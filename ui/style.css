@@ -421,6 +421,7 @@ h1 {
   letter-spacing: 0;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
   transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out, transform 100ms ease-out;
 }
 
@@ -1109,6 +1110,12 @@ h1 {
   font-weight: 600;
   color: var(--muted);
   margin-bottom: 8px;
+}
+
+.steps-hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0 0 8px;
 }
 
 .steps-well ol {

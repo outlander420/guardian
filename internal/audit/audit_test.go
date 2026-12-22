@@ -222,12 +222,18 @@ func TestAuditDirectExposureWhenProbeOpen(t *testing.T) {
 	if cam.DeviceName != "Camera" || cam.DeviceIP != "192.168.1.31" || cam.InternalPort != 554 || cam.ExternalPort != 554 {
 		t.Errorf("unexpected direct exposure fields: %+v", cam)
 	}
-	if len(cam.Steps) != 4 || !strings.Contains(cam.Steps[0], "Stop Camera stream") || !strings.Contains(cam.Steps[2], "DMZ") {
+	if len(cam.Steps) != 4 || !strings.Contains(cam.Steps[0], "camera's stream sharing") ||
+		!strings.Contains(cam.Steps[0], "RTSP") || !strings.Contains(cam.Steps[2], "DMZ") ||
+		!strings.Contains(cam.Steps[2], "port 554 (RTSP)") || !strings.Contains(cam.Steps[3], "I closed it, check again") {
 		t.Errorf("unexpected direct manual steps: %+v", cam.Steps)
 	}
 	admin, ok := byTitle["Device control page can be seen from the internet"]
 	if !ok || admin.Severity != model.RiskMedium {
 		t.Errorf("unexpected admin exposure: %+v", admin)
+	}
+	if admin.Fixable || len(admin.Steps) != 4 || !strings.Contains(admin.Steps[0], "remote admin") ||
+		!strings.Contains(admin.Steps[2], "port 80") {
+		t.Errorf("unexpected admin direct steps: %+v", admin.Steps)
 	}
 }
 
@@ -441,5 +447,156 @@ func TestAuditMissingProbeResultStaysSuspected(t *testing.T) {
 	}
 	if res.Exposures[0].ExternalPort != 554 {
 		t.Errorf("unexpected exposure: %+v", res.Exposures[0])
+	}
+}
+
+func TestDirectStepsAreServiceAware(t *testing.T) {
+	cases := []struct {
+		name      string
+		service   model.Service
+		subject   string
+		port      int
+		wantStep0 []string
+		wantPort  string
+	}{
+		{
+			name: "FTP", service: model.Service{Name: "FTP", Port: 21, Category: model.CategoryRisky},
+			subject: "File sharing (FTP)", port: 21,
+			wantStep0: []string{"FTP", "file sharing", "FTP Server"}, wantPort: "port 21 (FTP)",
+		},
+		{
+			name: "Telnet", service: model.Service{Name: "Telnet", Port: 23, Category: model.CategoryRisky},
+			subject: "Old remote login (Telnet)", port: 23,
+			wantStep0: []string{"Telnet", "remote login", "Remote Management"}, wantPort: "port 23 (Telnet)",
+		},
+		{
+			name: "RTSP camera", service: model.Service{Name: "RTSP camera", Port: 554, Category: model.CategoryRisky},
+			subject: "Camera stream", port: 554,
+			wantStep0: []string{"camera", "stream sharing", "RTSP"}, wantPort: "port 554 (RTSP)",
+		},
+		{
+			name: "SMB", service: model.Service{Name: "SMB", Port: 445, Category: model.CategoryRisky},
+			subject: "File sharing (SMB)", port: 445,
+			wantStep0: []string{"SMB", "file sharing", "Windows"}, wantPort: "port 445 (SMB)",
+		},
+		{
+			name: "Device admin page", service: model.Service{Name: "Device admin page", Port: 8080, Category: model.CategoryRisky},
+			subject: "Device control page", port: 8080,
+			wantStep0: []string{"remote admin", "Remote Management"}, wantPort: "port 8080",
+		},
+		{
+			name: "other risky service", service: model.Service{Name: "Custom service", Port: 9001, Category: model.CategoryRisky},
+			subject: "Something risky", port: 9001,
+			wantStep0: []string{"Stop Something risky", "only answers on this computer"}, wantPort: "port 9001",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			steps := directSteps(&tc.service, tc.subject, tc.port, "")
+			if len(steps) != 4 {
+				t.Fatalf("want 4 guided steps, got %d: %+v", len(steps), steps)
+			}
+			for _, want := range tc.wantStep0 {
+				if !strings.Contains(steps[0], want) {
+					t.Errorf("step 1 %q missing %q", steps[0], want)
+				}
+			}
+			if !strings.Contains(steps[1], "router's settings page") {
+				t.Errorf("step 2 should point to router settings: %q", steps[1])
+			}
+			if !strings.Contains(steps[2], tc.wantPort) || !strings.Contains(steps[2], "DMZ") {
+				t.Errorf("step 3 should name DMZ and %q: %q", tc.wantPort, steps[2])
+			}
+			if !strings.Contains(steps[3], "I closed it, check again") {
+				t.Errorf("last step should offer the card check key: %q", steps[3])
+			}
+		})
+	}
+	// Nil service falls back safely without panicking.
+	if steps := directSteps(nil, "Something", 1234, ""); len(steps) != 4 || !strings.Contains(steps[0], "Stop Something") {
+		t.Errorf("unexpected nil-service fallback: %+v", steps)
+	}
+}
+
+func TestDetectBrand(t *testing.T) {
+	cases := map[string]string{
+		"TP-Link Archer AX21":  "TP-Link",
+		"TpLink Home Router":   "TP-Link",
+		"Netgear Nighthawk":    "Netgear",
+		"Orbi WiFi 6":          "Netgear",
+		"ASUS RT-AX88U":        "Asus",
+		"Linksys Velop MX4200": "Linksys",
+		"Xfinity Gateway":      "Xfinity",
+		"Home Router":          "",
+		"XR-500":               "",
+		"":                     "",
+	}
+	for text, want := range cases {
+		if got := DetectBrand(text); got != want {
+			t.Errorf("DetectBrand(%q) = %q, want %q", text, got, want)
+		}
+	}
+	if got := (&UPnPGateway{FriendlyName: "TP-Link", ModelName: "Archer AX21"}).Brand(); got != "TP-Link" {
+		t.Errorf("UPnPGateway.Brand() = %q, want TP-Link", got)
+	}
+	if got := (*UPnPGateway)(nil).Brand(); got != "" {
+		t.Errorf("nil gateway brand = %q, want empty", got)
+	}
+	if got := (&UPnPGateway{FriendlyName: "Home Router", ModelName: "XR-500"}).Brand(); got != "" {
+		t.Errorf("unknown gateway brand = %q, want empty", got)
+	}
+}
+
+func TestBrandSpecificGuidedSteps(t *testing.T) {
+	cases := []struct {
+		brand string
+		path  string
+	}{
+		{"TP-Link", "NAT Forwarding"},
+		{"Netgear", "Advanced Setup"},
+		{"Asus", "Virtual Server"},
+		{"Linksys", "Apps and Gaming"},
+		{"Xfinity", "At a Glance"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.brand, func(t *testing.T) {
+			steps := directSteps(&model.Service{Name: "FTP", Port: 21}, "File sharing (FTP)", 21, tc.brand)
+			if !strings.Contains(steps[1], tc.brand) || !strings.Contains(steps[1], "router's settings page") {
+				t.Errorf("brand open step wrong: %q", steps[1])
+			}
+			if !strings.Contains(steps[2], tc.brand) || !strings.Contains(steps[2], tc.path) || !strings.Contains(steps[2], "port 21 (FTP)") {
+				t.Errorf("brand close step wrong: %q", steps[2])
+			}
+			mapping := manualSteps("File sharing (FTP)", 21, false, tc.brand)
+			if len(mapping) != 3 || !strings.Contains(mapping[0], tc.brand) || !strings.Contains(mapping[1], tc.path) || !strings.Contains(mapping[1], "port 21") {
+				t.Errorf("brand mapping steps wrong: %+v", mapping)
+			}
+		})
+	}
+	// Unknown brand uses generic wording only.
+	generic := directSteps(&model.Service{Name: "FTP", Port: 21}, "File sharing (FTP)", 21, "")
+	if strings.Contains(generic[1], "TP-Link") || strings.Contains(generic[2], "NAT Forwarding") {
+		t.Errorf("unknown brand should not mention a brand path: %+v", generic)
+	}
+	if !strings.Contains(generic[2], "Port Forwarding") || !strings.Contains(generic[2], "Virtual Servers") {
+		t.Errorf("generic router step changed: %q", generic[2])
+	}
+}
+
+func TestAuditDirectExposureCarriesRouterBrand(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{name: "TP-Link Archer AX21"}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: true}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 1 {
+		t.Fatalf("want 1 direct exposure, got %d: %+v", len(res.Exposures), res.Exposures)
+	}
+	exp := res.Exposures[0]
+	if exp.Fixable || exp.RouterBrand != "TP-Link" {
+		t.Fatalf("unexpected direct exposure metadata: %+v", exp)
+	}
+	if len(exp.Steps) != 4 || !strings.Contains(exp.Steps[1], "TP-Link") ||
+		!strings.Contains(exp.Steps[2], "NAT Forwarding") || !strings.Contains(exp.Steps[2], "port 554 (RTSP)") {
+		t.Errorf("brand-specific direct steps not applied: %+v", exp.Steps)
 	}
 }

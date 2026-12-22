@@ -136,7 +136,7 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 		}
 	}
 
-	exposures := buildExposures(res, devByIP, mappings, probeChecked, probed, open)
+	exposures := buildExposures(res, devByIP, mappings, firstGatewayBrand(opts.Gateways), probeChecked, probed, open)
 	res.Exposures = exposures
 	res.ExternalCheck = check
 	res.Summary.ExposureCount = len(exposures)
@@ -145,7 +145,7 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 	}
 }
 
-func buildExposures(res *model.Result, devByIP map[string]*model.Device, mappings []mappingRef, probeChecked bool, probed map[int]bool, open map[int]bool) []model.Exposure {
+func buildExposures(res *model.Result, devByIP map[string]*model.Device, mappings []mappingRef, directBrand string, probeChecked bool, probed map[int]bool, open map[int]bool) []model.Exposure {
 	var out []model.Exposure
 	coveredInternal := map[string]bool{}
 
@@ -218,6 +218,7 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 			tech.Banner = svc.Tech.Banner
 			tech.Path = svc.Tech.Path
 		}
+		brand := gatewayBrand(ref.gw)
 		out = append(out, model.Exposure{
 			ID:           fmt.Sprintf("exp-%s-%d", strings.ToLower(m.Protocol), m.ExternalPort),
 			Title:        title,
@@ -234,7 +235,8 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 			Evidence:     evidence,
 			Tech:         tech,
 			Fixable:      true,
-			Steps:        manualSteps(subject, m.ExternalPort, false),
+			Steps:        manualSteps(subject, m.ExternalPort, false, brand),
+			RouterBrand:  brand,
 		})
 		coveredInternal[m.InternalClient+":"+fmt.Sprint(m.InternalPort)] = true
 	}
@@ -269,8 +271,9 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 						Banner: svc.Tech.Banner,
 						Path:   svc.Tech.Path,
 					},
-					Fixable: false,
-					Steps:   manualSteps(directSubject, svc.Port, true),
+					Fixable:     false,
+					Steps:       directSteps(&svc, directSubject, svc.Port, directBrand),
+					RouterBrand: directBrand,
 				})
 			}
 		}
@@ -296,19 +299,93 @@ func SortExposures(list []model.Exposure) {
 
 // manualSteps gives plain-language instructions for closing an exposure by
 // hand (used as the primary path for non-fixable findings and as a fallback).
-func manualSteps(subject string, port int, direct bool) []string {
+func manualSteps(subject string, port int, direct bool, brand string) []string {
 	if direct {
-		return []string{
-			fmt.Sprintf("Stop %s, or set it so it only answers on this computer.", subject),
-			"Open your router's settings page in a browser. The address is usually printed on the router.",
-			fmt.Sprintf("Turn off DMZ, or remove any port forwarding that mentions port %d.", port),
-			"Come back to Guardian and press Check again.",
-		}
+		return directSteps(nil, subject, port, brand)
 	}
 	return []string{
-		"Open your router's settings page in a browser. The address is usually printed on the router.",
-		fmt.Sprintf("Find Port forwarding or Virtual server, and remove the entry for port %d.", port),
+		routerOpenStep(brand),
+		routerCloseStep(brand, port, ""),
 		"Come back to Guardian and press Check again.",
+	}
+}
+
+// directSteps gives service-aware instructions for a direct exposure (DMZ
+// host, manual forward or router service). Guardian never changes these
+// settings automatically.
+func directSteps(svc *model.Service, subject string, port int, brand string) []string {
+	return []string{
+		directDeviceStep(svc, subject),
+		routerOpenStep(brand),
+		routerCloseStep(brand, port, directLabel(svc)),
+		"Come back to Guardian and choose I closed it, check again.",
+	}
+}
+
+func directLabel(svc *model.Service) string {
+	if svc == nil {
+		return ""
+	}
+	switch {
+	case strings.Contains(strings.ToLower(svc.Name), "ftp"):
+		return "FTP"
+	case strings.Contains(strings.ToLower(svc.Name), "telnet"):
+		return "Telnet"
+	case strings.Contains(strings.ToLower(svc.Name), "rtsp") || strings.Contains(strings.ToLower(svc.Name), "camera"):
+		return "RTSP"
+	case strings.Contains(strings.ToLower(svc.Name), "smb"):
+		return "SMB"
+	default:
+		return ""
+	}
+}
+
+func directDeviceStep(svc *model.Service, subject string) string {
+	name := ""
+	if svc != nil {
+		name = strings.ToLower(svc.Name)
+	}
+	switch {
+	case strings.Contains(name, "ftp"):
+		return "Turn off FTP file sharing on the device that runs it. Look for FTP Server, File Sharing or FTP in the device's settings."
+	case strings.Contains(name, "telnet"):
+		return "Turn off Telnet remote login on the device. Look for Remote Management, Telnet or Remote Login in the device's settings."
+	case strings.Contains(name, "rtsp") || strings.Contains(name, "camera"):
+		return "Turn off the camera's stream sharing on the device. Look for RTSP, Live Stream or Camera Sharing in the camera's app or settings."
+	case strings.Contains(name, "smb"):
+		return "Turn off SMB file sharing on the device. On Windows, look under Advanced sharing settings; on a NAS, look under File Services or SMB."
+	case strings.Contains(name, "admin"):
+		return "Turn off remote admin access on the device. Look for Remote Management, Web Access or Admin from the internet in its settings."
+	default:
+		return "Stop " + subject + ", or set it so it only answers on this computer."
+	}
+}
+
+func routerOpenStep(brand string) string {
+	if brand != "" {
+		return "Open your " + brand + " router's settings page in a browser. Its address is usually printed on the router."
+	}
+	return "Open your router's settings page in a browser. The address is usually printed on the router."
+}
+
+func routerCloseStep(brand string, port int, label string) string {
+	portText := fmt.Sprintf("port %d", port)
+	if label != "" {
+		portText += " (" + label + ")"
+	}
+	switch brand {
+	case "TP-Link":
+		return "On a TP-Link router, turn off DMZ Host and look under Advanced, then NAT Forwarding or Virtual Servers, to remove any rule for " + portText + "."
+	case "Netgear":
+		return "On a Netgear router, turn off DMZ and look under Advanced Setup, then Port Forwarding or Port Triggering, to remove any rule for " + portText + "."
+	case "Asus":
+		return "On an Asus router, turn off DMZ and look under WAN, then Virtual Server or Port Forwarding, to remove any rule for " + portText + "."
+	case "Linksys":
+		return "On a Linksys router, turn off DMZ and look under Security, then Apps and Gaming or Port Forwarding, to remove any rule for " + portText + "."
+	case "Xfinity":
+		return "On an Xfinity gateway, turn off DMZ and look under Gateway, then At a Glance > Port Forwarding, to remove any rule for " + portText + "."
+	default:
+		return "Turn off DMZ Host, then in Port Forwarding or Virtual Servers remove any rule for " + portText + "."
 	}
 }
 

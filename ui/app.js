@@ -123,6 +123,20 @@ function authHeaders(extra) {
   return Object.assign({ "X-Guardian-Token": TOKEN }, extra || {});
 }
 
+function routerHost(raw) {
+  const parts = String(raw || "").trim().split(".");
+  if (parts.length !== 4) return "";
+  const nums = parts.map((part) => (/^\d{1,3}$/.test(part) ? Number(part) : NaN));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return "";
+  const [a, b] = nums;
+  const isPrivate =
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254);
+  return isPrivate ? nums.join(".") : "";
+}
+
 async function api(path, options) {
   const opts = Object.assign({}, options || {});
   opts.headers = authHeaders(Object.assign({ "Content-Type": "application/json" }, opts.headers || {}));
@@ -484,6 +498,9 @@ function buildFinding(exp) {
   const stepsWell = el("div", null, "steps-well");
   stepsWell.hidden = !openSteps.has(exp.id);
   stepsWell.appendChild(el("h4", "How to close it yourself"));
+  if (exp.router_brand) {
+    stepsWell.appendChild(el("p", `Guided steps for ${exp.router_brand} routers.`, "steps-hint"));
+  }
   const ol = document.createElement("ol");
   steps.forEach((step) => ol.appendChild(el("li", step)));
   stepsWell.appendChild(ol);
@@ -511,6 +528,25 @@ function buildFinding(exp) {
       toggle.setAttribute("aria-expanded", String(openSteps.has(exp.id)));
     });
     actions.appendChild(toggle);
+  }
+  if (!exp.fixable) {
+    const gateway = routerHost(currentResult && currentResult.network && currentResult.network.gateway);
+    if (gateway) {
+      const openRouter = el("a", "Open router settings", "btn btn-secondary btn-sm");
+      openRouter.href = `http://${gateway}`;
+      openRouter.target = "_blank";
+      openRouter.rel = "noopener noreferrer";
+      openRouter.dataset.focusKey = "router:" + exp.id;
+      openRouter.dataset.findingId = exp.id;
+      openRouter.setAttribute("aria-label", "Open router settings in a new tab");
+      actions.appendChild(openRouter);
+    }
+    const recheck = el("button", "I closed it, check again", "btn btn-secondary btn-sm");
+    recheck.type = "button";
+    recheck.dataset.focusKey = "recheck:" + exp.id;
+    recheck.dataset.findingId = exp.id;
+    recheck.addEventListener("click", startScan);
+    actions.appendChild(recheck);
   }
   card.appendChild(actions);
 
