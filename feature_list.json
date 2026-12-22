@@ -237,6 +237,24 @@
       "notes": "Passing (merged 2026-12-21). Real user tests remain a separate manual step (g-006b). Release and Pages paths exercised and live."
     },
     {
+      "id": "g-005f",
+      "priority": 5.6,
+      "area": "fix",
+      "title": "Guided close for direct exposures (router services, DMZ, manual forwards)",
+      "user_visible_behavior": "When Guardian finds a router-side service or a manual/DMZ exposure that cannot be closed safely through UPnP, the card gives service-aware steps (FTP, Telnet, admin page, camera, SMB), an 'Open router settings' key, an 'I closed it, check again' key, and, when detected, router-brand-specific wording. Automatic closing remains limited to UPnP mappings only.",
+      "status": "in_progress",
+      "verification": [
+        "./init.sh",
+        "go test -race ./... -count=1",
+        "fixture-mode L3: direct FTP exposure shows guided steps, brand hint, Open router settings and I closed it check again keys"
+      ],
+      "evidence": [
+        "2026-12-22 worker (deepseek-v4.1-flash) g-005f on branch g005f-guided-close: internal/audit adds service-aware guided steps for direct exposures (FTP/Telnet/camera/SMB/admin/generic) and optional router brand from UPnP friendly/model names (TP-Link/Netgear/Asus/Linksys/Xfinity, generic fallback); model.Exposure gains router_brand; UI adds Open router settings (private-IPv4 validated, noopener) and I closed it check again keys for non-fixable cards plus brand hint styling; tests cover step wording, brand detection/fallback, direct exposure metadata, served JS/CSS keys; SPEC-g005f and README updated.",
+        "2026-12-22 verification (worker): ./init.sh exit 0; go test -race clean; build + fixture run on 18879 with direct FTP exposure; served HTML/JS inspected and browser-verified guided steps, brand hint, anchor attrs, 44px keys, and check-again starting the scan screen."
+      ],
+      "notes": "in_progress — merged into master as f0ec464 (fast-forward from g005f-guided-close); verifier pending. Automatic close remains limited to UPnP mappings; router login/settings changes stay manual."
+    },
+    {
       "id": "g-006",
       "priority": 6,
       "area": "launch",
