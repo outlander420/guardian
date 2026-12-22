@@ -53,10 +53,14 @@
   at https://outlander420.github.io/guardian/ (Pages run 50672241421 SUCCESS).
   Site/README updated to the real release. g-006 is now in_progress with user
   tests remaining.
+- g-005f guided close for direct exposures: in_progress (merged 2026-12-22) —
+  service-aware guided steps, router-brand hints, Open router settings and
+  I closed it check again keys for non-UPnP exposures. Verifier pending.
 - Current blocker: none.
-- Baseline (2026-12-21): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  129 Go tests pass (cmd 2, discover 23, server 23, audit 28, probe 3, fix
-  12, watch 15, notify 8, autostart 4, settings 5), 7 python tool tests pass;
+- Baseline (2026-12-22): `./init.sh` exits 0 — gofmt clean, go vet clean,
+  133 Go tests pass (cmd 2, discover 23, server 24, audit 32, probe 3, fix
+  12, watch 15, notify 8, autostart 4, settings 5, singleinstance 6), 7 python
+  tool tests pass;
   `go test -race ./... -count=1` clean separately and in `.github/workflows/ci.yml`.
   Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
 - GitHub: https://github.com/outlander420/guardian (public, AGPL-3.0,
@@ -64,7 +68,8 @@
 - Build-time model: Muse is offline since 2026-12-20 (temporary, build-time
   only, never a runtime dependency); no current frontend work uses it.
   Client retained at `tools/muse.py` for build-time use when available.
-- Decisions: D-G-001..D-G-007; specs docs/SPEC-g001..g005d.md.
+- Decisions: D-G-001..D-G-009; specs docs/SPEC-g001..g005f.md plus SPEC-g006a
+  launch-kit docs.
 
 ## Session Log
 
@@ -618,3 +623,12 @@
   published v0.1.0 release, README Pages wording changed to live URL, site
   link hover contrast raised to AA, VISION em dash removed.
 - Next: g-006b real user tests.
+
+### Session 028 — 2026-12-22 — g-005f guided close for direct exposures
+
+- Real-user feedback: a router-side FTP service was reported with no close
+  path. Worker model deepseek-v4.1-flash implemented g-005f on worktree branch
+  g005f-guided-close (f0ec464), fast-forward merged into master.
+- Verification: ./init.sh exit 0; go test -race clean; 133 Go tests pass;
+  fixture L3 for direct FTP exposure with guided steps/brand hint/keys.
+- Next: verifier review, then user feedback loop on the guided close path.
