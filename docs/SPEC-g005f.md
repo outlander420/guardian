@@ -37,8 +37,8 @@ off.
    ask the user to re-check.
 3. When the router/gateway IP is known, the card shows a plain HTML anchor
    **Open router settings** that opens `http://<router-ip>` in a new tab with
-   `rel="noopener noreferrer"`. The address must be a private, link-local or
-   loopback IPv4 address; anything else is not turned into a link. There is
+   `rel="noopener noreferrer"`. The address must be a private or link-local
+   IPv4 address; anything else is not turned into a link. There is
    no scripting navigation and no automatic login.
 4. Every non-fixable finding also shows **I closed it, check again**, which
    runs the existing scan/check-again flow from that card context. It does not
@@ -90,7 +90,7 @@ off.
 - `internal/model`: `Exposure.RouterBrand` (`router_brand`, omitted when
   empty).
 - `ui/app.js`: non-fixable findings render the two keys; `routerHost` accepts
-  only private/link-local/loopback IPv4 gateways; steps panel shows the brand
+  only private/link-local IPv4 gateways; steps panel shows the brand
   hint when present. `ui/style.css` adds anchor key text decoration reset and
   `.steps-hint`.
 
