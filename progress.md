@@ -54,11 +54,13 @@
   Site/README updated to the real release. g-006 is now in_progress with user
   tests remaining.
 - g-005f guided close for direct exposures: passing (verifier attempt 1
-  PASS, 2026-12-22) — service-aware guided steps, router-brand hints, Open
-  router settings and I closed it check again keys for non-UPnP exposures.
+  PASS, 2026-12-22) — service-aware guided steps, Open router settings and
+  I closed it check again keys for non-UPnP exposures.
+- g-005g router-agnostic guided close: in_progress (merged 2026-12-23) —
+  brand-specific wording/detection removed; generic service-aware steps only.
 - Current blocker: none.
-- Baseline (2026-12-22): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  133 Go tests pass (cmd 2, discover 23, server 24, audit 32, probe 3, fix
+- Baseline (2026-12-23): `./init.sh` exits 0 — gofmt clean, go vet clean,
+  132 Go tests pass (cmd 2, discover 23, server 24, audit 31, probe 3, fix
   12, watch 15, notify 8, autostart 4, settings 5, singleinstance 6), 7 python
   tool tests pass;
   `go test -race ./... -count=1` clean separately and in `.github/workflows/ci.yml`.
@@ -70,6 +72,8 @@
   Client retained at `tools/muse.py` for build-time use when available.
 - Decisions: D-G-001..D-G-009; specs docs/SPEC-g001..g005f.md plus SPEC-g006a
   launch-kit docs.
+- Next: verifier review for g-005g, then v0.1.2 release carrying
+  router-agnostic guided close.
 
 ## Session Log
 
@@ -639,3 +643,14 @@
   exposures verified; spec wording narrowed to private/link-local router hosts
   to match code. feature_list marked passing.
 - Next: user feedback on guided close, then v0.1.1 release including g-005f.
+
+### Session 030 — 2026-12-23 — g-005g router-agnostic guided close
+
+- Owner feedback: guided close must be generic, not brand-specific. Worker
+  model deepseek-v4.1-flash removed brand detection/wording on worktree branch
+  g005g-generic-guided (dd225e7), fast-forward merged into master.
+- Verification: ./init.sh exit 0; go test -race clean; 132 Go tests pass;
+  fixture L3 for direct FTP exposure with generic service-aware steps and no
+  brand copy.
+- Next: verifier review, then v0.1.2 release carrying router-agnostic guided
+  close.
