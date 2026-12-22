@@ -53,9 +53,9 @@
   at https://outlander420.github.io/guardian/ (Pages run 50672241421 SUCCESS).
   Site/README updated to the real release. g-006 is now in_progress with user
   tests remaining.
-- g-005f guided close for direct exposures: in_progress (merged 2026-12-22) —
-  service-aware guided steps, router-brand hints, Open router settings and
-  I closed it check again keys for non-UPnP exposures. Verifier pending.
+- g-005f guided close for direct exposures: passing (verifier attempt 1
+  PASS, 2026-12-22) — service-aware guided steps, router-brand hints, Open
+  router settings and I closed it check again keys for non-UPnP exposures.
 - Current blocker: none.
 - Baseline (2026-12-22): `./init.sh` exits 0 — gofmt clean, go vet clean,
   133 Go tests pass (cmd 2, discover 23, server 24, audit 32, probe 3, fix
@@ -632,3 +632,10 @@
 - Verification: ./init.sh exit 0; go test -race clean; 133 Go tests pass;
   fixture L3 for direct FTP exposure with guided steps/brand hint/keys.
 - Next: verifier review, then user feedback loop on the guided close path.
+
+### Session 029 — 2026-12-22 — g-005f verified PASS
+
+- Independent verifier attempt 1: PASS on g-005f. Guided close for direct
+  exposures verified; spec wording narrowed to private/link-local router hosts
+  to match code. feature_list marked passing.
+- Next: user feedback on guided close, then v0.1.1 release including g-005f.
