@@ -1,6 +1,22 @@
 # Guardian release notes
 
+## v0.1.2 — 2026-12-23
+
+### Guided close is now router-agnostic
+
+- Removed brand names and brand-specific menu paths from guided close.
+- The steps still match the service: FTP, Telnet, a camera, SMB, an admin
+  page or a generic case.
+- They now use wording that works across routers: the router settings page,
+  DMZ Host, and Port Forwarding or Virtual Servers.
+- **Open router settings** and **I closed it, check again** are unchanged.
+- This fixes the v0.1.1 wording so it does not imply a menu path that may not
+  exist on a particular router.
+
 ## v0.1.1 — 2026-12-22
+
+> Note: v0.1.1 shipped guided close with brand hints. v0.1.2 removes those
+> hints and keeps only router-agnostic wording.
 
 A small follow-up to `v0.1.0` focused on the openings Guardian cannot close
 automatically.

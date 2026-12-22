@@ -56,8 +56,9 @@
 - g-005f guided close for direct exposures: passing (verifier attempt 1
   PASS, 2026-12-22) — service-aware guided steps, Open router settings and
   I closed it check again keys for non-UPnP exposures.
-- g-005g router-agnostic guided close: in_progress (merged 2026-12-23) —
-  brand-specific wording/detection removed; generic service-aware steps only.
+- g-005g router-agnostic guided close: passing (verifier attempt 1 PASS,
+  2026-12-23) — brand-specific wording/detection removed; generic
+  service-aware steps only.
 - Current blocker: none.
 - Baseline (2026-12-23): `./init.sh` exits 0 — gofmt clean, go vet clean,
   132 Go tests pass (cmd 2, discover 23, server 24, audit 31, probe 3, fix
@@ -72,8 +73,8 @@
   Client retained at `tools/muse.py` for build-time use when available.
 - Decisions: D-G-001..D-G-009; specs docs/SPEC-g001..g005f.md plus SPEC-g006a
   launch-kit docs.
-- Next: verifier review for g-005g, then v0.1.2 release carrying
-  router-agnostic guided close.
+- Next: v0.1.2 release carrying router-agnostic guided close, then g-006b
+  real user tests.
 
 ## Session Log
 
@@ -654,3 +655,10 @@
   brand copy.
 - Next: verifier review, then v0.1.2 release carrying router-agnostic guided
   close.
+
+### Session 031 — 2026-12-23 — g-005g verified PASS + release copy
+
+- Independent verifier attempt 1: PASS on g-005g. Release notes now carry a
+  v0.1.2 section for router-agnostic guided close and annotate the v0.1.1
+  brand-hint wording; README/site/marketing copy updated to v0.1.2.
+- Next: v0.1.2 release, then g-006b real user tests.
