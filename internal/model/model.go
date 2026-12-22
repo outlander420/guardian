@@ -71,7 +71,6 @@ type Exposure struct {
 	Tech         TechInfo `json:"tech"`
 	Fixable      bool     `json:"fixable"`
 	Steps        []string `json:"steps,omitempty"`
-	RouterBrand  string   `json:"router_brand,omitempty"`
 }
 
 // Action is one thing Guardian did to fix (or undo) an exposure.

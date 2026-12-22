@@ -10,8 +10,8 @@ readout results header, Schibsted Grotesk + IBM Plex Mono), exposure verdicts
 (one-click close, outside re-check, Undo, guided steps), **Keep watching**
 (scheduled re-checks, automatic fixes for new openings, in-app alerts,
 optional ntfy / webhook push, persistent history), **guided close for direct
-exposures** (service-aware steps, router settings shortcut, card re-check, and
-an optional router-brand hint), and native desktop builds
+exposures** (service-aware, router-agnostic steps, router settings shortcut
+and card re-check), and native desktop builds
 with tray icon, start-at-login and installers for Windows, macOS and Linux
 (desktop builds and installers are published from GitHub Releases; the latest
 is `v0.1.1`).

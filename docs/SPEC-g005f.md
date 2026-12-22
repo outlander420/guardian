@@ -1,8 +1,8 @@
 # SPEC-g005f — Guided close for direct exposures
 
-Status: implemented (g-005f). Builds on g-003 (guided router steps and Fix
-it for me) and g-004 (keep watching). Interface direction: `DESIGN.md`
-(Braun Functionalism).
+Status: implemented (g-005f); revised in g-005g to keep guided close
+router-agnostic. Builds on g-003 (guided router steps and Fix it for me) and
+g-004 (keep watching). Interface direction: `DESIGN.md` (Braun Functionalism).
 
 ## Problem
 
@@ -32,9 +32,10 @@ off.
      Remote Management / Web Access.
    - **Other risky services (and AI services found as direct exposures):**
      stop the service or set it to answer only on this computer.
-   The remaining steps open the router settings, turn off DMZ Host and remove
-   any forwarding rule for the port (with the service name where known), then
-   ask the user to re-check.
+   The remaining steps are router-agnostic: open the router settings page in
+   a browser, turn off DMZ Host and remove any forwarding rule for the port
+   under Port Forwarding or Virtual Servers (with the service name where
+   known), then ask the user to re-check.
 3. When the router/gateway IP is known, the card shows a plain HTML anchor
    **Open router settings** that opens `http://<router-ip>` in a new tab with
    `rel="noopener noreferrer"`. The address must be a private or link-local
@@ -47,27 +48,19 @@ off.
    style (44px minimum height, visible focus, sentence-case label). The
    action row wraps on narrow screens.
 
-## Router brand hint
+## Router-agnostic guidance
 
-- The router brand is detected only from the UPnP device description's
-  friendly name and model name, matching a small fixed list:
-  - TP-Link: `tp-link`, `tplink`, `archer`
-  - Netgear: `netgear`, `nighthawk`, `orbi`
-  - Asus: `asus`, `zenwifi`
-  - Linksys: `linksys`, `velop`
-  - Xfinity: `xfinity`, `xfi gateway`, `comcast gateway`
-- A confident match adds brand wording to the guided router steps (for
-  example TP-Link's Advanced > NAT Forwarding or Asus's WAN > Virtual Server /
-  Port Forwarding), adds an optional `router_brand` field to the exposure,
-  and shows a small line in the steps panel: "Guided steps for TP-Link
-  routers."
-- Unknown or ambiguous brands fall back to the generic router steps with no
-  brand name. Brand detection is only a hint; the generic steps remain
-  accurate.
-- Limits: Guardian does not probe or scrape the router's HTTP admin page to
-  guess a brand, does not read banners from login pages, and does not treat a
-  device vendor on the LAN as the router brand. Fixtures and gateways without
-  UPnP names stay generic.
+- Guided steps never name router brands or brand-specific menu paths.
+  Different people use different routers, and menus differ between models, so
+  brand wording can mislead.
+- Guardian does not detect, guess or report a router brand. Exposures carry no
+  brand field, and the steps panel shows no brand hint.
+- Wording stays generic: open your router's settings page, turn off DMZ Host,
+  and look under Port Forwarding or Virtual Servers for a rule matching the
+  port. The service-aware first step still names the service's own settings.
+- Limits: Guardian does not probe or scrape the router's HTTP admin page, does
+  not read banners from login pages, and does not treat a device vendor on the
+  LAN as the router brand. Fixtures and gateways stay generic.
 
 ## What is not automatic
 
@@ -81,29 +74,28 @@ off.
 
 ## Backend
 
-- `internal/audit/brand.go`: `DetectBrand`, `UPnPGateway.Brand`,
-  `gatewayBrand`/`firstGatewayBrand`.
-- `internal/audit/audit.go`: direct exposures now call `directSteps` with the
-  service, port and optional brand; mapping steps also accept the brand.
-  `Fixable` remains `false` for direct exposures. Exposures carry optional
-  `router_brand`.
-- `internal/model`: `Exposure.RouterBrand` (`router_brand`, omitted when
-  empty).
+- `internal/audit/audit.go`: direct exposures call `directSteps` with the
+  service, port and subject; mapping steps use `manualSteps` with the subject
+  and port. Both produce router-agnostic wording. `Fixable` remains `false`
+  for direct exposures. There is no brand detection or brand field.
+- `internal/model`: `Exposure` has no router-brand field (`router_brand` is
+  not part of the JSON contract).
 - `ui/app.js`: non-fixable findings render the two keys; `routerHost` accepts
-  only private/link-local IPv4 gateways; steps panel shows the brand
-  hint when present. `ui/style.css` adds anchor key text decoration reset and
-  `.steps-hint`.
+  only private/link-local IPv4 gateways; the steps panel lists the generic
+  steps with no brand hint. `ui/style.css` adds the anchor key text
+  decoration reset.
 
 ## Acceptance tests
 
 - `internal/audit`: service-aware steps for FTP, Telnet, camera, SMB, admin
-  page and generic risky fallback; brand detection cases and UPnP brand;
-  brand-specific direct and mapping steps; generic fallback for unknown
-  brands; direct exposures keep `Fixable: false` and carry `RouterBrand`.
+  page and generic risky fallback; direct and mapping steps are
+  router-agnostic and contain no brand-specific wording or menu paths even
+  when the gateway name includes a brand; direct exposures keep
+  `Fixable: false` and their JSON contains no `router_brand`.
 - `internal/server`: served `app.js` contains the two key labels, the router
-  settings anchor with `noopener noreferrer`, the brand hint copy and the
-  gateway helper; it does not use `window.open`; CSS contains `.steps-hint`.
+  settings anchor with `noopener noreferrer` and the gateway helper; it does
+  not use `window.open` and does not render brand-specific guided copy.
 - L3: fixture mode serves the page, a direct-exposure fixture shows
-  service-aware steps, the Open router settings anchor points at
+  service-aware generic steps, the Open router settings anchor points at
   `http://192.168.1.1` in a new tab, and I closed it, check again starts a new
   scan.

@@ -2,6 +2,7 @@ package audit
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -492,7 +493,7 @@ func TestDirectStepsAreServiceAware(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			steps := directSteps(&tc.service, tc.subject, tc.port, "")
+			steps := directSteps(&tc.service, tc.subject, tc.port)
 			if len(steps) != 4 {
 				t.Fatalf("want 4 guided steps, got %d: %+v", len(steps), steps)
 			}
@@ -513,77 +514,46 @@ func TestDirectStepsAreServiceAware(t *testing.T) {
 		})
 	}
 	// Nil service falls back safely without panicking.
-	if steps := directSteps(nil, "Something", 1234, ""); len(steps) != 4 || !strings.Contains(steps[0], "Stop Something") {
+	if steps := directSteps(nil, "Something", 1234); len(steps) != 4 || !strings.Contains(steps[0], "Stop Something") {
 		t.Errorf("unexpected nil-service fallback: %+v", steps)
 	}
 }
 
-func TestDetectBrand(t *testing.T) {
-	cases := map[string]string{
-		"TP-Link Archer AX21":  "TP-Link",
-		"TpLink Home Router":   "TP-Link",
-		"Netgear Nighthawk":    "Netgear",
-		"Orbi WiFi 6":          "Netgear",
-		"ASUS RT-AX88U":        "Asus",
-		"Linksys Velop MX4200": "Linksys",
-		"Xfinity Gateway":      "Xfinity",
-		"Home Router":          "",
-		"XR-500":               "",
-		"":                     "",
+func TestGuidedStepsAreRouterAgnostic(t *testing.T) {
+	// Router-agnostic wording: steps must not mention a router brand or
+	// brand-specific menu path, even when the gateway name contains one.
+	banned := []string{
+		"tp-link", "tplink", "archer", "netgear", "nighthawk", "orbi",
+		"asus", "zenwifi", "linksys", "velop", "xfinity", "comcast",
+		"nat forwarding", "advanced setup", "at a glance", "apps and gaming",
 	}
-	for text, want := range cases {
-		if got := DetectBrand(text); got != want {
-			t.Errorf("DetectBrand(%q) = %q, want %q", text, got, want)
+	check := func(label string, steps []string) {
+		t.Helper()
+		joined := strings.ToLower(strings.Join(steps, " "))
+		for _, word := range banned {
+			if strings.Contains(joined, word) {
+				t.Errorf("%s contains brand-specific wording %q: %+v", label, word, steps)
+			}
 		}
 	}
-	if got := (&UPnPGateway{FriendlyName: "TP-Link", ModelName: "Archer AX21"}).Brand(); got != "TP-Link" {
-		t.Errorf("UPnPGateway.Brand() = %q, want TP-Link", got)
+
+	direct := directSteps(&model.Service{Name: "FTP", Port: 21}, "File sharing (FTP)", 21)
+	if len(direct) != 4 {
+		t.Fatalf("want 4 guided steps, got %d: %+v", len(direct), direct)
 	}
-	if got := (*UPnPGateway)(nil).Brand(); got != "" {
-		t.Errorf("nil gateway brand = %q, want empty", got)
+	if !strings.Contains(direct[2], "Port Forwarding") || !strings.Contains(direct[2], "Virtual Servers") || !strings.Contains(direct[2], "port 21 (FTP)") {
+		t.Errorf("generic router step changed: %q", direct[2])
 	}
-	if got := (&UPnPGateway{FriendlyName: "Home Router", ModelName: "XR-500"}).Brand(); got != "" {
-		t.Errorf("unknown gateway brand = %q, want empty", got)
+	check("direct steps", direct)
+
+	mapping := manualSteps("File sharing (FTP)", 21, false)
+	if len(mapping) != 3 || !strings.Contains(mapping[1], "Port Forwarding") || !strings.Contains(mapping[1], "Virtual Servers") || !strings.Contains(mapping[1], "port 21") {
+		t.Errorf("generic mapping steps wrong: %+v", mapping)
 	}
+	check("mapping steps", mapping)
 }
 
-func TestBrandSpecificGuidedSteps(t *testing.T) {
-	cases := []struct {
-		brand string
-		path  string
-	}{
-		{"TP-Link", "NAT Forwarding"},
-		{"Netgear", "Advanced Setup"},
-		{"Asus", "Virtual Server"},
-		{"Linksys", "Apps and Gaming"},
-		{"Xfinity", "At a Glance"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.brand, func(t *testing.T) {
-			steps := directSteps(&model.Service{Name: "FTP", Port: 21}, "File sharing (FTP)", 21, tc.brand)
-			if !strings.Contains(steps[1], tc.brand) || !strings.Contains(steps[1], "router's settings page") {
-				t.Errorf("brand open step wrong: %q", steps[1])
-			}
-			if !strings.Contains(steps[2], tc.brand) || !strings.Contains(steps[2], tc.path) || !strings.Contains(steps[2], "port 21 (FTP)") {
-				t.Errorf("brand close step wrong: %q", steps[2])
-			}
-			mapping := manualSteps("File sharing (FTP)", 21, false, tc.brand)
-			if len(mapping) != 3 || !strings.Contains(mapping[0], tc.brand) || !strings.Contains(mapping[1], tc.path) || !strings.Contains(mapping[1], "port 21") {
-				t.Errorf("brand mapping steps wrong: %+v", mapping)
-			}
-		})
-	}
-	// Unknown brand uses generic wording only.
-	generic := directSteps(&model.Service{Name: "FTP", Port: 21}, "File sharing (FTP)", 21, "")
-	if strings.Contains(generic[1], "TP-Link") || strings.Contains(generic[2], "NAT Forwarding") {
-		t.Errorf("unknown brand should not mention a brand path: %+v", generic)
-	}
-	if !strings.Contains(generic[2], "Port Forwarding") || !strings.Contains(generic[2], "Virtual Servers") {
-		t.Errorf("generic router step changed: %q", generic[2])
-	}
-}
-
-func TestAuditDirectExposureCarriesRouterBrand(t *testing.T) {
+func TestAuditDirectExposureStepsStayGeneric(t *testing.T) {
 	res := demoResult()
 	gw := &fakeGateway{name: "TP-Link Archer AX21"}
 	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: true}}}
@@ -592,11 +562,25 @@ func TestAuditDirectExposureCarriesRouterBrand(t *testing.T) {
 		t.Fatalf("want 1 direct exposure, got %d: %+v", len(res.Exposures), res.Exposures)
 	}
 	exp := res.Exposures[0]
-	if exp.Fixable || exp.RouterBrand != "TP-Link" {
-		t.Fatalf("unexpected direct exposure metadata: %+v", exp)
+	if exp.Fixable {
+		t.Fatalf("direct exposure must stay non-fixable: %+v", exp)
 	}
-	if len(exp.Steps) != 4 || !strings.Contains(exp.Steps[1], "TP-Link") ||
-		!strings.Contains(exp.Steps[2], "NAT Forwarding") || !strings.Contains(exp.Steps[2], "port 554 (RTSP)") {
-		t.Errorf("brand-specific direct steps not applied: %+v", exp.Steps)
+	if len(exp.Steps) != 4 || !strings.Contains(exp.Steps[1], "router's settings page") ||
+		!strings.Contains(exp.Steps[2], "Port Forwarding") || !strings.Contains(exp.Steps[2], "Virtual Servers") ||
+		!strings.Contains(exp.Steps[2], "port 554 (RTSP)") {
+		t.Errorf("generic direct steps not applied: %+v", exp.Steps)
+	}
+	joined := strings.ToLower(strings.Join(exp.Steps, " "))
+	for _, word := range []string{"tp-link", "archer", "nat forwarding"} {
+		if strings.Contains(joined, word) {
+			t.Errorf("direct exposure steps must not include brand wording %q: %+v", word, exp.Steps)
+		}
+	}
+	payload, err := json.Marshal(exp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(payload), "router_brand") {
+		t.Errorf("exposure JSON must not include router_brand: %s", payload)
 	}
 }

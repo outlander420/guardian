@@ -122,7 +122,7 @@ func TestAssetsServe(t *testing.T) {
 		}
 	}
 	css := readAll(t, get(t, ts.URL+"/style.css", nil))
-	for _, want := range []string{".notice.tone-warning", ".notice.tone-success", ".notice.tone-error", ".tag-risky", ".lamp-orange", ".display-figure.tone-problem", ".display-figure.tone-clear", ".switch input:checked", ".watch-settings", ".select-input", ".text-input", ".steps-hint"} {
+	for _, want := range []string{".notice.tone-warning", ".notice.tone-success", ".notice.tone-error", ".tag-risky", ".lamp-orange", ".display-figure.tone-problem", ".display-figure.tone-clear", ".switch input:checked", ".watch-settings", ".select-input", ".text-input"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("style.css missing %q", want)
 		}
@@ -139,7 +139,7 @@ func TestAssetsServe(t *testing.T) {
 		"Fix it for me", "Show me how", "How to close it yourself", "Undo",
 		"Closing it…", "tone: \"error\"", "? \"success\" : \"warning\"",
 		"Open router settings", "Open router settings in a new tab",
-		"I closed it, check again", "Guided steps for",
+		"I closed it, check again",
 		"routerHost", "noopener noreferrer", "http://${gateway}",
 		"Watching every", "Not watching.", "toggleWatch",
 		"/api/settings", "saveSettings", "watch_interval_seconds", "desktop_notifications", "notify_url",
@@ -150,6 +150,9 @@ func TestAssetsServe(t *testing.T) {
 	}
 	if strings.Contains(js, "window.open") {
 		t.Error("router settings key must be a plain anchor, not window.open scripting")
+	}
+	if strings.Contains(js, "router_brand") || strings.Contains(js, "Guided steps for") {
+		t.Error("app.js must not render brand-specific guided copy")
 	}
 	if strings.Contains(js, "—") {
 		t.Error("app.js copy must not contain em dashes")

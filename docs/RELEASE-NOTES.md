@@ -11,10 +11,10 @@ automatically.
   port forwards) now show plain steps for closing them yourself.
 - The steps match the service: FTP, Telnet, a camera, SMB, an admin page or a
   generic case.
-- When Guardian can read the router brand from the router's own data, the
-  steps include a brand hint (TP-Link, Netgear, Asus, Linksys or Xfinity).
-  Menus differ between router models, so treat the wording as a hint, not an
-  exact path.
+- Router steps stay generic and router-agnostic: no brand names and no
+  brand-specific menu paths, because routers and menus differ between
+  models. They point to the router's settings page, DMZ Host, and Port
+  Forwarding or Virtual Servers.
 - **Open router settings** opens the router's admin page in a new tab when
   the router address is a private address.
 - **I closed it, check again** starts a fresh check from the card so you can

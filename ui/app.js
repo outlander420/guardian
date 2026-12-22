@@ -498,9 +498,6 @@ function buildFinding(exp) {
   const stepsWell = el("div", null, "steps-well");
   stepsWell.hidden = !openSteps.has(exp.id);
   stepsWell.appendChild(el("h4", "How to close it yourself"));
-  if (exp.router_brand) {
-    stepsWell.appendChild(el("p", `Guided steps for ${exp.router_brand} routers.`, "steps-hint"));
-  }
   const ol = document.createElement("ol");
   steps.forEach((step) => ol.appendChild(el("li", step)));
   stepsWell.appendChild(ol);
