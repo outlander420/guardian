@@ -679,5 +679,12 @@
   settings cleanup verified on fresh instances; keyboard, contrast and layout
   checks clean. Release notes gained a v0.1.5 section and version copy was
   bumped.
-- Next: tag v0.1.5, then focus solely on recruiting and running the 10 real
-  testers.
+- v0.1.5 release published:
+  https://github.com/outlander420/guardian/releases/tag/v0.1.5
+- Next: focus solely on recruiting and running the 10 real testers.
+
+### Session 034 — 2026-12-23 — v0.1.5 published
+
+- Release run 51391101251 succeeded and published 10 installers plus
+  SHA256SUMS for v0.1.5. Release notes and copy are current.
+- Next: recruit and run the 10 real testers.
