@@ -23,6 +23,7 @@ is `v0.1.5`).
 - Landing page: [`site/index.html`](site/index.html) (plain static HTML/CSS, deployed to GitHub Pages by `.github/workflows/pages.yml` on push to master; live at <https://outlander420.github.io/guardian/>)
 - 30-second demo script: [`docs/DEMO.md`](docs/DEMO.md); preview illustration [`site/assets/demo.svg`](site/assets/demo.svg)
 - User-test kit: [`docs/USER-TEST-SCRIPT.md`](docs/USER-TEST-SCRIPT.md) and blank notes template [`docs/USER-TEST-NOTES.md`](docs/USER-TEST-NOTES.md) (10 non-technical participants; **no sessions have been run yet**)
+- Tester recruitment plan: [`docs/TESTER-RECRUITMENT.md`](docs/TESTER-RECRUITMENT.md) (who to ask, what to send, what to track)
 - Marketing playbook: [`docs/MARKETING.md`](docs/MARKETING.md) (channels, ready-to-post copy, 7-day plan)
 - Slice contracts: [`docs/SPEC-g001.md`](docs/SPEC-g001.md), [`docs/SPEC-g002.md`](docs/SPEC-g002.md), [`docs/SPEC-g003.md`](docs/SPEC-g003.md), [`docs/SPEC-g004.md`](docs/SPEC-g004.md), [`docs/SPEC-g005.md`](docs/SPEC-g005.md), [`docs/SPEC-g005d.md`](docs/SPEC-g005d.md), [`docs/SPEC-g005e.md`](docs/SPEC-g005e.md), [`docs/SPEC-g005f.md`](docs/SPEC-g005f.md)
 - External probe: [`probe/README.md`](probe/README.md)
