@@ -1,8 +1,28 @@
 # Guardian release notes
 
-## v0.1.2 — 2026-12-23
+## v0.1.3 — 2026-12-23
+
+> Supersedes the unpublished `v0.1.2` tag, whose macOS arm64 build job was
+> cancelled by a runner hiccup. No `v0.1.2` release was published.
 
 ### Guided close is now router-agnostic
+
+- Removed brand names and brand-specific menu paths from guided close.
+- The steps still match the service: FTP, Telnet, a camera, SMB, an admin
+  page or a generic case.
+- They now use wording that works across routers: the router settings page,
+  DMZ Host, and Port Forwarding or Virtual Servers.
+- **Open router settings** and **I closed it, check again** are unchanged.
+- This fixes the `v0.1.1` wording so it does not imply a menu path that may
+  not exist on a particular router.
+
+### Build fix
+
+- The macOS arm64 package is now cross-compiled on the reliable
+  `macos-15-intel` runner instead of waiting on the flaky `macos-15` arm64
+  hosted runner. The binary is still native arm64, and the package checks
+  its architecture; only the on-CI GUI smoke test is skipped for that one
+  cross-compiled target and stays on the manual checklist.
 
 - Removed brand names and brand-specific menu paths from guided close.
 - The steps still match the service: FTP, Telnet, a camera, SMB, an admin
