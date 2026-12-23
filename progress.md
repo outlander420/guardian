@@ -48,9 +48,9 @@
   honest free/Pro boundary (D-G-009), 10-participant user-test script/notes
   template, Pages workflow, demo script. Real user tests and first tag release
   still pending.
-- g-006b first-run clarity and advanced settings cleanup: in_progress
-  (2026-12-23) — welcome onboarding steps added, optional webhook moved
-  behind Advanced. Verifier pending.
+- g-006b first-run clarity and advanced settings cleanup: passing
+  (verifier attempt 1 PASS, 2026-12-23) — welcome onboarding steps added,
+  optional webhook moved behind Advanced.
 - First tagged release and Pages deployment are live: v0.1.0 published with
   10 installers + SHA256SUMS (release run 50671853227 SUCCESS), landing page
   at https://outlander420.github.io/guardian/ (Pages run 50672241421 SUCCESS).
@@ -672,3 +672,12 @@
   the optional webhook field behind an Advanced disclosure.
 - Browser L3 verified both disclosures, no overflow and clean console.
 - Next: verifier review, then tag v0.1.5 and focus on the 10 real testers.
+
+### Session 033 — 2026-12-23 — g-006b verified PASS
+
+- Independent verifier attempt 1: PASS. First-run onboarding and Advanced
+  settings cleanup verified on fresh instances; keyboard, contrast and layout
+  checks clean. Release notes gained a v0.1.5 section and version copy was
+  bumped.
+- Next: tag v0.1.5, then focus solely on recruiting and running the 10 real
+  testers.

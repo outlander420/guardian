@@ -297,16 +297,17 @@
       "area": "ui",
       "title": "First-run clarity and advanced settings cleanup",
       "user_visible_behavior": "The welcome screen explains in three plain steps what happens during a check and reassures users that nothing changes until they press a button; the optional webhook setting moves behind an Advanced disclosure so the main Keep watching panel stays simple.",
-      "status": "in_progress",
+      "status": "passing",
       "verification": [
         "./init.sh",
         "browser L3: onboarding disclosure opens and shows the three steps; Advanced disclosure opens and reveals the optional webhook field; no horizontal overflow; console clean"
       ],
       "evidence": [
         "2026-12-23: Added welcome onboarding details (What happens during a check) with three plain steps and a no-changes-until-you-press line; moved the optional webhook field behind an Advanced disclosure in the Keep watching panel; added disclosure styling; updated server copy assertions; SPEC-g006b added.",
-        "2026-12-23 verification: ./init.sh exit 0; browser L3 on fixture port 8797 confirmed onboarding opens with the three steps and note, Advanced opens and reveals the optional webhook input, no horizontal overflow, console clean."
+        "2026-12-23 verification: ./init.sh exit 0; browser L3 on fixture port 8797 confirmed onboarding opens with the three steps and note, Advanced opens and reveals the optional webhook input, no horizontal overflow, console clean.",
+        "2026-12-23 verifier attempt 1: PASS — onboarding and Advanced disclosures verified on fresh first-run instances; keyboard, contrast, 44px summary target, no overflow, console clean; 132 Go tests + 7 tool tests; race/vet/gofmt clean. Non-blocking notes: optional future copy sweep for disclosure label wording; implementer test process cleaned up by verifier."
       ],
-      "notes": "in_progress — verifier pending. This is the pre-user-test clarity pass recommended by the fresh review."
+      "notes": "Passing (verifier attempt 1 PASS, 2026-12-23). Spec: docs/SPEC-g006b.md. v0.1.5 release carries this slice."
     },
     {
       "id": "g-007",

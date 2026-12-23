@@ -1,6 +1,6 @@
 # SPEC-g006b — First-run clarity and advanced settings cleanup
 
-Status: in progress (2026-12-23)
+Status: passing (2026-12-23)
 
 ## User-visible behavior
 

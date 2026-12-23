@@ -1,5 +1,16 @@
 # Guardian release notes
 
+## v0.1.5 — 2026-12-23
+
+### First-run clarity and simpler settings
+
+- The welcome screen now has a short **What happens during a check** section
+  in plain words, with a clear note that nothing changes until you press a
+  button.
+- The optional webhook field moved behind an **Advanced** disclosure so the
+  main Keep watching panel stays simple.
+- No dashboards, charts or theme toggles were added.
+
 ## v0.1.4 — 2026-12-23
 
 > Supersedes the unpublished `v0.1.2` tag, whose macOS arm64 build job was
@@ -23,15 +34,6 @@
   hosted runner. The binary is still native arm64, and the package checks
   its architecture; only the on-CI GUI smoke test is skipped for that one
   cross-compiled target and stays on the manual checklist.
-
-- Removed brand names and brand-specific menu paths from guided close.
-- The steps still match the service: FTP, Telnet, a camera, SMB, an admin
-  page or a generic case.
-- They now use wording that works across routers: the router settings page,
-  DMZ Host, and Port Forwarding or Virtual Servers.
-- **Open router settings** and **I closed it, check again** are unchanged.
-- This fixes the v0.1.1 wording so it does not imply a menu path that may not
-  exist on a particular router.
 
 ## v0.1.1 — 2026-12-22
 
