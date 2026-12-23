@@ -124,6 +124,18 @@ func aiSpecs(openclawPorts []int) []ServiceSpec {
 				return "GET /system_stats answered", model.TechInfo{Banner: "HTTP 200", Path: "/system_stats"}, true
 			},
 		},
+		{
+			Name: "LM Studio", Port: 1234, Category: model.CategoryAI, Risk: model.RiskHigh,
+			PlainTitle: "AI server (LM Studio)",
+			Why:        "This computer is running a local AI model server that can answer requests over the network.",
+			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
+				resp, err := p.HTTP(ctx, ip, port, "/v1/models")
+				if err != nil || resp.Status != http.StatusOK || !hasJSONKey(resp.Body, "data") {
+					return "", model.TechInfo{}, false
+				}
+				return "GET /v1/models returned a model list", model.TechInfo{Banner: "HTTP 200", Path: "/v1/models"}, true
+			},
+		},
 	}
 	for _, port := range openclawPorts {
 		port := port
@@ -152,10 +164,14 @@ func detectOpenWebUI(ctx context.Context, p Prober, ip string, port int) (string
 }
 
 var adminPageKeywords = []string{
-	"camera", "ipcam", "ip camera", "router", "synology", "qnap", "hikvision",
+	"ipcam", "ip camera", "synology", "qnap", "hikvision",
 	"dahua", "tp-link", "netgear", "d-link", "tenda", "zyxel", "mikrotik",
-	"openwrt", "luci", "nas", "diskstation",
+	"openwrt", "luci", "diskstation",
 }
+
+// adminWordRe matches short/ambiguous keywords only on word boundaries so
+// ordinary English words like "bananas" or "personas" never match "nas".
+var adminWordRe = regexp.MustCompile(`(?i)\b(?:camera|router|nas)\b`)
 
 func detectAdminHTTP(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
 	resp, err := p.HTTP(ctx, ip, port, "/")
@@ -174,7 +190,7 @@ func detectAdminHTTP(ctx context.Context, p Prober, ip string, port int) (string
 	}
 	title := htmlTitle(resp.Body)
 	haystack := title + " " + resp.Body
-	if containsAnyFold(haystack, adminPageKeywords...) {
+	if containsAnyFold(haystack, adminPageKeywords...) || adminWordRe.MatchString(haystack) {
 		tech := model.TechInfo{Banner: "HTTP " + httpStatus(resp.Status), Path: "/"}
 		if title != "" {
 			tech.Extra = map[string]string{"Page title": title}
@@ -272,6 +288,57 @@ func riskyAndInfoSpecs() []ServiceSpec {
 			PlainTitle: "Device control page",
 			Why:        "This looks like a control page for a device. If it can be reached from the internet, someone could try to log in.",
 			Detect:     detectAdminHTTP,
+		},
+		{
+			Name: "Home Assistant", Port: 8123, Category: model.CategoryRisky, Risk: model.RiskHigh,
+			PlainTitle: "Smart home hub (Home Assistant)",
+			Why:        "This device controls lights, locks or sensors in your home and should not be open to strangers.",
+			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
+				resp, err := p.HTTP(ctx, ip, port, "/")
+				if err != nil || resp.Status != http.StatusOK || !containsAnyFold(resp.Body, "home assistant") {
+					return "", model.TechInfo{}, false
+				}
+				return "Page mentions Home Assistant", model.TechInfo{Banner: "HTTP 200", Path: "/"}, true
+			},
+		},
+		{
+			Name: "RDP", Port: 3389, Category: model.CategoryRisky, Risk: model.RiskHigh,
+			PlainTitle: "Remote desktop (RDP)",
+			Why:        "Remote desktop lets someone control this computer's screen. If reachable from the internet it is a frequent target.",
+			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
+				ok, err := p.Open(ctx, ip, port)
+				if err != nil || !ok {
+					return "", model.TechInfo{}, false
+				}
+				return "Remote desktop is switched on", model.TechInfo{}, true
+			},
+		},
+		{
+			Name: "VNC", Port: 5900, Category: model.CategoryRisky, Risk: model.RiskHigh,
+			PlainTitle: "Screen sharing (VNC)",
+			Why:        "Screen sharing lets someone view and control this device. It should not be reachable from the internet.",
+			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
+				banner, err := p.TCP(ctx, ip, port, "")
+				if err != nil || !strings.HasPrefix(banner, "RFB ") {
+					return "", model.TechInfo{}, false
+				}
+				return "Screen sharing answered", model.TechInfo{Banner: firstLine(banner)}, true
+			},
+		},
+		{
+			Name: "Redis", Port: 6379, Category: model.CategoryRisky, Risk: model.RiskHigh,
+			PlainTitle: "Database (Redis)",
+			Why:        "This device is running an in-memory database that should stay private to your network.",
+			Detect: func(ctx context.Context, p Prober, ip string, port int) (string, model.TechInfo, bool) {
+				banner, err := p.TCP(ctx, ip, port, "PING\r\n")
+				if err != nil {
+					return "", model.TechInfo{}, false
+				}
+				if strings.HasPrefix(banner, "+PONG") || strings.Contains(banner, "NOAUTH") {
+					return "Redis database answered", model.TechInfo{Banner: firstLine(banner)}, true
+				}
+				return "", model.TechInfo{}, false
+			},
 		},
 		{
 			Name: "SSH", Port: 22, Category: model.CategoryInfo, Risk: model.RiskLow,

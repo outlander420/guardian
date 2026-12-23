@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -74,7 +73,12 @@ func (g *UPnPGateway) httpClient() *http.Client {
 	if g.HTTP != nil {
 		return g.HTTP
 	}
-	return &http.Client{Timeout: 3 * time.Second}
+	return &http.Client{
+		Timeout: 3 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 type descService struct {
@@ -188,6 +192,11 @@ func OpenGateway(ctx context.Context, location string, client *http.Client) (*UP
 	if err != nil {
 		return nil, err
 	}
+	// Validate the resolved ControlURL as well so a malicious LAN device
+	// cannot point SOAP POST requests at an external or metadata host.
+	if _, err := validateLocationURL(ctx, gw.ControlURL); err != nil {
+		return nil, fmt.Errorf("invalid router control address: %w", err)
+	}
 	gw.HTTP = &hc
 	return gw, nil
 }
@@ -230,8 +239,13 @@ func validateLocationURL(ctx context.Context, raw string) (*url.URL, error) {
 	return u, nil
 }
 
+var cloudMetadataIP = net.IPv4(169, 254, 169, 254)
+
 func allowedRouterIP(ip net.IP) bool {
 	if v4 := ip.To4(); v4 != nil {
+		if v4.Equal(cloudMetadataIP) {
+			return false
+		}
 		return v4.IsPrivate() || v4.IsLinkLocalUnicast() || v4.IsLoopback()
 	}
 	return ip.Equal(net.IPv6loopback)
@@ -242,7 +256,7 @@ func (g *UPnPGateway) soap(ctx context.Context, action, args string) (string, er
 		`<?xml version="1.0"?>`+
 			`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">`+
 			`<s:Body><u:%s xmlns:u="%s">%s</u:%s></s:Body></s:Envelope>`,
-		action, g.ServiceType, args, action,
+		action, html.EscapeString(g.ServiceType), args, action,
 	)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.ControlURL, strings.NewReader(envelope))
 	if err != nil {
@@ -271,13 +285,35 @@ func (g *UPnPGateway) soap(ctx context.Context, action, args string) (string, er
 	return text, nil
 }
 
+// xmlField extracts the text content of the first XML element whose local
+// name matches tag (ignoring namespace prefixes and element attributes).
 func xmlField(body, tag string) string {
-	re := regexp.MustCompile(`<(?:[A-Za-z0-9_.-]+:)?` + regexp.QuoteMeta(tag) + `>([^<]*)</(?:[A-Za-z0-9_.-]+:)?` + regexp.QuoteMeta(tag) + `>`)
-	m := re.FindStringSubmatch(body)
-	if len(m) < 2 {
-		return ""
+	dec := xml.NewDecoder(strings.NewReader(body))
+	dec.Strict = false
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return ""
+		}
+		se, ok := tok.(xml.StartElement)
+		if !ok || se.Name.Local != tag {
+			continue
+		}
+		var value string
+		if err := dec.DecodeElement(&value, &se); err != nil {
+			return ""
+		}
+		return strings.TrimSpace(value)
 	}
-	return strings.TrimSpace(html.UnescapeString(m[1]))
+}
+
+func parseUPnPBool(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "0", "false", "no":
+		return false
+	default:
+		return true
+	}
 }
 
 // ExternalIP asks the router for its WAN address.
@@ -317,7 +353,7 @@ func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 		if err1 != nil || err2 != nil || client == "" || protocol == "" {
 			break
 		}
-		enabled := xmlField(body, "NewEnabled") != "0"
+		enabled := parseUPnPBool(xmlField(body, "NewEnabled"))
 		lease, _ := strconv.Atoi(xmlField(body, "NewLeaseDuration"))
 		out = append(out, PortMapping{
 			ExternalPort:   extPort,
@@ -416,13 +452,25 @@ var ssdpSearchTargets = []string{
 }
 
 // DiscoverSSDP sends M-SEARCH requests and collects unique gateway locations.
+// It prefers binding to the local IPv4 address of the default route so
+// multi-homed machines (Docker/VPN/WSL) send multicast on the real LAN.
 func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) {
 	if timeout <= 0 {
 		timeout = 2 * time.Second
 	}
-	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	bindIP := net.IPv4zero
+	if conn, err := net.DialTimeout("udp4", "1.1.1.1:80", 150*time.Millisecond); err == nil {
+		if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok && addr.IP.To4() != nil {
+			bindIP = addr.IP.To4()
+		}
+		_ = conn.Close()
+	}
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: bindIP, Port: 0})
 	if err != nil {
-		return nil, err
+		conn, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+		if err != nil {
+			return nil, err
+		}
 	}
 	defer conn.Close()
 	dst := &net.UDPAddr{IP: net.IPv4(239, 255, 255, 250), Port: 1900}

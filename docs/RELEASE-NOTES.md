@@ -1,5 +1,23 @@
 # Guardian release notes
 
+## v0.2.0 — 2026-12-24
+
+### Hardening and reliability
+
+- Discovery: cross-platform command execution (Windows/other OS), OUI vendor
+  hints, warm ARP before scans, and clearer device identification.
+- UPnP: stricter gateway/control URL validation, XML parsing via streaming
+  decoder, IPv4-only SSDP, and safer SOAP escaping.
+- Fix/Keep watching: UDP mappings are never marked verified by a TCP-only
+  check; outside-check availability is handled honestly; auto-fix policy is
+  limited to safe UPnP mappings, and the watcher stays in sync after fixes.
+- Desktop: single-instance IPC with focus/open-router handling, improved
+  close-to-tray behavior, and notification command handling on Windows/other
+  OSes.
+- Outside check: configurable in settings, with the deployed probe Worker
+  baked in as the default for release builds:
+  `https://guardian-probe.yashv.workers.dev`.
+
 ## v0.1.5 — 2026-12-23
 
 ### First-run clarity and simpler settings

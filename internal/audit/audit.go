@@ -2,6 +2,7 @@ package audit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -99,9 +100,21 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 	open := map[int]bool{}
 	probed := map[int]bool{}
 	probeChecked := false
-	if opts.Probe != nil && len(ports) > 0 {
+	probeEnabled := opts.Probe != nil
+	if e, ok := opts.Probe.(interface{ Enabled() bool }); ok {
+		probeEnabled = e.Enabled()
+	}
+	if probeEnabled && len(ports) == 0 {
+		check = model.ExternalCheck{
+			Status:    model.CheckChecked,
+			CheckedAt: now().UTC().Format(time.RFC3339),
+		}
+	}
+	if probeEnabled && len(ports) > 0 {
 		pr, err := opts.Probe.Check(ctx, ports)
-		if err != nil {
+		if errors.Is(err, probe.ErrNotConfigured) {
+			check = model.ExternalCheck{Status: model.CheckNotConfigured}
+		} else if err != nil {
 			check = model.ExternalCheck{
 				Status:       model.CheckError,
 				CheckedPorts: ports,
@@ -175,7 +188,7 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 		if dev != nil {
 			for i := range dev.Services {
 				s := &dev.Services[i]
-				if s.Port == m.InternalPort && (s.Category == model.CategoryAI || s.Category == model.CategoryRisky) {
+				if s.Port == m.InternalPort {
 					svc = s
 					break
 				}
@@ -218,8 +231,12 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 			tech.Banner = svc.Tech.Banner
 			tech.Path = svc.Tech.Path
 		}
+		expID := fmt.Sprintf("exp-%s-%d", strings.ToLower(m.Protocol), m.ExternalPort)
+		if m.RemoteHost != "" {
+			expID += "-" + strings.ReplaceAll(m.RemoteHost, ".", "-")
+		}
 		out = append(out, model.Exposure{
-			ID:           fmt.Sprintf("exp-%s-%d", strings.ToLower(m.Protocol), m.ExternalPort),
+			ID:           expID,
 			Title:        title,
 			Why:          why,
 			Severity:     severity,
@@ -241,7 +258,15 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 
 	// Direct exposure (DMZ host, manual forward, or a port opened outside
 	// UPnP): only reported when the outside probe actually reached the port.
+	// Emit at most one direct finding per external port so multiple LAN devices
+	// listening on the same port are not all falsely attributed as WAN-exposed.
 	if probeChecked {
+		type candidate struct {
+			dev model.Device
+			svc model.Service
+		}
+		byPort := map[int][]candidate{}
+		var portOrder []int
 		for _, d := range res.Devices {
 			for _, svc := range d.Services {
 				if svc.Category != model.CategoryAI && svc.Category != model.CategoryRisky {
@@ -250,29 +275,57 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 				if !open[svc.Port] || coveredInternal[d.IP+":"+fmt.Sprint(svc.Port)] {
 					continue
 				}
-				directSubject := exposureSubject(&svc)
-				out = append(out, model.Exposure{
-					ID:           fmt.Sprintf("exp-direct-%s-%d", strings.ReplaceAll(d.IP, ".", "-"), svc.Port),
-					Title:        directSubject + " can be seen from the internet",
-					Why:          svc.Why,
-					Severity:     svc.Risk,
-					Status:       model.ExposureConfirmed,
-					DeviceName:   d.Name,
-					DeviceIP:     d.IP,
-					ServiceName:  svc.Name,
-					PlainService: svc.PlainTitle,
-					InternalPort: svc.Port,
-					ExternalPort: svc.Port,
-					Protocol:     "tcp",
-					Evidence:     "It answered from the internet",
-					Tech: model.TechInfo{
-						Banner: svc.Tech.Banner,
-						Path:   svc.Tech.Path,
-					},
-					Fixable: false,
-					Steps:   directSteps(&svc, directSubject, svc.Port),
-				})
+				if _, seen := byPort[svc.Port]; !seen {
+					portOrder = append(portOrder, svc.Port)
+				}
+				byPort[svc.Port] = append(byPort[svc.Port], candidate{dev: d, svc: svc})
 			}
+		}
+		for _, port := range portOrder {
+			cands := byPort[port]
+			// Prefer the router itself if it runs the service on that port.
+			primary := cands[0]
+			for _, c := range cands {
+				if c.dev.Kind == "router" {
+					primary = c
+					break
+				}
+			}
+			d, svc := primary.dev, primary.svc
+			directSubject := exposureSubject(&svc)
+			tech := model.TechInfo{
+				Banner: svc.Tech.Banner,
+				Path:   svc.Tech.Path,
+			}
+			if len(cands) > 1 {
+				var others []string
+				for _, c := range cands {
+					if c.dev.IP != d.IP {
+						others = append(others, c.dev.IP)
+					}
+				}
+				tech.Extra = map[string]string{
+					"Other devices with this port": strings.Join(others, ", "),
+				}
+			}
+			out = append(out, model.Exposure{
+				ID:           fmt.Sprintf("exp-direct-%s-%d", strings.ReplaceAll(d.IP, ".", "-"), svc.Port),
+				Title:        directSubject + " can be seen from the internet",
+				Why:          svc.Why,
+				Severity:     svc.Risk,
+				Status:       model.ExposureConfirmed,
+				DeviceName:   d.Name,
+				DeviceIP:     d.IP,
+				ServiceName:  svc.Name,
+				PlainService: svc.PlainTitle,
+				InternalPort: svc.Port,
+				ExternalPort: svc.Port,
+				Protocol:     "tcp",
+				Evidence:     "It answered from the internet",
+				Tech:         tech,
+				Fixable:      false,
+				Steps:        directSteps(&svc, directSubject, svc.Port),
+			})
 		}
 	}
 

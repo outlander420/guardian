@@ -35,9 +35,10 @@ type Config struct {
 	Scanner          Scanner
 	Fixer            Fixer
 	Notifier         Notifier
-	Interval         time.Duration // default 15 minutes
-	AutoFix          bool          // default true when constructed via New
-	MaxNotifications int           // default 20
+	Allowed          func(exposureID string) bool // returns true if user explicitly kept this exposure open (e.g. via Undo)
+	Interval         time.Duration                // default 15 minutes
+	AutoFix          bool                         // default true when constructed via New
+	MaxNotifications int                          // default 20
 	Now              func() time.Time
 }
 
@@ -164,6 +165,34 @@ func (w *Watcher) Stop() {
 	w.wg.Wait()
 }
 
+// SyncBaseline updates the watcher's known-exposures baseline after a manual
+// fix or undo so keep-watch mode does not emit redundant alerts or fight Undo.
+func (w *Watcher) SyncBaseline(res *model.Result) {
+	if w == nil || res == nil {
+		return
+	}
+	next := make(map[string]string, len(res.Exposures))
+	for _, exp := range res.Exposures {
+		next[exp.ID] = exp.Title
+	}
+	w.mu.Lock()
+	w.prev = next
+	w.mu.Unlock()
+}
+
+// shouldAutoFix enforces Hard Constraint 3: background auto-fix only closes
+// high-risk or recognized risky/AI exposures, never unknown UPnP mappings
+// (such as gaming consoles, VoIP, or media servers).
+func shouldAutoFix(exp model.Exposure) bool {
+	if !exp.Fixable {
+		return false
+	}
+	if exp.Severity == model.RiskHigh {
+		return true
+	}
+	return exp.ServiceName != "" && exp.Severity != model.RiskLow
+}
+
 // Status returns a snapshot for the UI.
 func (w *Watcher) Status() model.WatchStatus {
 	w.mu.Lock()
@@ -240,7 +269,8 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 			return ctx.Err()
 		}
 		subject := shortName(exp.Title)
-		if autoFix && exp.Fixable && fixer != nil {
+		userAllowed := w.cfg.Allowed != nil && w.cfg.Allowed(exp.ID)
+		if autoFix && !userAllowed && shouldAutoFix(exp) && fixer != nil {
 			action, ferr := fixer.Fix(ctx, &result, exp.ID)
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -265,9 +295,14 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 			})
 			continue
 		}
+		if userAllowed {
+			continue
+		}
 		msg := fmt.Sprintf("%s can be seen from the internet.", subject)
 		if !exp.Fixable {
 			msg += " This one needs a manual step."
+		} else if autoFix && !shouldAutoFix(exp) {
+			msg += " Guardian left it open so it won't interrupt an app you use. Open Guardian to close it if you don't recognise it."
 		}
 		notes = append(notes, model.Notification{
 			ID: newID(), At: now, Tone: "danger", Title: "Needs attention: " + subject, Message: msg,

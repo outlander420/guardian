@@ -22,6 +22,12 @@ func TestDefaults(t *testing.T) {
 	if got.NotifyURL != "" {
 		t.Errorf("notify_url default = %q, want empty", got.NotifyURL)
 	}
+	if !got.OutsideCheckEnabled {
+		t.Error("outside_check_enabled default must be true")
+	}
+	if got.ProbeURL != "" {
+		t.Errorf("probe_url default = %q, want empty", got.ProbeURL)
+	}
 
 	// Missing file also yields defaults.
 	missing := filepath.Join(t.TempDir(), "guardian", "settings.json")
@@ -41,6 +47,8 @@ func TestRoundTrip(t *testing.T) {
 		WatchIntervalSeconds: 3600,
 		DesktopNotifications: true,
 		NotifyURL:            "https://example.com/hook",
+		OutsideCheckEnabled:  true,
+		ProbeURL:             "https://probe.example.com",
 	}
 	if err := Save(path, want); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -103,7 +111,7 @@ func TestAtomicSave(t *testing.T) {
 	if err := Save(path, first); err != nil {
 		t.Fatalf("first Save: %v", err)
 	}
-	second := Settings{WatchEnabled: false, WatchIntervalSeconds: 86400, DesktopNotifications: false, NotifyURL: ""}
+	second := Settings{WatchEnabled: false, WatchIntervalSeconds: 86400, DesktopNotifications: false, NotifyURL: "", OutsideCheckEnabled: true}
 	if err := Save(path, second); err != nil {
 		t.Fatalf("second Save: %v", err)
 	}

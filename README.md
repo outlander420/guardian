@@ -14,7 +14,7 @@ exposures** (service-aware, router-agnostic steps, router settings shortcut
 and card re-check), and native desktop builds
 with tray icon, start-at-login and installers for Windows, macOS and Linux
 (desktop builds and installers are published from GitHub Releases; the latest
-is `v0.1.5`).
+is `v0.2.0`).
 
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
@@ -106,7 +106,7 @@ checklist below because headless CI only checks that the UI loads.
 The packaging pipeline in `.github/workflows/release.yml` builds and
 CI-verifies packages for all six targets: Windows amd64/arm64, macOS
 amd64/arm64 and Linux amd64/arm64. The latest tagged release is
-**[v0.1.5](https://github.com/outlander420/guardian/releases/tag/v0.1.5)**
+**[v0.2.0](https://github.com/outlander420/guardian/releases/tag/v0.2.0)**
 (see [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) for what changed;
 [v0.1.1](https://github.com/outlander420/guardian/releases/tag/v0.1.1) and [v0.1.0](https://github.com/outlander420/guardian/releases/tag/v0.1.0) were the
 first tagged build). Each release contains:

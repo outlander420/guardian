@@ -6,6 +6,7 @@ import (
 	"net"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -28,12 +29,25 @@ type SystemSelfInfo struct {
 	GOOS string
 }
 
-// Current finds the first non-loopback IPv4 interface and the default gateway.
+// Current finds the active local IPv4 interface (preferring the interface that
+// owns the default route, then non-virtual RFC 1918 interfaces) and the default
+// gateway.
 func (s SystemSelfInfo) Current() (NetInfo, error) {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return NetInfo{}, err
 	}
+	preferredIP := defaultRouteIP()
+	goos := s.GOOS
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+
+	type candidate struct {
+		info  NetInfo
+		score int
+	}
+	var best *candidate
 	for _, iface := range ifaces {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue
@@ -51,19 +65,60 @@ func (s SystemSelfInfo) Current() (NetInfo, error) {
 			if ip4 == nil || !IsLocalIP(ip4) {
 				continue
 			}
-			goos := s.GOOS
-			if goos == "" {
-				goos = runtime.GOOS
+			score := 0
+			if preferredIP != nil && ip4.Equal(preferredIP) {
+				score += 100
 			}
-			return NetInfo{
-				Interface: iface.Name,
-				LocalIP:   ip4.String(),
-				Subnet:    ipNet.String(),
-				Gateway:   detectGateway(goos),
-			}, nil
+			if ip4.IsPrivate() {
+				score += 20
+			}
+			if !isVirtualInterface(iface.Name) {
+				score += 10
+			}
+			if best == nil || score > best.score {
+				best = &candidate{
+					info: NetInfo{
+						Interface: iface.Name,
+						LocalIP:   ip4.String(),
+						Subnet:    ipNet.String(),
+					},
+					score: score,
+				}
+			}
 		}
 	}
-	return NetInfo{}, errors.New("no local network interface found")
+	if best == nil {
+		return NetInfo{}, errors.New("no local network interface found")
+	}
+	best.info.Gateway = detectGateway(goos)
+	return best.info, nil
+}
+
+// defaultRouteIP asks the OS routing table which local IPv4 address would be
+// used to reach the internet. UDP dial does not transmit any packet.
+func defaultRouteIP() net.IP {
+	conn, err := net.DialTimeout("udp4", "1.1.1.1:80", 200*time.Millisecond)
+	if err != nil {
+		return nil
+	}
+	defer conn.Close()
+	if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
+		return addr.IP.To4()
+	}
+	return nil
+}
+
+func isVirtualInterface(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	for _, prefix := range []string{
+		"docker", "br-", "veth", "virbr", "utun", "tailscale",
+		"wg", "tun", "tap", "wsl", "vboxnet", "vmnet", "vethernet", "cni", "flannel",
+	} {
+		if strings.HasPrefix(lower, prefix) || strings.Contains(lower, "vethernet") || strings.Contains(lower, "virtual") {
+			return true
+		}
+	}
+	return false
 }
 
 // inLocalSubnet reports whether raw is inside the active interface's subnet.
@@ -109,9 +164,50 @@ func detectGateway(goos string) string {
 		return linuxGateway()
 	case "darwin":
 		return darwinGateway()
+	case "windows":
+		return windowsGateway()
 	default:
 		return ""
 	}
+}
+
+func windowsGateway() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "route", "print", "-4", "0.0.0.0")
+	hideCmdWindow(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return ParseWindowsDefaultGateway(string(out))
+}
+
+// ParseWindowsDefaultGateway extracts the lowest-metric IPv4 default gateway
+// from `route print -4 0.0.0.0` output.
+func ParseWindowsDefaultGateway(output string) string {
+	bestGW := ""
+	bestMetric := int(^uint(0) >> 1)
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		// 0.0.0.0   0.0.0.0   192.168.1.1   192.168.1.24   25
+		if len(fields) < 5 || fields[0] != "0.0.0.0" || fields[1] != "0.0.0.0" {
+			continue
+		}
+		gw := fields[2]
+		if !validIPv4(gw) || !IsLocalIPString(gw) {
+			continue
+		}
+		metric, err := strconv.Atoi(fields[4])
+		if err != nil {
+			metric = bestMetric - 1
+		}
+		if bestGW == "" || metric < bestMetric {
+			bestGW = gw
+			bestMetric = metric
+		}
+	}
+	return bestGW
 }
 
 func linuxGateway() string {

@@ -55,7 +55,9 @@ func (s SystemNeighborSource) Entries() ([]Neighbor, error) {
 		}
 		return ParseARPAn(string(out)), nil
 	case "windows":
-		out, err = exec.CommandContext(ctx, "arp", "-a").Output()
+		cmd := exec.CommandContext(ctx, "arp", "-a")
+		hideCmdWindow(cmd)
+		out, err = cmd.Output()
 		if err != nil {
 			return nil, err
 		}

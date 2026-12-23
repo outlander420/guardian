@@ -155,6 +155,12 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 func (m *Manager) verify(ctx context.Context, action model.Action) model.Action {
 	subject := action.Subject
 	port := action.ExternalPort
+	if strings.EqualFold(action.Protocol, "udp") {
+		action.Status = model.ActionUnverified
+		action.Title = "Closed " + subject
+		action.Detail = fmt.Sprintf("The router no longer shares port %d. UDP ports cannot be double-checked from outside.", port)
+		return action
+	}
 	if m.Probe == nil {
 		action.Status = model.ActionUnverified
 		action.Title = "Closed " + subject
@@ -162,6 +168,12 @@ func (m *Manager) verify(ctx context.Context, action model.Action) model.Action 
 		return action
 	}
 	pr, err := m.Probe.Check(ctx, []int{port})
+	if errors.Is(err, probe.ErrNotConfigured) {
+		action.Status = model.ActionUnverified
+		action.Title = "Closed " + subject
+		action.Detail = fmt.Sprintf("The router no longer shares port %d. The outside check is not set up, so it was not double-checked.", port)
+		return action
+	}
 	if err != nil {
 		action.Status = model.ActionUnverified
 		action.Title = "Closed " + subject

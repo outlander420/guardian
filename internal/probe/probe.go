@@ -20,6 +20,10 @@ import (
 // MaxPorts is the most ports one check request may ask for.
 const MaxPorts = 20
 
+// ErrNotConfigured is returned when no external probe URL is configured or
+// when the outside check is turned off by the user.
+var ErrNotConfigured = errors.New("probe not configured")
+
 // Result is one outside check.
 type Result struct {
 	ClientIP  string
@@ -57,7 +61,7 @@ type Client struct {
 func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
 	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	if base == "" {
-		return Result{}, errors.New("probe not configured")
+		return Result{}, ErrNotConfigured
 	}
 	cleaned := cleanPorts(ports)
 	if len(cleaned) == 0 {

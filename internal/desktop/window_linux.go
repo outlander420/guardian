@@ -30,9 +30,22 @@ static void guardian_focus_window(void *handle) {
 		gtk_window_present(win);
 	}
 }
+static void guardian_hide_window(void *handle) {
+	GtkWidget *win = GTK_WIDGET(handle);
+	if (win != NULL) {
+		gtk_widget_hide(win);
+	}
+}
 */
 import "C"
 import "unsafe"
+
+func hideWindow(handle unsafe.Pointer) {
+	if handle == nil {
+		return
+	}
+	C.guardian_hide_window(handle)
+}
 
 // installCloseToTray hides the GTK window when the user closes it instead of
 // letting GTK destroy it, so the webview and tray keep running.

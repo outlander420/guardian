@@ -12,7 +12,7 @@ import (
 	"guardian/internal/model"
 )
 
-const defaultDesktopTimeout = 5 * time.Second
+const defaultDesktopTimeout = 10 * time.Second
 
 // Desktop sends best-effort native OS notifications without any external
 // service or dependency: notify-send on Linux, osascript on macOS and a
@@ -45,7 +45,9 @@ func (d *Desktop) run(ctx context.Context, name string, args ...string) error {
 	if d != nil && d.Run != nil {
 		return d.Run(ctx, name, args...)
 	}
-	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	cmd := exec.CommandContext(ctx, name, args...)
+	hideCmdWindow(cmd)
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if msg := strings.TrimSpace(string(out)); msg != "" {
 			return fmt.Errorf("%s: %w: %s", name, err, msg)
@@ -94,7 +96,7 @@ func desktopCommand(goos, title, message string) (string, []string, error) {
 		script := `display notification "` + escapeAppleScript(message) + `" with title "` + escapeAppleScript(title) + `"`
 		return "osascript", []string{"-e", script}, nil
 	case "windows":
-		return "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-Command", windowsScript(title, message)}, nil
+		return "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", windowsScript(title, message)}, nil
 	default:
 		return "", nil, fmt.Errorf("desktop notifications are not supported on %s", goos)
 	}
@@ -120,5 +122,5 @@ func windowsScript(title, message string) string {
 		"$n.Icon = [System.Drawing.SystemIcons]::Information; " +
 		"$n.Visible = $true; " +
 		"$n.ShowBalloonTip(5000, '" + quote(title) + "', '" + quote(message) + "', [System.Windows.Forms.ToolTipIcon]::Info); " +
-		"Start-Sleep -Milliseconds 400; $n.Dispose()"
+		"Start-Sleep -Milliseconds 3000; $n.Dispose()"
 }

@@ -534,3 +534,47 @@ func TestConcurrentLifecycleDoesNotHang(t *testing.T) {
 		}
 	}
 }
+
+func TestRunOnceSkipsUnknownUPnPAndAllowedExposures(t *testing.T) {
+	// Unknown medium-severity UPnP mapping (e.g. game console / Plex) must
+	// alert rather than be silently auto-closed.
+	unknown := model.Result{
+		Exposures: []model.Exposure{{
+			ID: "exp-tcp-3074", Title: "Something on your network can be seen from the internet",
+			Severity: model.RiskMedium, Status: model.ExposureConfirmed,
+			ExternalPort: 3074, InternalPort: 3074, Protocol: "tcp", Fixable: true,
+		}},
+	}
+	model.Normalize(&unknown)
+	scanner := &fakeScanner{result: unknown}
+	fixer := &fakeFixer{}
+	w := newTestWatcher(scanner, fixer, nil)
+	if err := w.RunOnce(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixer.fixedIDs()) != 0 {
+		t.Errorf("unknown UPnP mapping must not be auto-closed: %v", fixer.fixedIDs())
+	}
+	notes := w.Status().Notifications
+	if len(notes) != 1 || !contains(notes[0].Message, "left it open") {
+		t.Errorf("expected alert explaining why it was left open: %+v", notes)
+	}
+
+	// User-allowed (undone) high-risk exposure must never be auto-closed or re-alerted.
+	high := exposureResult()
+	scanner2 := &fakeScanner{result: high}
+	fixer2 := &fakeFixer{}
+	w2 := New(Config{
+		Scanner: scanner2, Fixer: fixer2, AutoFix: true,
+		Allowed: func(id string) bool { return id == "exp-tcp-554" },
+	})
+	if err := w2.RunOnce(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixer2.fixedIDs()) != 0 {
+		t.Errorf("user-allowed exposure must not be auto-closed: %v", fixer2.fixedIDs())
+	}
+	if len(w2.Status().Notifications) != 0 {
+		t.Errorf("user-allowed exposure must not alert: %+v", w2.Status().Notifications)
+	}
+}

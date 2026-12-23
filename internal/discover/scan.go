@@ -16,15 +16,10 @@ type Scanner struct {
 	Net           SelfInfo
 	Neighbors     NeighborSource
 	Prober        Prober
+	Warm          func(ctx context.Context, info NetInfo)
 	OpenClawPorts []int
 	Concurrency   int
 	Now           func() time.Time
-}
-
-type probeJob struct {
-	ip    string
-	ports []int
-	ai    bool
 }
 
 func (s *Scanner) now() time.Time {
@@ -62,6 +57,13 @@ func (s *Scanner) Scan(ctx context.Context, onProgress func(model.Progress)) (mo
 	}
 	if netInfo.LocalIP == "" {
 		return model.Result{}, fmt.Errorf("no local network address found")
+	}
+
+	if s.Warm != nil {
+		s.Warm(ctx, netInfo)
+		if err := ctx.Err(); err != nil {
+			return model.Result{}, err
+		}
 	}
 
 	// Step 2: build the device list from self, gateway and the neighbour table.
@@ -111,6 +113,7 @@ func (s *Scanner) Scan(ctx context.Context, onProgress func(model.Progress)) (mo
 			ID:       "dev-" + strings.ReplaceAll(ip, ".", "-"),
 			IP:       ip,
 			MAC:      seed.mac,
+			Vendor:   LookupVendor(seed.mac),
 			IsSelf:   seed.self,
 			Services: []model.Service{},
 		}

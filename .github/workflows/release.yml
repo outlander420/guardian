@@ -57,10 +57,11 @@ jobs:
       - name: Build desktop binary
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
         run: |
           mkdir -p dist
           CGO_ENABLED=1 GOOS=linux GOARCH=${{ matrix.arch }} go build -tags desktop -trimpath \
-            -ldflags "-s -w -X main.version=${VERSION}" -o dist/guardian ./cmd/guardian
+            -ldflags "-s -w -X main.version=${VERSION} -X main.defaultProbeURL=${PROBE_URL}" -o dist/guardian ./cmd/guardian
           file dist/guardian
       - name: Smoke test native window
         env:
@@ -129,6 +130,7 @@ jobs:
       - name: Build desktop binary
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
         run: |
           mkdir -p dist
           if [ "${{ matrix.cross }}" = "true" ]; then
@@ -136,7 +138,7 @@ jobs:
             export CXX="clang++ -arch arm64"
           fi
           CGO_ENABLED=1 GOOS=darwin GOARCH=${{ matrix.goarch }} go build -tags desktop -trimpath \
-            -ldflags "-s -w -X main.version=${VERSION}" -o dist/guardian ./cmd/guardian
+            -ldflags "-s -w -X main.version=${VERSION} -X main.defaultProbeURL=${PROBE_URL}" -o dist/guardian ./cmd/guardian
           file dist/guardian
       - name: Smoke test native window
         if: matrix.cross != 'true'
@@ -208,6 +210,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           GOARCH: ${{ matrix.goarch }}
+          PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
         run: |
           mkdir -p dist
           if [ "$GOARCH" = "arm64" ]; then
@@ -215,7 +218,7 @@ jobs:
             export CXX="C:/llvm-mingw-20261215-ucrt-x86_64/bin/aarch64-w64-mingw32-g++.exe"
           fi
           CGO_ENABLED=1 GOOS=windows GOARCH="$GOARCH" go build -tags desktop -trimpath \
-            -ldflags "-H=windowsgui -s -w -X main.version=${VERSION}" -o dist/guardian.exe ./cmd/guardian
+            -ldflags "-H=windowsgui -s -w -X main.version=${VERSION} -X main.defaultProbeURL=${PROBE_URL}" -o dist/guardian.exe ./cmd/guardian
           file dist/guardian.exe
       - name: Smoke test native window (x64)
         if: matrix.smoke

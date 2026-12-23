@@ -44,9 +44,22 @@ static void guardian_focus_window(void *handle) {
 		SetForegroundWindow(hwnd);
 	}
 }
+static void guardian_hide_window(void *handle) {
+	HWND hwnd = (HWND)handle;
+	if (hwnd != NULL) {
+		ShowWindow(hwnd, SW_HIDE);
+	}
+}
 */
 import "C"
 import "unsafe"
+
+func hideWindow(handle unsafe.Pointer) {
+	if handle == nil {
+		return
+	}
+	C.guardian_hide_window(handle)
+}
 
 // installCloseToTray subclasses the native window procedure so WM_CLOSE hides
 // the window instead of destroying it, keeping the webview and tray alive.

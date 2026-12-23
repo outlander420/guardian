@@ -38,9 +38,22 @@ static void guardian_focus_window(void *handle) {
 	}
 	[NSApp activateIgnoringOtherApps:YES];
 }
+static void guardian_hide_window(void *handle) {
+	NSWindow *win = (NSWindow *)handle;
+	if (win != nil) {
+		[win orderOut:nil];
+	}
+}
 */
 import "C"
 import "unsafe"
+
+func hideWindow(handle unsafe.Pointer) {
+	if handle == nil {
+		return
+	}
+	C.guardian_hide_window(handle)
+}
 
 // installCloseToTray gives the window a delegate that hides it on close
 // instead of closing it, so the menu-bar item and webview keep running.

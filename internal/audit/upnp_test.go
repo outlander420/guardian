@@ -375,3 +375,31 @@ func TestGatewayAddMappingSOAP(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenGatewayRejectsExternalControlURL(t *testing.T) {
+	evilDesc := strings.Replace(testDescription, "/ctl/IPConn", "http://203.0.113.9/exfil", 1)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, evilDesc)
+	}))
+	defer ts.Close()
+	if _, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil); err == nil {
+		t.Fatal("OpenGateway must reject an external ControlURL")
+	}
+	if _, err := validateLocationURL(context.Background(), "http://169.254.169.254/latest/meta-data"); err == nil {
+		t.Fatal("validateLocationURL must reject cloud metadata IP 169.254.169.254")
+	}
+}
+
+func TestXMLFieldHandlesAttributesAndBooleans(t *testing.T) {
+	soap := `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>` +
+		`<u:GetGenericPortMappingEntryResponse xmlns:u="urn:test">` +
+		`<NewExternalPort xmlns="" xsi:type="xsd:int">8080</NewExternalPort>` +
+		`<NewEnabled xsi:type="xsd:boolean">false</NewEnabled>` +
+		`</u:GetGenericPortMappingEntryResponse></s:Body></s:Envelope>`
+	if got := xmlField(soap, "NewExternalPort"); got != "8080" {
+		t.Errorf("xmlField with attributes = %q, want 8080", got)
+	}
+	if parseUPnPBool(xmlField(soap, "NewEnabled")) {
+		t.Error("NewEnabled=false must parse as disabled")
+	}
+}

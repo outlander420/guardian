@@ -31,7 +31,10 @@ import (
 	"guardian/internal/watch"
 )
 
-var version = "0.1.0-dev"
+var (
+	version         = "0.1.0-dev"
+	defaultProbeURL = ""
+)
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -43,11 +46,15 @@ func run(args []string) int {
 	port := fs.Int("port", 8787, "local port on 127.0.0.1 (0 picks a free port)")
 	fixture := fs.String("fixture", "", "replay a saved scan result JSON instead of scanning the network")
 	openclawPorts := fs.String("openclaw-ports", "18789", "comma-separated ports to check for an OpenClaw gateway")
-	probeURL := fs.String("probe-url", os.Getenv("GUARDIAN_PROBE_URL"), "external reachability probe URL (Cloudflare Worker); empty skips the outside check")
+	probeDefault := os.Getenv("GUARDIAN_PROBE_URL")
+	if strings.TrimSpace(probeDefault) == "" {
+		probeDefault = defaultProbeURL
+	}
+	probeURL := fs.String("probe-url", probeDefault, "external reachability probe URL (Cloudflare Worker); empty skips the outside check")
 	stateFile := fs.String("state-file", "", "where to keep the fix history (default: user config dir; fixture mode defaults to memory only)")
 	watchInterval := fs.Duration("watch-interval", 15*time.Minute, "how often keep-watch mode re-checks the network")
 	notifyURL := fs.String("notify-url", os.Getenv("GUARDIAN_NOTIFY_URL"), "optional ntfy topic or webhook URL for keep-watch notifications")
-	fs.Bool("autostart", false, "launched by the login entry (desktop builds; accepted for login entry compatibility)")
+	autostartLaunch := fs.Bool("autostart", false, "launched by the login entry (desktop builds start hidden in the tray)")
 	smoke := fs.Bool("smoke", false, "open the native window, confirm the local UI loads, and exit (desktop CI smoke)")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -57,12 +64,15 @@ func run(args []string) int {
 		fmt.Println("guardian", version)
 		return 0
 	}
-	lock, done, code := acquireInstanceLock()
+	lock, lockPath, done, code := acquireInstanceLock()
 	if done {
 		return code
 	}
 	if lock != nil {
-		defer lock.Release()
+		defer func() {
+			singleinstance.ClearEndpoint(lockPath)
+			_ = lock.Release()
+		}()
 	}
 	visited := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
@@ -85,13 +95,14 @@ func run(args []string) int {
 
 	var scanner server.Scanner
 	var fixer server.Fixer
+	var store *fix.Store
 	if *fixture != "" {
 		result, err := discover.LoadFixture(*fixture)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "guardian: %v\n", err)
 			return 1
 		}
-		store := fix.NewMemoryStore()
+		store = fix.NewMemoryStore()
 		if strings.TrimSpace(*stateFile) != "" {
 			if loaded, err := fix.NewStore(*stateFile); err == nil {
 				store = loaded
@@ -107,22 +118,19 @@ func run(args []string) int {
 			Net:           discover.SystemSelfInfo{},
 			Neighbors:     discover.SystemNeighborSource{},
 			Prober:        discover.NetProber{},
+			Warm:          discover.WarmARP,
 			OpenClawPorts: parsePorts(*openclawPorts),
 		}
-		var prober audit.Prober
-		if strings.TrimSpace(*probeURL) != "" {
-			prober = &probe.Client{BaseURL: *probeURL}
+		prober := &settingsProber{
+			settings:    settingsMgr,
+			overrideURL: strings.TrimSpace(*probeURL),
 		}
 		findGateways := func(ctx context.Context) []audit.Gateway {
 			return audit.FindGateways(ctx, 2*time.Second)
 		}
 		scanner = &audit.Pipeline{Base: base, FindGateways: findGateways, Probe: prober}
-		store := historyStore(*stateFile)
-		var fixProber fix.Prober
-		if prober != nil {
-			fixProber = prober
-		}
-		fixer = &fix.Manager{Gateways: findGateways, Probe: fixProber, Store: store}
+		store = historyStore(*stateFile)
+		fixer = &fix.Manager{Gateways: findGateways, Probe: prober, Store: store}
 	}
 
 	notifier := &settingsNotifier{
@@ -134,9 +142,13 @@ func run(args []string) int {
 		Scanner:  scanner,
 		Fixer:    fixer,
 		Notifier: notifier,
+		Allowed:  store.IsAllowed,
 		Interval: effectiveInterval,
 		AutoFix:  true,
 	})
+
+	focusCh := make(chan struct{}, 2)
+	autostartCh := make(chan bool, 4)
 
 	token := server.RandomToken()
 	cfg := server.Config{
@@ -146,6 +158,19 @@ func run(args []string) int {
 		Fixer:    fixer,
 		Watcher:  watcher,
 		Settings: settingsMgr,
+		OpenURL:  openBrowser,
+		OnFocus: func() {
+			select {
+			case focusCh <- struct{}{}:
+			default:
+			}
+		},
+		OnAutostartChange: func(enabled bool) {
+			select {
+			case autostartCh <- enabled:
+			default:
+			}
+		},
 	}
 	var auto *autostart.Manager
 	if desktopBuild {
@@ -165,6 +190,7 @@ func run(args []string) int {
 		return 1
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d", actualPort)
+	_ = singleinstance.WriteEndpoint(lockPath, url, token)
 
 	httpServer := &http.Server{
 		Handler:           srv.Handler(),
@@ -196,9 +222,12 @@ func run(args []string) int {
 
 	if desktopBuild {
 		err := presentDesktop(ctx, desktopOptions{
-			URL:       url,
-			Autostart: auto,
-			Smoke:     *smoke,
+			URL:         url,
+			Autostart:   auto,
+			Smoke:       *smoke,
+			StartHidden: *autostartLaunch,
+			FocusCh:     focusCh,
+			AutostartCh: autostartCh,
 		})
 		shutdown()
 		if err != nil {
@@ -229,22 +258,23 @@ func run(args []string) int {
 // acquireInstanceLock stops a second Guardian process before it creates a
 // tray icon or server. On success the lock stays held until process exit;
 // done=true with the exit code means startup should stop.
-func acquireInstanceLock() (*singleinstance.Lock, bool, int) {
+func acquireInstanceLock() (*singleinstance.Lock, string, bool, int) {
 	path, err := singleinstance.DefaultPath()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "guardian: single-instance check unavailable: %v\n", err)
-		return nil, false, 0
+		return nil, "", false, 0
 	}
 	lock, err := singleinstance.Acquire(path)
 	if errors.Is(err, singleinstance.ErrAlreadyRunning) {
+		_ = singleinstance.NotifyRunning(path)
 		fmt.Println(singleinstance.Message)
-		return nil, true, 0
+		return nil, path, true, 0
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "guardian: single-instance check unavailable: %v\n", err)
-		return nil, false, 0
+		return nil, "", false, 0
 	}
-	return lock, false, 0
+	return lock, path, false, 0
 }
 
 // loadSettings opens the persisted settings file, falling back to in-memory
@@ -263,6 +293,52 @@ func loadSettings() *settings.Manager {
 	return mgr
 }
 
+// settingsProber resolves the live outside-check setting and probe URL on
+// each check so toggling or changing the URL takes effect without a restart.
+type settingsProber struct {
+	settings    *settings.Manager
+	overrideURL string
+}
+
+func (p *settingsProber) Enabled() bool {
+	if p == nil {
+		return false
+	}
+	var current settings.Settings
+	if p.settings != nil {
+		current = p.settings.Get()
+		if !current.OutsideCheckEnabled {
+			return false
+		}
+	}
+	target := strings.TrimSpace(current.ProbeURL)
+	if target == "" {
+		target = strings.TrimSpace(p.overrideURL)
+	}
+	return target != ""
+}
+
+func (p *settingsProber) Check(ctx context.Context, ports []int) (probe.Result, error) {
+	if p == nil {
+		return probe.Result{}, probe.ErrNotConfigured
+	}
+	var current settings.Settings
+	if p.settings != nil {
+		current = p.settings.Get()
+		if !current.OutsideCheckEnabled {
+			return probe.Result{}, probe.ErrNotConfigured
+		}
+	}
+	target := strings.TrimSpace(current.ProbeURL)
+	if target == "" {
+		target = strings.TrimSpace(p.overrideURL)
+	}
+	if target == "" {
+		return probe.Result{}, probe.ErrNotConfigured
+	}
+	return (&probe.Client{BaseURL: target}).Check(ctx, ports)
+}
+
 // settingsNotifier picks a delivery path per alert from the live settings. An
 // explicit CLI/env webhook wins, then the saved webhook URL, then native
 // desktop notifications when enabled.
@@ -277,17 +353,22 @@ func (n *settingsNotifier) Notify(ctx context.Context, note model.Notification) 
 		return nil
 	}
 	current := n.settings.Get()
+	var firstErr error
 	target := strings.TrimSpace(n.overrideURL)
 	if target == "" {
 		target = strings.TrimSpace(current.NotifyURL)
 	}
 	if target != "" {
-		return (&notify.Webhook{URL: target}).Notify(ctx, note)
+		if err := (&notify.Webhook{URL: target}).Notify(ctx, note); err != nil {
+			firstErr = err
+		}
 	}
 	if current.DesktopNotifications && n.desktop != nil {
-		return n.desktop.Notify(ctx, note)
+		if err := n.desktop.Notify(ctx, note); err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
-	return nil
+	return firstErr
 }
 
 // historyStore opens the persisted fix history, falling back to memory when
@@ -377,7 +458,7 @@ func listenLocal(port int) (net.Listener, int, error) {
 	return nil, 0, lastErr
 }
 
-func openBrowser(url string) {
+func openBrowser(url string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
@@ -387,5 +468,5 @@ func openBrowser(url string) {
 	default:
 		cmd = exec.Command("xdg-open", url)
 	}
-	_ = cmd.Start()
+	return cmd.Start()
 }

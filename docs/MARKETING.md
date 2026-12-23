@@ -69,7 +69,7 @@ who do not spend their day in a terminal.
 
 Code: <https://github.com/outlander420/guardian>
 Landing page: <https://outlander420.github.io/guardian/>
-Download: <https://github.com/outlander420/guardian/releases/tag/v0.1.5>
+Download: <https://github.com/outlander420/guardian/releases/tag/v0.2.0>
 
 ### X / Twitter
 
@@ -87,7 +87,7 @@ These are written as journal notes, not ads.
 
 > I am looking for 10 people to try it and tell me where it breaks or confuses
 > them. Windows, macOS and Linux builds are here:
-> <https://github.com/outlander420/guardian/releases/tag/v0.1.5>
+> <https://github.com/outlander420/guardian/releases/tag/v0.2.0>
 
 ### Message to a friend
 
@@ -95,7 +95,7 @@ These are written as journal notes, not ads.
 > home Wi-Fi is exposing anything to the internet. Can you install it, press
 > the button once, and tell me if anything is confusing? It takes like five
 > minutes. Here is the download:
-> <https://github.com/outlander420/guardian/releases/tag/v0.1.5>
+> <https://github.com/outlander420/guardian/releases/tag/v0.2.0>
 
 ## Things not to say
 

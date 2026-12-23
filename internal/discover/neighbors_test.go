@@ -71,3 +71,56 @@ func TestIsLocalIP(t *testing.T) {
 		}
 	}
 }
+
+func TestParseWindowsDefaultGateway(t *testing.T) {
+	out := `
+===========================================================================
+IPv4 Route Table
+===========================================================================
+Active Routes:
+Network Destination        Netmask          Gateway       Interface  Metric
+          0.0.0.0          0.0.0.0      192.168.1.1    192.168.1.24     25
+          0.0.0.0          0.0.0.0      10.10.0.1      10.10.0.5        50
+===========================================================================
+`
+	if got := ParseWindowsDefaultGateway(out); got != "192.168.1.1" {
+		t.Errorf("ParseWindowsDefaultGateway = %q, want 192.168.1.1", got)
+	}
+	if got := ParseWindowsDefaultGateway("no default route here"); got != "" {
+		t.Errorf("ParseWindowsDefaultGateway empty = %q, want empty", got)
+	}
+}
+
+func TestSubnetHosts(t *testing.T) {
+	hosts := SubnetHosts("192.168.1.24/24", "192.168.1.24")
+	if len(hosts) != 253 {
+		t.Fatalf("len(SubnetHosts /24) = %d, want 253", len(hosts))
+	}
+	for _, h := range hosts {
+		if h == "192.168.1.0" || h == "192.168.1.24" || h == "192.168.1.255" {
+			t.Errorf("SubnetHosts must exclude network, self and broadcast: got %s", h)
+		}
+	}
+	// Large /16 subnet is capped to the /24 containing selfIP.
+	big := SubnetHosts("10.20.30.40/16", "10.20.30.40")
+	if len(big) != 253 || big[0] != "10.20.30.1" {
+		t.Errorf("SubnetHosts /16 = len %d first %q, want 253 / 10.20.30.1", len(big), big[0])
+	}
+	// Public IPs return nothing.
+	if pub := SubnetHosts("8.8.8.8/24", "8.8.8.8"); len(pub) != 0 {
+		t.Errorf("SubnetHosts public = %v, want empty", pub)
+	}
+}
+
+func TestIsVirtualInterface(t *testing.T) {
+	for _, name := range []string{"docker0", "br-1234", "veth99", "tailscale0", "utun3", "vEthernet (WSL)"} {
+		if !isVirtualInterface(name) {
+			t.Errorf("expected %q to be virtual", name)
+		}
+	}
+	for _, name := range []string{"wlan0", "en0", "eth0", "Wi-Fi", "Ethernet"} {
+		if isVirtualInterface(name) {
+			t.Errorf("expected %q NOT to be virtual", name)
+		}
+	}
+}

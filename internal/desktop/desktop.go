@@ -28,10 +28,13 @@ var trayICO []byte
 
 // Config holds the desktop shell settings.
 type Config struct {
-	Title     string
-	URL       string
-	Autostart *autostart.Manager
-	Smoke     bool
+	Title       string
+	URL         string
+	Autostart   *autostart.Manager
+	Smoke       bool
+	StartHidden bool
+	FocusCh     <-chan struct{}
+	AutostartCh <-chan bool
 }
 
 // Run opens the native window and blocks until the user quits from the tray.
@@ -58,6 +61,8 @@ func Run(ctx context.Context, cfg Config) error {
 
 	if !installCloseToTray(w.Window()) {
 		log.Printf("guardian: close-to-tray is not available on %s; closing the window will exit", runtime.GOOS)
+	} else if cfg.StartHidden {
+		hideWindow(w.Window())
 	}
 
 	loadFailed := make(chan error, 1)
@@ -75,7 +80,7 @@ func Run(ctx context.Context, cfg Config) error {
 	})
 
 	start, end := systray.RunWithExternalLoop(func() {
-		setupTray(w, cfg.Autostart)
+		setupTray(w, cfg.Autostart, cfg.AutostartCh)
 	}, func() {})
 
 	// On macOS AppKit must already be running its event loop before the
@@ -91,13 +96,20 @@ func Run(ctx context.Context, cfg Config) error {
 
 	done := make(chan struct{})
 	go func() {
-		select {
-		case <-ctx.Done():
-			terminate(w)
-		case err := <-loadFailed:
-			log.Printf("guardian: %v", err)
-			terminate(w)
-		case <-done:
+		for {
+			select {
+			case <-ctx.Done():
+				terminate(w)
+				return
+			case err := <-loadFailed:
+				log.Printf("guardian: %v", err)
+				terminate(w)
+				return
+			case <-cfg.FocusCh:
+				w.Dispatch(func() { focusWindow(w.Window()) })
+			case <-done:
+				return
+			}
 		}
 	}()
 
@@ -115,7 +127,7 @@ func terminate(w webview.WebView) {
 	w.Dispatch(func() { w.Terminate() })
 }
 
-func setupTray(w webview.WebView, auto *autostart.Manager) {
+func setupTray(w webview.WebView, auto *autostart.Manager, autostartSync <-chan bool) {
 	if runtime.GOOS == "windows" {
 		systray.SetIcon(trayICO)
 	} else if runtime.GOOS == "darwin" {
@@ -160,6 +172,19 @@ func setupTray(w webview.WebView, auto *autostart.Manager) {
 					loginItem.Check()
 				} else {
 					loginItem.Uncheck()
+				}
+			case enabled, ok := <-autostartSync:
+				if !ok {
+					autostartSync = nil
+					continue
+				}
+				autoOn = enabled
+				if loginItem != nil {
+					if autoOn {
+						loginItem.Check()
+					} else {
+						loginItem.Uncheck()
+					}
 				}
 			case <-quitItem.ClickedCh:
 				terminate(w)

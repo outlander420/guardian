@@ -91,20 +91,23 @@ func TestSettingsNotifierSelection(t *testing.T) {
 		t.Fatal("desktop notifier did not run")
 	}
 
-	// Saved webhook takes precedence over desktop notifications.
+	// When both a saved webhook and desktop notifications are enabled, both fire.
 	if _, err := mgr.Update(func(s *settings.Settings) { s.NotifyURL = hook.URL }); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Notify(context.Background(), note); err != nil {
-		t.Fatalf("webhook notify: %v", err)
+		t.Fatalf("webhook + desktop notify: %v", err)
 	}
 	if hits != 1 || gotTitle != "Alert" {
 		t.Fatalf("webhook hits=%d title=%q, want 1/Alert", hits, gotTitle)
 	}
 	select {
-	case <-desktopCalls:
-		t.Fatal("desktop notifier must not run when a webhook is set")
-	default:
+	case name := <-desktopCalls:
+		if name != "notify-send" {
+			t.Fatalf("desktop command = %q, want notify-send", name)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("desktop notifier should still run alongside webhook when enabled")
 	}
 
 	// An explicit CLI/env override wins even when saved settings are empty.

@@ -32,7 +32,7 @@ let historyActions = [];
 let watchStatus = { running: false, interval_seconds: 900, auto_fix: true, checks: 0, notifications: [] };
 let banner = null;
 let desktopState = { desktop: false, autostart_available: false, autostart_enabled: false };
-let settingsState = { watch_enabled: false, watch_interval_seconds: 900, desktop_notifications: false, notify_url: "" };
+let settingsState = { watch_enabled: false, watch_interval_seconds: 900, desktop_notifications: false, notify_url: "", outside_check_enabled: true, probe_url: "" };
 let settingsBusy = false;
 let autostartBusy = false;
 let pendingFix = new Set();
@@ -536,6 +536,11 @@ function buildFinding(exp) {
       openRouter.dataset.focusKey = "router:" + exp.id;
       openRouter.dataset.findingId = exp.id;
       openRouter.setAttribute("aria-label", "Open router settings in a new tab");
+      openRouter.addEventListener("click", (event) => {
+        if (!desktopState.desktop) return;
+        event.preventDefault();
+        api("/api/open-router", { method: "POST", body: "{}" }).catch(() => {});
+      });
       actions.appendChild(openRouter);
     }
     const recheck = el("button", "I closed it, check again", "btn btn-secondary btn-sm");
@@ -670,6 +675,16 @@ function renderSettings() {
     desktopToggle.checked = Boolean(settingsState.desktop_notifications);
     desktopToggle.disabled = settingsBusy;
   }
+  const outsideToggle = $("outside-check-toggle");
+  if (outsideToggle) {
+    outsideToggle.checked = settingsState.outside_check_enabled !== false;
+    outsideToggle.disabled = settingsBusy;
+  }
+  const probeInput = $("probe-url-input");
+  if (probeInput) {
+    probeInput.value = settingsState.probe_url || "";
+    probeInput.disabled = settingsBusy;
+  }
   const notifyInput = $("notify-url-input");
   if (notifyInput) {
     notifyInput.value = settingsState.notify_url || "";
@@ -796,7 +811,7 @@ async function toggleWatch(enabled) {
 }
 
 async function pollWatch() {
-  if (watchPolling) return;
+  if (watchPolling || document.hidden || !watchStatus.running) return;
   watchPolling = true;
   try {
     const previous = watchStatus.last_checked;
@@ -912,7 +927,8 @@ function renderDevices() {
     const head = el("div", null, "device-head");
     const icon = Object.hasOwn(ICONS, device.kind) ? ICONS[device.kind] : ICONS.unknown;
     head.appendChild(iconTile(icon, "device-icon"));
-    const name = device.name || "Unknown device";
+    let name = device.name || "Unknown device";
+    if (name === "Unknown device" && device.vendor) name = `${device.vendor} device`;
     head.appendChild(el("h4", device.ip ? `${name} · ${device.ip}` : name, "device-name"));
     if (device.is_self) head.appendChild(el("span", "This device", "tag"));
     row.appendChild(head);
@@ -1122,6 +1138,18 @@ $("watch-cadence").addEventListener("change", async (event) => {
 $("desktop-notify-toggle").addEventListener("change", (event) => {
   saveSettings({ desktop_notifications: event.target.checked });
 });
+$("outside-check-toggle").addEventListener("change", (event) => {
+  saveSettings({ outside_check_enabled: event.target.checked });
+});
+$("probe-url-input").addEventListener("change", (event) => {
+  saveSettings({ probe_url: event.target.value.trim() });
+});
+$("probe-url-input").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    event.target.blur();
+  }
+});
 $("notify-url-input").addEventListener("change", (event) => {
   saveSettings({ notify_url: event.target.value.trim() });
 });
@@ -1169,5 +1197,9 @@ setStepState(1);
     // Stay on the welcome screen.
   }
 })();
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && watchStatus.running) pollWatch();
+});
 
 watchTimer = setInterval(pollWatch, 4000);

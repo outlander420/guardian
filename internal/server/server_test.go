@@ -1293,6 +1293,7 @@ func TestSettingsEndpoints(t *testing.T) {
 		WatchIntervalSeconds: 86400,
 		DesktopNotifications: true,
 		NotifyURL:            "https://example.com/hook",
+		OutsideCheckEnabled:  true,
 	}
 	if reloaded.Get() != want {
 		t.Fatalf("persisted settings = %+v, want %+v", reloaded.Get(), want)

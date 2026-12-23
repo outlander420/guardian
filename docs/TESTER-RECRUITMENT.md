@@ -1,4 +1,4 @@
-# Tester recruitment plan — Guardian 0.1.5
+# Tester recruitment plan — Guardian 0.2.0
 
 Goal: get **10 non-technical testers** to install Guardian, run one check, and
 tell us what confused them.
@@ -31,7 +31,7 @@ Keep it casual and specific. Change the words so it sounds like you.
 ## What to send them
 
 1. The download link for their OS:
-   <https://github.com/outlander420/guardian/releases/tag/v0.1.5>
+   <https://github.com/outlander420/guardian/releases/tag/v0.2.0>
 2. The short “what happens” note:
    - Guardian looks at your Wi-Fi and router.
    - It asks a small checking service on the internet what it can see.

@@ -7,10 +7,14 @@
 package singleinstance
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 )
 
 // ErrAlreadyRunning reports that another Guardian process holds the lock.
@@ -60,4 +64,64 @@ func (l *Lock) Release() error {
 	release := l.release
 	l.release = nil
 	return release()
+}
+
+type endpointInfo struct {
+	URL   string `json:"url"`
+	Token string `json:"token"`
+}
+
+func endpointPath(lockPath string) string {
+	return filepath.Join(filepath.Dir(lockPath), "focus.json")
+}
+
+// WriteEndpoint records the running instance's local URL and token so a second
+// launch can ask it to bring its window to the front.
+func WriteEndpoint(lockPath, localURL, token string) error {
+	if lockPath == "" || localURL == "" || token == "" {
+		return nil
+	}
+	data, err := json.Marshal(endpointInfo{URL: localURL, Token: token})
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(endpointPath(lockPath), data, 0o600)
+}
+
+// ClearEndpoint removes the focus endpoint file on shutdown.
+func ClearEndpoint(lockPath string) {
+	if lockPath == "" {
+		return
+	}
+	_ = os.Remove(endpointPath(lockPath))
+}
+
+// NotifyRunning asks an already-running Guardian instance to focus its window.
+func NotifyRunning(lockPath string) bool {
+	if lockPath == "" {
+		return false
+	}
+	data, err := os.ReadFile(endpointPath(lockPath))
+	if err != nil {
+		return false
+	}
+	var ep endpointInfo
+	if err := json.Unmarshal(data, &ep); err != nil {
+		return false
+	}
+	if !strings.HasPrefix(ep.URL, "http://127.0.0.1:") || ep.Token == "" {
+		return false
+	}
+	req, err := http.NewRequest(http.MethodPost, ep.URL+"/api/focus", nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("X-Guardian-Token", ep.Token)
+	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }

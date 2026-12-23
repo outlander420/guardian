@@ -47,11 +47,16 @@ func NewStore(path string) (*Store, error) {
 	return s, nil
 }
 
-// Append adds an action (oldest first internally).
+const maxStoredActions = 200
+
+// Append adds an action (oldest first internally) and caps history size.
 func (s *Store) Append(action model.Action) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.actions = append(s.actions, action)
+	if len(s.actions) > maxStoredActions {
+		s.actions = append([]model.Action(nil), s.actions[len(s.actions)-maxStoredActions:]...)
+	}
 	return s.saveLocked()
 }
 
@@ -78,6 +83,20 @@ func (s *Store) Find(id string) (model.Action, bool) {
 		}
 	}
 	return model.Action{}, false
+}
+
+// IsAllowed reports whether the user most recently undid a fix for exposureID,
+// signalling that keep-watch mode should not automatically close it again.
+func (s *Store) IsAllowed(exposureID string) bool {
+	if s == nil || exposureID == "" {
+		return false
+	}
+	for _, action := range s.List() {
+		if action.ExposureID == exposureID {
+			return action.Status == model.ActionUndone
+		}
+	}
+	return false
 }
 
 // List returns a copy of the actions, newest first by time (ties keep the

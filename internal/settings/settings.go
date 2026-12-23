@@ -26,11 +26,16 @@ type Settings struct {
 	WatchIntervalSeconds int    `json:"watch_interval_seconds"`
 	DesktopNotifications bool   `json:"desktop_notifications"`
 	NotifyURL            string `json:"notify_url"`
+	OutsideCheckEnabled  bool   `json:"outside_check_enabled"`
+	ProbeURL             string `json:"probe_url"`
 }
 
 // Defaults returns the settings used when no file exists or it cannot be read.
 func Defaults() Settings {
-	return Settings{WatchIntervalSeconds: DefaultIntervalSeconds}
+	return Settings{
+		WatchIntervalSeconds: DefaultIntervalSeconds,
+		OutsideCheckEnabled:  true,
+	}
 }
 
 // Normalize clamps and trims settings into a valid shape.
@@ -42,6 +47,7 @@ func Normalize(s Settings) Settings {
 		s.WatchIntervalSeconds = MaxIntervalSeconds
 	}
 	s.NotifyURL = strings.TrimSpace(s.NotifyURL)
+	s.ProbeURL = strings.TrimSpace(s.ProbeURL)
 	return s
 }
 
@@ -82,7 +88,7 @@ func Load(path string) (Settings, error) {
 	if len(strings.TrimSpace(string(data))) == 0 {
 		return Defaults(), nil
 	}
-	var loaded Settings
+	loaded := Defaults()
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		return Defaults(), nil
 	}

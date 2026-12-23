@@ -56,15 +56,18 @@ type AutostartController interface {
 
 // Config holds the server dependencies.
 type Config struct {
-	Version   string
-	Token     string
-	Scanner   Scanner
-	Fixer     Fixer
-	Watcher   WatchController
-	Autostart AutostartController
-	Desktop   bool              // true when running inside the native desktop shell
-	Timeout   time.Duration     // overall scan timeout; defaults to 3 minutes
-	Settings  *settings.Manager // persisted user settings; defaults to in-memory
+	Version           string
+	Token             string
+	Scanner           Scanner
+	Fixer             Fixer
+	Watcher           WatchController
+	Autostart         AutostartController
+	Desktop           bool               // true when running inside the native desktop shell
+	Timeout           time.Duration      // overall scan timeout; defaults to 3 minutes
+	Settings          *settings.Manager  // persisted user settings; defaults to in-memory
+	OpenURL           func(string) error // opens a URL in the user's system browser
+	OnFocus           func()             // brings the desktop window to the front
+	OnAutostartChange func(bool)         // keeps the tray checkbox in sync with the UI
 }
 
 type runState struct {
@@ -131,6 +134,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/settings", s.handleSettingsUpdate)
 	mux.HandleFunc("GET /api/desktop", s.handleDesktop)
 	mux.HandleFunc("POST /api/autostart", s.handleAutostart)
+	mux.HandleFunc("POST /api/open-router", s.handleOpenRouter)
+	mux.HandleFunc("POST /api/focus", s.handleFocus)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -432,6 +437,9 @@ func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
 	}
 	updated := cloneResult(s.last)
 	s.mu.Unlock()
+	if syncer, ok := s.cfg.Watcher.(interface{ SyncBaseline(*model.Result) }); ok && updated != nil {
+		syncer.SyncBaseline(updated)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"action": action, "result": updated})
 }
 
@@ -491,6 +499,9 @@ func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
 	}
 	updated := cloneResult(s.last)
 	s.mu.Unlock()
+	if syncer, ok := s.cfg.Watcher.(interface{ SyncBaseline(*model.Result) }); ok && updated != nil {
+		syncer.SyncBaseline(updated)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"action": action, "result": updated})
 }
 
@@ -641,6 +652,8 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 		WatchIntervalSeconds *int    `json:"watch_interval_seconds"`
 		DesktopNotifications *bool   `json:"desktop_notifications"`
 		NotifyURL            *string `json:"notify_url"`
+		OutsideCheckEnabled  *bool   `json:"outside_check_enabled"`
+		ProbeURL             *string `json:"probe_url"`
 	}
 	if err := json.Unmarshal(trimmed, &body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
@@ -664,6 +677,17 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	var probeURL string
+	if body.ProbeURL != nil {
+		probeURL = strings.TrimSpace(*body.ProbeURL)
+		if probeURL != "" {
+			u, err := url.Parse(probeURL)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter a web address starting with http:// or https://."})
+				return
+			}
+		}
+	}
 	updated, err := s.cfg.Settings.Update(func(st *settings.Settings) {
 		if body.WatchEnabled != nil {
 			st.WatchEnabled = *body.WatchEnabled
@@ -676,6 +700,12 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.NotifyURL != nil {
 			st.NotifyURL = notifyURL
+		}
+		if body.OutsideCheckEnabled != nil {
+			st.OutsideCheckEnabled = *body.OutsideCheckEnabled
+		}
+		if body.ProbeURL != nil {
+			st.ProbeURL = probeURL
 		}
 	})
 	if err != nil {
@@ -746,7 +776,48 @@ func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not update the start-at-login setting."})
 		return
 	}
+	if s.cfg.OnAutostartChange != nil {
+		s.cfg.OnAutostartChange(*body.Enabled)
+	}
 	writeJSON(w, http.StatusOK, s.desktopState())
+}
+
+func (s *Server) handleOpenRouter(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.OpenURL == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "Opening the router page is not available here."})
+		return
+	}
+	s.mu.Lock()
+	gw := ""
+	if s.last != nil {
+		gw = strings.TrimSpace(s.last.Network.Gateway)
+	}
+	s.mu.Unlock()
+	ip := net.ParseIP(gw).To4()
+	if ip == nil || (!ip.IsPrivate() && !ip.IsLinkLocalUnicast()) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Guardian could not find your router address."})
+		return
+	}
+	if err := s.cfg.OpenURL("http://" + ip.String()); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not open your browser."})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "url": "http://" + ip.String()})
+}
+
+func (s *Server) handleFocus(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.OnFocus != nil {
+		s.cfg.OnFocus()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func newScanID() string {
