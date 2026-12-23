@@ -711,4 +711,7 @@
   UTC + safe dry-run dispatch; commits posted state; optional GH_PAT for
   rotated refresh tokens).
 - Verification: ./init.sh exit 0 (12 tool tests), race clean, queue valid.
-- Next: test social workflow dry run; owner creates X app and runs x_auth.py.
+- Verified social-post.yml via dry-run dispatch run 51419644604 SUCCESS
+  ("No ready posts ... Mark one as ready: true first."). Next: owner creates
+  X developer app, runs social/x_auth.py, adds X_CLIENT_ID/X_CLIENT_SECRET/
+  X_REFRESH_TOKEN secrets; mark a draft ready to post.
