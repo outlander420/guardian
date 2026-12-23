@@ -35,6 +35,8 @@ tell us what confused them.
    - It asks a small checking service on the internet what it can see.
    - It shows you what it found and offers to close anything risky.
    - Nothing is changed until you press a button.
+3. The tester queue to join:
+   <https://github.com/outlander420/guardian/discussions/2>
 
 ## What to ask after the test
 

@@ -118,7 +118,7 @@ the internet
 ## Feedback capture
 
 - Public discussion thread:
-  <https://github.com/outlander420/guardian/discussions/1>
+  <https://github.com/outlander420/guardian/discussions/2>
 - Structured test kit:
   `docs/USER-TEST-SCRIPT.md` and `docs/USER-TEST-NOTES.md`
 - Ask every tester to answer four things:

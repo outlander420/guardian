@@ -1,0 +1,26 @@
+name: Tester reminders
+
+on:
+  schedule:
+    # Mondays at 09:00 UTC
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  telegram-reminder:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Send tester reminder to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          MESSAGE="Need 10 testers for Guardian 0.1.5. Can you help?\n\nDownload: https://github.com/outlander420/guardian/releases/tag/v0.1.5\n\nTester queue: https://github.com/outlander420/guardian/discussions/2"
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${MESSAGE}" \
+            --data-urlencode "disable_web_page_preview=true" \
+            --fail-with-body
