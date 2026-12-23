@@ -278,6 +278,47 @@ h1 {
   margin-bottom: 30px;
 }
 
+.onboarding,
+.advanced {
+  margin-top: 10px;
+}
+
+.onboarding summary,
+.advanced summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+  list-style: none;
+}
+
+.onboarding summary::-webkit-details-marker,
+.advanced summary::-webkit-details-marker {
+  display: none;
+}
+
+.onboarding[open] summary,
+.advanced[open] summary {
+  color: var(--ink);
+}
+
+.onboarding ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.onboarding p {
+  margin: 8px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
 /* Welcome */
 
 .welcome-grid {

@@ -72,6 +72,8 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"Check my network",
 		"I own this network or have permission to check it.",
 		"What Guardian checks",
+		"What happens during a check",
+		"Nothing is changed until you press a button.",
 		"What the internet can see",
 		"Devices on your Wi-Fi",
 		"Checking what the internet can see",

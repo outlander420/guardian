@@ -292,6 +292,23 @@
       "notes": "In progress (2026-12-21): g-006a launch kit part 1 passing (landing page, honest free/Pro boundary, user-test kit, Pages workflow); v0.1.0 release and Pages deployment live. Remaining: run the 10-participant user tests (g-006b) and record notes."
     },
     {
+      "id": "g-006b",
+      "priority": 6.2,
+      "area": "ui",
+      "title": "First-run clarity and advanced settings cleanup",
+      "user_visible_behavior": "The welcome screen explains in three plain steps what happens during a check and reassures users that nothing changes until they press a button; the optional webhook setting moves behind an Advanced disclosure so the main Keep watching panel stays simple.",
+      "status": "in_progress",
+      "verification": [
+        "./init.sh",
+        "browser L3: onboarding disclosure opens and shows the three steps; Advanced disclosure opens and reveals the optional webhook field; no horizontal overflow; console clean"
+      ],
+      "evidence": [
+        "2026-12-23: Added welcome onboarding details (What happens during a check) with three plain steps and a no-changes-until-you-press line; moved the optional webhook field behind an Advanced disclosure in the Keep watching panel; added disclosure styling; updated server copy assertions; SPEC-g006b added.",
+        "2026-12-23 verification: ./init.sh exit 0; browser L3 on fixture port 8797 confirmed onboarding opens with the three steps and note, Advanced opens and reveals the optional webhook input, no horizontal overflow, console clean."
+      ],
+      "notes": "in_progress — verifier pending. This is the pre-user-test clarity pass recommended by the fresh review."
+    },
+    {
       "id": "g-007",
       "priority": 7,
       "area": "monetization",

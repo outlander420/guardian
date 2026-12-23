@@ -35,6 +35,15 @@
         <div class="welcome-copy">
           <h1 id="welcome-heading" tabindex="-1">Check your home network</h1>
           <p class="lead">See which devices are on your Wi-Fi, what they are running, and whether anything inside can be reached from the internet. When something is open, Guardian tells you in plain words and helps you close it.</p>
+          <details class="onboarding">
+            <summary>What happens during a check</summary>
+            <ol>
+              <li>Guardian looks at your Wi-Fi and your router.</li>
+              <li>It asks a small checking service on the internet what it can see.</li>
+              <li>It shows you what it found and offers to close anything risky.</li>
+            </ol>
+            <p>Nothing is changed until you press a button.</p>
+          </details>
 
           <div class="consent-row">
             <label class="check" for="consent">
@@ -173,10 +182,13 @@
               <span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
               <span>Send me a message when something changes</span>
             </label>
-            <label class="field" for="notify-url-input">
-              <span class="field-label">Send to my own service (optional)</span>
-              <input type="url" id="notify-url-input" class="text-input" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/hook">
-            </label>
+            <details class="advanced">
+              <summary>Advanced</summary>
+              <label class="field" for="notify-url-input">
+                <span class="field-label">Send to my own service (optional)</span>
+                <input type="url" id="notify-url-input" class="text-input" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/hook">
+              </label>
+            </details>
           </div>
           <label class="check autostart-row" id="autostart-row" for="autostart-toggle" hidden>
             <input type="checkbox" id="autostart-toggle">
