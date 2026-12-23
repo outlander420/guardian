@@ -991,6 +991,14 @@ h3 {
   font-weight: 600;
 }
 
+.footer-links span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .footer-note {
   margin-top: 12px;
   max-width: 70ch;
