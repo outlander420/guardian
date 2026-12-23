@@ -688,3 +688,14 @@
 - Release run 51391101251 succeeded and published 10 installers plus
   SHA256SUMS for v0.1.5. Release notes and copy are current.
 - Next: recruit and run the 10 real testers.
+
+### Session 035 — 2026-12-23 — g-006c automated tester funnel
+
+- Added the four requested pieces:
+  1) landing-page opt-in to the tester queue,
+  2) GitHub Discussion #2 as the tester queue,
+  3) scheduled cron reminder,
+  4) Telegram push to the owner.
+- Telegram bot token and chat id stored as GitHub secrets; no token in code.
+- Workflow dispatch run 51411615796 succeeded and Telegram message delivered.
+- Next: recruit and run the 10 real testers.

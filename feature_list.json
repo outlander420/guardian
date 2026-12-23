@@ -310,6 +310,24 @@
       "notes": "Passing (verifier attempt 1 PASS, 2026-12-23). Spec: docs/SPEC-g006b.md. v0.1.5 release carries this slice."
     },
     {
+      "id": "g-006c",
+      "priority": 6.3,
+      "area": "outreach",
+      "title": "Automated tester funnel and Telegram reminders",
+      "user_visible_behavior": "The landing page has an 'I want to test' key that opens the tester queue; the queue is a GitHub discussion; a scheduled cron sends a plain reminder to Telegram with the download and tester queue links.",
+      "status": "passing",
+      "verification": [
+        "./init.sh",
+        "workflow_dispatch run success",
+        "Telegram message delivered to owner"
+      ],
+      "evidence": [
+        "2026-12-23: Added tester discussion #2, landing page 'I want to test' key, Telegram reminder workflow with weekly schedule and workflow_dispatch, and secrets TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID. docs/TESTER-RECRUITMENT.md and docs/MARKETING.md updated to use discussion #2.",
+        "2026-12-23 verification: Telegram test message delivered to owner; workflow_dispatch run 51411615796 success; curl output showed ok:true and the correct message text."
+      ],
+      "notes": "Passing (2026-12-23). Telegram posts only to the owner's private chat. No public channels are automated; Reddit/HN/X remain manual."
+    },
+    {
       "id": "g-007",
       "priority": 7,
       "area": "monetization",
