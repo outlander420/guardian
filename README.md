@@ -40,6 +40,19 @@ Pro is not built yet. When it arrives it adds value on top, for example
 multiple networks, exportable history and priority fix recipes, without
 removing or restricting any shipped free feature.
 
+## Spread the word
+
+The fastest way to help is to share the landing page in one or two places you
+already use.
+
+- Ready-to-post copy: [`docs/MARKETING.md`](docs/MARKETING.md)
+- Tester recruitment plan: [`docs/TESTER-RECRUITMENT.md`](docs/TESTER-RECRUITMENT.md)
+- Tester queue: <https://github.com/outlander420/guardian/discussions/2>
+- Landing page: <https://outlander420.github.io/guardian/>
+
+The landing page also has one-click **Share on X / Reddit / Telegram /
+LinkedIn** buttons in the footer.
+
 ## Try it (developers)
 
 Requires Go 1.27+.
