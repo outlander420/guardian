@@ -328,6 +328,24 @@
       "notes": "Passing (2026-12-23). Telegram posts only to the owner's private chat. No public channels are automated; Reddit/HN/X remain manual."
     },
     {
+      "id": "g-006d",
+      "priority": 6.4,
+      "area": "outreach",
+      "title": "Authentic outreach copy and X/Twitter journal queue + cron",
+      "user_visible_behavior": "Marketing and outreach drafts read like a person wrote them rather than an ad; a plain JSON queue of X drafts can be posted by a daily GitHub Actions cron only when marked ready; local OAuth2 PKCE login helper and refresh-token rotation handling are provided; nothing posts unless the owner marks a draft ready and configures X API secrets.",
+      "status": "passing",
+      "verification": [
+        "./init.sh (Go + Python tools tests incl. social tests)",
+        "python3 social/post.py --list / --dry-run",
+        "GitHub Actions social-post.yml dry-run dispatch"
+      ],
+      "evidence": [
+        "2026-12-24: Rewrote docs/MARKETING.md and docs/TESTER-RECRUITMENT.md outreach copy in a plain first-person voice with journal-style X drafts and no marketing claims. Added social/queue.json with three unready starter drafts, social/post.py (stdlib OAuth2 refresh + X API v2 posting, UTF-16 length validation, dry-run/list, atomic queue updates, rotated refresh token file output), social/x_auth.py (one-time OAuth2 PKCE local callback flow saving tokens mode 600), social/README.md setup guide, tools/test_social.py (5 offline tests), and .github/workflows/social-post.yml (daily cron 17:00 UTC, workflow_dispatch dry-run default true, optional GH_PAT secret update for rotated refresh tokens, commits posted state).",
+        "2026-12-24 verification: ./init.sh exit 0 (12 Python tool tests incl. social tests); go test -race clean; post.py --list shows 3 drafts; --dry-run reports no ready posts; queue.json valid JSON."
+      ],
+      "notes": "Passing after local verification; workflow dry-run dispatch and verifier review pending. X API posting itself is untested until the owner creates an X developer app and runs social/x_auth.py; tokens are never committed and queue drafts default to ready:false."
+    },
+    {
       "id": "g-007",
       "priority": 7,
       "area": "monetization",

@@ -21,10 +21,12 @@ tell us what confused them.
 
 ## Outreach message
 
-> Can you help me test a small app I built? It checks whether your home Wi-Fi
-> is exposing anything to the internet. You just install it, press one button,
-> and tell me if anything is confusing. It takes about 10 minutes. Would you
-> be up for that?
+Keep it casual and specific. Change the words so it sounds like you.
+
+> Hey, can you do me a quick favor? I built a small app that checks if your
+> home Wi-Fi is exposing anything to the internet. Can you install it, press
+> the button once, and tell me if anything is confusing? Should take about
+> five minutes.
 
 ## What to send them
 

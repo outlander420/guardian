@@ -699,3 +699,16 @@
 - Telegram bot token and chat id stored as GitHub secrets; no token in code.
 - Workflow dispatch run 51411615796 succeeded and Telegram message delivered.
 - Next: recruit and run the 10 real testers.
+
+### Session 036 — 2026-12-24 — authentic outreach copy + X journal queue
+
+- Rewrote docs/MARKETING.md and docs/TESTER-RECRUITMENT.md in a plain
+  first-person voice; removed ad-style copy and journal-style X drafts added.
+- Added social/queue.json (drafts ready:false by default), social/post.py
+  (OAuth2 refresh, X API v2 post, UTF-16 280 check, dry-run/list, atomic
+  queue update), social/x_auth.py (OAuth2 PKCE local login), social/README.md,
+  tools/test_social.py, .github/workflows/social-post.yml (daily cron at 17:00
+  UTC + safe dry-run dispatch; commits posted state; optional GH_PAT for
+  rotated refresh tokens).
+- Verification: ./init.sh exit 0 (12 tool tests), race clean, queue valid.
+- Next: test social workflow dry run; owner creates X app and runs x_auth.py.

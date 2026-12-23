@@ -49,6 +49,7 @@ already use.
 - Tester recruitment plan: [`docs/TESTER-RECRUITMENT.md`](docs/TESTER-RECRUITMENT.md)
 - Tester queue: <https://github.com/outlander420/guardian/discussions/2>
 - Landing page: <https://outlander420.github.io/guardian/>
+- X/Twitter journal queue + cron setup: [`social/README.md`](social/README.md)
 
 The landing page also has one-click **Share on X / Reddit / Telegram /
 LinkedIn** buttons in the footer.

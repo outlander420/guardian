@@ -1,0 +1,25 @@
+{
+  "posts": [
+    {
+      "id": "2026-12-24-01",
+      "text": "I have been building a small app on and off for the last few days. It checks what your home Wi-Fi is exposing to the internet. It started because I found a router setting I did not know was open.",
+      "ready": false,
+      "posted": false,
+      "posted_at": null
+    },
+    {
+      "id": "2026-12-24-02",
+      "text": "TIL routers can quietly forward ports to devices inside your home. Most people would never see it unless they went looking. That is basically why Guardian exists.",
+      "ready": false,
+      "posted": false,
+      "posted_at": null
+    },
+    {
+      "id": "2026-12-24-03",
+      "text": "Small thing I am proud of: the app tells you what it found in plain words first, and only puts the technical details behind a click. No terminal, no port numbers on the main screen.",
+      "ready": false,
+      "posted": false,
+      "posted_at": null
+    }
+  ]
+}

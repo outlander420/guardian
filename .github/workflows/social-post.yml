@@ -1,0 +1,66 @@
+name: Social journal
+
+on:
+  schedule:
+    # Once a day at 17:00 UTC. Change this if you want a different cadence.
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Show the next ready post without sending it"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: true
+
+      - name: Dry run (show next ready post)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: python3 social/post.py --dry-run
+
+      - name: Post next ready journal entry
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_NEW_REFRESH_TOKEN_FILE: ${{ runner.temp }}/x_new_refresh_token
+        run: python3 social/post.py --post
+
+      - name: Save rotated X refresh token
+        if: success() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          NEW_TOKEN_FILE: ${{ runner.temp }}/x_new_refresh_token
+        run: |
+          if [ ! -s "$NEW_TOKEN_FILE" ]; then
+            exit 0
+          fi
+          if [ -z "$GH_PAT" ]; then
+            echo "::warning::X rotated the refresh token. Add a GH_PAT repository secret (with secrets write access) so this workflow can save it, or run social/x_auth.py again."
+            exit 0
+          fi
+          GH_TOKEN="$GH_PAT" gh secret set X_REFRESH_TOKEN < "$NEW_TOKEN_FILE"
+          echo "Saved rotated X refresh token to repository secrets."
+
+      - name: Commit posted state
+        if: success() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+        run: |
+          if git diff --quiet -- social/queue.json; then
+            echo "No queue change to commit."
+            exit 0
+          fi
+          git config user.name "Guardian journal"
+          git config user.email "actions@users.noreply.github.com"
+          git add social/queue.json
+          git commit -m "chore(social): mark journal post sent"
+          git push
