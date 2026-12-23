@@ -1,6 +1,6 @@
 # Guardian release notes
 
-## v0.1.3 — 2026-12-23
+## v0.1.4 — 2026-12-23
 
 > Supersedes the unpublished `v0.1.2` tag, whose macOS arm64 build job was
 > cancelled by a runner hiccup. No `v0.1.2` release was published.
