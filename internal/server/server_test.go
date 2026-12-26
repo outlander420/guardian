@@ -644,8 +644,8 @@ func TestFixNotFixableAndBeforeScan(t *testing.T) {
 		t.Errorf("fix before scan: want 409, got %d", resp.StatusCode)
 	}
 	resp = postJSON(t, ts0.URL+"/api/undo", "test-token", map[string]string{"action_id": "x"})
-	if resp.StatusCode != http.StatusConflict {
-		t.Errorf("undo before scan: want 409, got %d", resp.StatusCode)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("undo before scan for unknown action: want 404, got %d", resp.StatusCode)
 	}
 
 	// A direct (non-fixable) finding needs a manual step.
@@ -1359,5 +1359,52 @@ func TestWatchPersistsEnabledState(t *testing.T) {
 	}
 	if reloaded.Get().WatchEnabled {
 		t.Fatal("persisted watch_enabled should be false after stop")
+	}
+}
+
+func TestUndoWorksBeforeScanAndValidationGuards(t *testing.T) {
+	store := fix.NewMemoryStore()
+	_ = store.Append(model.Action{
+		ID: "persisted-1", ExposureID: "exp-tcp-554", Subject: "Camera stream",
+		Status: model.ActionFixed, ExternalPort: 554, InternalPort: 554, Protocol: "tcp",
+		Title: "Closed Camera stream",
+	})
+	srv := New(Config{
+		Version: "test",
+		Token:   "test-token",
+		Scanner: demoScanner(t),
+		Fixer:   &fix.Simulated{Store: store},
+		Watcher: &fakeWatchController{},
+		OpenURL: func(string) error { return nil },
+	})
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	// Undo persisted history entry before running any scan.
+	resp := postJSON(t, ts.URL+"/api/undo", "test-token", map[string]string{"action_id": "persisted-1"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("undo persisted action before scan: want 200, got %d", resp.StatusCode)
+	}
+	var payload struct {
+		Action model.Action `json:"action"`
+	}
+	decode(t, resp, &payload)
+	if payload.Action.Status != model.ActionUndone {
+		t.Fatalf("expected undone status, got %+v", payload.Action)
+	}
+
+	// Out-of-range watch interval must be rejected with 400.
+	resp = postJSON(t, ts.URL+"/api/watch/start", "test-token", map[string]any{"interval_seconds": 999999999})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("out-of-range interval: want 400, got %d", resp.StatusCode)
+	}
+
+	// Cloud metadata IP must never be opened as router settings.
+	srv.mu.Lock()
+	srv.last = &model.Result{Network: model.Network{Gateway: "169.254.169.254"}}
+	srv.mu.Unlock()
+	resp = postJSON(t, ts.URL+"/api/open-router", "test-token", nil)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("metadata gateway must be rejected with 409, got %d", resp.StatusCode)
 	}
 }

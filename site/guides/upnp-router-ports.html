@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to find and close hidden UPnP port forwards on your router · Guardian</title>
+<meta name="description" content="Learn how UPnP opens ports on your home router automatically, check from outside whether common ports answer, and close risky UPnP mappings safely with Undo.">
+<link rel="canonical" href="https://outlander420.github.io/guardian/guides/upnp-router-ports.html">
+<meta property="og:title" content="How to find and close hidden UPnP port forwards on your router">
+<meta property="og:description" content="Spot automatic UPnP openings on your home router, close risky ones with one click, and verify from outside.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://outlander420.github.io/guardian/guides/upnp-router-ports.html">
+<meta property="og:image" content="https://opengraph.githubassets.com/1/outlander420/guardian">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "How to find and close hidden UPnP port forwards on your home router",
+  "step": [
+    { "@type": "HowToStep", "text": "Run an outside port check to see if any common ports answer on your public IP." },
+    { "@type": "HowToStep", "text": "Inspect your router's UPnP IGD port-forwarding table (or run Guardian locally to list it automatically)." },
+    { "@type": "HowToStep", "text": "Remove any mapping you do not recognize or do not want exposed to the internet." },
+    { "@type": "HowToStep", "text": "Re-test from outside to verify the port is closed." }
+  ]
+}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300288E'/%3E%3Cpath d='M16 6l8 3.2v5.4c0 5-3.4 9.2-8 10.8-4.6-1.6-8-5.8-8-10.8V9.2L16 6z' fill='%23FFFFFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<script src="../check.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="../index.html" aria-label="Guardian home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      </span>
+      <span class="brand-copy">
+        <span class="brand-name">Guardian</span>
+        <span class="brand-sub">Home network monitor</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="../index.html">Home</a>
+      <a href="../index.html#guides">All guides</a>
+      <a class="nav-key" href="https://github.com/outlander420/guardian/releases">Download</a>
+    </nav>
+  </header>
+
+  <main class="guide-article">
+    <p class="guide-breadcrumb"><a href="../index.html">Guardian</a> / <a href="../index.html#guides">Guides</a> / UPnP router ports</p>
+    <h1>How to find and close hidden UPnP port forwards on your home router</h1>
+    <p class="lead">UPnP (Universal Plug and Play) lets any app or device on your Wi-Fi quietly ask your router to open a port to the internet — without asking you first. Some rules stay open long after you stop using the app.</p>
+
+    <div class="guide-body">
+      <section>
+        <h2>First, check if any common ports answer from outside</h2>
+        <div id="quick-check"></div>
+      </section>
+
+      <section>
+        <h2>How to see your router's hidden UPnP list</h2>
+        <ol class="guide-steps">
+          <li><strong>Automatic (no terminal):</strong> download the free <a href="https://github.com/outlander420/guardian/releases">Guardian desktop app</a>. It queries your router's UPnP table on your local Wi-Fi and matches every rule to the device and service running behind it.</li>
+          <li><strong>Remove risky rules with Undo:</strong> Guardian lets you close UPnP mappings with one button, re-checks from outside to confirm the port stopped answering, and keeps an <strong>Undo</strong> button in case a game console or media app needed that rule.</li>
+          <li><strong>Keep watching safely:</strong> when Keep watching is on, Guardian checks on a schedule, only auto-closes recognized risky/AI openings (so it won't silently break unknown apps like games or Plex), and respects anything you undid.</li>
+          <li><strong>Manual option:</strong> sign in to your router's settings page (usually printed on the router label), look under <strong>UPnP</strong> or <strong>Port Forwarding</strong>, review active rules, and disable UPnP if nothing on your network needs automatic port opening.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>More guides</h2>
+        <p>Also read: <a href="ollama-exposed.html">Is your Ollama or local AI server exposed?</a> · <a href="ip-camera-rtsp-exposed.html">Check if your security camera (RTSP 554) is public</a> · <a href="check-open-ports-home-wifi.html">Free way to check open ports on your home Wi-Fi</a>.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p class="footer-note"><a href="../index.html">Guardian</a> is free and open source under AGPL-3.0. No account, no tracking, no cookies.</p>
+  </footer>
+</div>
+</body>
+</html>

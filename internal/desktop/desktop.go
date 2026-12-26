@@ -79,22 +79,29 @@ func Run(ctx context.Context, cfg Config) error {
 		}
 	})
 
+	done := make(chan struct{})
 	start, end := systray.RunWithExternalLoop(func() {
-		setupTray(w, cfg.Autostart, cfg.AutostartCh)
+		setupTray(w, cfg.Autostart, cfg.AutostartCh, done)
 	}, func() {})
 
 	// On macOS AppKit must already be running its event loop before the
 	// status item is created; on Linux and Windows the tray can start first.
 	if runtime.GOOS == "darwin" {
 		go func() {
-			time.Sleep(350 * time.Millisecond)
-			w.Dispatch(start)
+			t := time.NewTimer(350 * time.Millisecond)
+			defer t.Stop()
+			select {
+			case <-t.C:
+				w.Dispatch(start)
+			case <-done:
+			}
 		}()
 	} else {
 		start()
 	}
 
-	done := make(chan struct{})
+	var runErr error
+	focusCh := cfg.FocusCh
 	go func() {
 		for {
 			select {
@@ -102,10 +109,15 @@ func Run(ctx context.Context, cfg Config) error {
 				terminate(w)
 				return
 			case err := <-loadFailed:
+				runErr = err
 				log.Printf("guardian: %v", err)
 				terminate(w)
 				return
-			case <-cfg.FocusCh:
+			case _, ok := <-focusCh:
+				if !ok {
+					focusCh = nil
+					continue
+				}
 				w.Dispatch(func() { focusWindow(w.Window()) })
 			case <-done:
 				return
@@ -117,7 +129,7 @@ func Run(ctx context.Context, cfg Config) error {
 	w.Run()
 	close(done)
 	end()
-	return nil
+	return runErr
 }
 
 // terminate asks the UI thread to stop the event loop. On Windows
@@ -127,7 +139,7 @@ func terminate(w webview.WebView) {
 	w.Dispatch(func() { w.Terminate() })
 }
 
-func setupTray(w webview.WebView, auto *autostart.Manager, autostartSync <-chan bool) {
+func setupTray(w webview.WebView, auto *autostart.Manager, autostartSync <-chan bool, done <-chan struct{}) {
 	if runtime.GOOS == "windows" {
 		systray.SetIcon(trayICO)
 	} else if runtime.GOOS == "darwin" {
@@ -188,6 +200,8 @@ func setupTray(w webview.WebView, auto *autostart.Manager, autostartSync <-chan 
 				}
 			case <-quitItem.ClickedCh:
 				terminate(w)
+				return
+			case <-done:
 				return
 			}
 		}

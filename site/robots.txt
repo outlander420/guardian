@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://outlander420.github.io/guardian/sitemap.xml

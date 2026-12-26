@@ -48,6 +48,7 @@ const LOG_VISIBLE_LIMIT = 5;
 const ICONS = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="m8.2 12.4 2.6 2.6 5-5.6"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
   monitor: '<rect x="3" y="4.5" width="18" height="11.5" rx="1.5"/><path d="M8.5 20h7M12 16v4"/>',
   router: '<rect x="2.5" y="10" width="19" height="7" rx="1.5"/><path d="M6.5 13.5h.01M10 13.5h.01M8.5 7.2a5 5 0 0 1 7 0M6.3 5a8 8 0 0 1 11.4 0"/>',
   camera: '<rect x="3" y="6.5" width="13" height="11" rx="1.5"/><path d="M16 10.5l5-2.5v8l-5-2.5"/><circle cx="9.5" cy="12" r="2.5"/>',
@@ -87,7 +88,7 @@ function findingIcon(exp) {
   const name = (exp.service_name || "").toLowerCase();
   if (name.includes("rtsp") || name.includes("camera")) return ICONS.camera;
   if (name.includes("admin") || name.includes("device")) return ICONS.router;
-  if (["ollama", "open webui", "litellm", "jupyter", "comfyui", "openclaw"].some((n) => name.includes(n))) return ICONS.cpu;
+  if (["ollama", "open webui", "litellm", "jupyter", "comfyui", "openclaw", "lm studio"].some((n) => name.includes(n))) return ICONS.cpu;
   return ICONS.alert;
 }
 
@@ -128,13 +129,25 @@ function routerHost(raw) {
   if (parts.length !== 4) return "";
   const nums = parts.map((part) => (/^\d{1,3}$/.test(part) ? Number(part) : NaN));
   if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return "";
-  const [a, b] = nums;
+  const [a, b, c, d] = nums;
+  if (a === 169 && b === 254 && c === 169 && d === 254) return "";
   const isPrivate =
     a === 10 ||
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
     (a === 169 && b === 254);
   return isPrivate ? nums.join(".") : "";
+}
+
+function syncActivityStack() {
+  const grid = $("results-grid");
+  const historySection = $("history-section");
+  const alertsSection = $("alerts-section");
+  const stack = $("activity-stack");
+  if (!grid || !historySection || !alertsSection || !stack) return;
+  const hasActivity = !historySection.hidden || !alertsSection.hidden;
+  stack.hidden = !hasActivity;
+  grid.classList.toggle("no-activity", !hasActivity);
 }
 
 async function api(path, options) {
@@ -193,13 +206,13 @@ function setStepState(step) {
   });
   $("progress-track").setAttribute("aria-valuenow", String(clamped));
   $("step-index").textContent = `${String(clamped).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
-  const reading = $("scan-reading");
+  const readingEl = $("scan-reading");
   const next = STEP_NAMES[clamped - 1];
-  if (reading.textContent !== next) {
-    reading.textContent = next;
-    reading.classList.remove("is-swapping");
-    void reading.offsetWidth;
-    reading.classList.add("is-swapping");
+  if (readingEl.textContent !== next) {
+    readingEl.textContent = next;
+    readingEl.classList.remove("is-swapping");
+    void readingEl.offsetWidth;
+    readingEl.classList.add("is-swapping");
   }
   const scanDisplay = document.querySelector(".display-scan");
   if (scanDisplay) {
@@ -270,7 +283,10 @@ function buildDetails(rows, key) {
   const details = document.createElement("details");
   details.className = "tech";
   if (key && openTech.has(key)) details.open = true;
-  details.appendChild(el("summary", "Technical details"));
+  const summary = document.createElement("summary");
+  summary.appendChild(el("span", "Technical details"));
+  summary.appendChild(svgIcon(ICONS.chevron, "chevron"));
+  details.appendChild(summary);
   if (key) {
     details.addEventListener("toggle", () => {
       if (details.open) openTech.add(key);
@@ -279,12 +295,12 @@ function buildDetails(rows, key) {
   }
   const dl = document.createElement("dl");
   const seen = new Set();
-  const add = (key, value) => {
-    if (seen.has(key) || value == null || value === "") return;
-    seen.add(key);
-    addTechRow(dl, key, value);
+  const add = (rowKey, value) => {
+    if (seen.has(rowKey) || value == null || value === "") return;
+    seen.add(rowKey);
+    addTechRow(dl, rowKey, value);
   };
-  rows.forEach(([key, value]) => add(key, value));
+  rows.forEach(([rowKey, value]) => add(rowKey, value));
   details.appendChild(dl);
   return details;
 }
@@ -358,7 +374,7 @@ function summaryLine(result, confirmed, suspected) {
   }
   if (check.status === "checked") return "Guardian checks from outside again after any change.";
   if (dc === 0) return "Make sure you're connected to Wi-Fi and try again.";
-  return "The outside check did not run this time.";
+  return "Only your local Wi-Fi was checked. Add an outside check service under Advanced to test from the internet.";
 }
 
 function reading(result) {
@@ -377,6 +393,7 @@ function reading(result) {
     return {
       figure: String(confirmed),
       tone: "tone-problem",
+      pill: "Needs attention",
       lamp: "lamp-orange",
       caption: confirmed === 1 ? "problem found" : "problems found",
       heading: `${numberWord(confirmed)} ${confirmed === 1 ? "thing is" : "things are"} open to the internet.`,
@@ -387,7 +404,8 @@ function reading(result) {
   if (suspected > 0) {
     return {
       figure: String(suspected),
-      tone: "",
+      tone: "tone-problem",
+      pill: "Worth a look",
       lamp: "lamp-orange",
       caption: suspected === 1 ? "thing to double-check" : "things to double-check",
       heading: `${numberWord(suspected)} ${suspected === 1 ? "thing needs" : "things need"} a double-check.`,
@@ -399,8 +417,9 @@ function reading(result) {
     return {
       figure: "0",
       tone: "tone-clear",
+      pill: "All clear",
       lamp: "lamp-green",
-      caption: "all clear",
+      caption: "open",
       heading: "Nothing can be seen from the internet.",
       subline: devices + (time ? ` · checked at ${time}` : ""),
       summary: summaryLine(result, confirmed, suspected),
@@ -410,8 +429,9 @@ function reading(result) {
     return {
       figure: "0",
       tone: "",
+      pill: "No devices",
       lamp: "lamp-idle",
-      caption: "no devices",
+      caption: "found",
       heading: "No devices found.",
       subline: "Make sure you're connected to Wi-Fi and try again.",
       summary: summaryLine(result, confirmed, suspected),
@@ -420,8 +440,9 @@ function reading(result) {
   return {
     figure: String(dc),
     tone: "",
+    pill: "Local check",
     lamp: "lamp-idle",
-    caption: dc === 1 ? "device on your Wi-Fi" : "devices on your Wi-Fi",
+    caption: dc === 1 ? "device" : "devices",
     heading: `${dc} ${dc === 1 ? "device is" : "devices are"} on your Wi-Fi.`,
     subline: "The outside check did not run this time.",
     summary: summaryLine(result, confirmed, suspected),
@@ -437,7 +458,6 @@ function renderStatus() {
   figure.classList.remove("tone-problem", "tone-clear");
   if (r.tone) figure.classList.add(r.tone);
   if (changed) {
-    if (previous) figure.dataset.prev = previous;
     figure.textContent = r.figure;
     figure.classList.remove("is-ticking");
     void figure.offsetWidth;
@@ -448,11 +468,13 @@ function renderStatus() {
   $("results-subline").textContent = r.subline;
   $("results-summary").textContent = r.summary;
   $("status-lamp").className = "lamp " + r.lamp;
+  $("status-label").textContent = r.pill;
+  $("status-pill").className = "status-pill " + (r.tone || "tone-idle");
 
   const summary = result.summary || {};
   const check = result.external_check || {};
   $("stat-devices").textContent = String(summary.device_count || 0);
-  $("stat-outside").textContent = check.status === "checked" ? "Done" : check.status === "error" ? "Didn't run this time" : "Not available";
+  $("stat-outside").textContent = check.status === "checked" ? "Done" : check.status === "error" ? "Skipped" : "Not available";
   $("stat-watch").textContent = watchStatus.running ? "On" : "Off";
   $("devices-count").textContent = `${summary.device_count || 0} ${plural(summary.device_count || 0, "device", "devices")}`;
   const fixableCount = (result.exposures || []).filter((e) => e.fixable).length;
@@ -478,21 +500,46 @@ function buildFinding(exp) {
   const sev = severityInfo(exp.severity);
   const confirmed = exp.status === "confirmed";
 
-  const head = el("div", null, "finding-head");
-  head.appendChild(iconTile(findingIcon(exp), "finding-icon" + sev.icon));
-  const headText = el("div", null, "finding-headtext");
-  const titleRow = el("div", null, "finding-title-row");
-  titleRow.appendChild(el("h4", exp.title || "Something can be seen from the internet", "finding-title"));
-  titleRow.appendChild(el("span", sev.text, sev.cls));
-  headText.appendChild(titleRow);
+  const top = el("div", null, "finding-top");
+
+  const badges = el("div", null, "finding-badges");
+  badges.appendChild(el("span", sev.text, sev.cls));
   const status = el("p", null, "finding-status");
   status.appendChild(el("span", null, "lamp " + (confirmed ? "lamp-green" : "lamp-orange")));
   status.appendChild(el("span", confirmed ? "Checked from the internet" : "Not double-checked from outside"));
-  headText.appendChild(status);
-  head.appendChild(headText);
-  card.appendChild(head);
+  badges.appendChild(status);
+  top.appendChild(badges);
 
-  if (exp.why) card.appendChild(el("p", exp.why, "finding-why"));
+  const head = el("div", null, "finding-head");
+  head.appendChild(iconTile(findingIcon(exp), "finding-icon" + sev.icon));
+  const headText = el("div", null, "finding-headtext");
+  headText.appendChild(el("h4", exp.title || "Something can be seen from the internet", "finding-title"));
+
+  const metaParts = [];
+  if (exp.device_name) metaParts.push(exp.device_name);
+  if (exp.device_ip || exp.external_port != null) {
+    const meta = el("p", null, "finding-meta");
+    if (metaParts.length) meta.appendChild(document.createTextNode(metaParts.join(" · ") + " · "));
+    if (exp.device_ip) {
+      meta.appendChild(el("span", exp.device_ip, "mono"));
+      if (exp.external_port != null) meta.appendChild(document.createTextNode(" · "));
+    }
+    if (exp.external_port != null) {
+      meta.appendChild(document.createTextNode("Port "));
+      meta.appendChild(el("span", String(exp.external_port), "mono"));
+    }
+    headText.appendChild(meta);
+  } else if (metaParts.length) {
+    headText.appendChild(el("p", metaParts.join(" · "), "finding-meta"));
+  }
+
+  head.appendChild(headText);
+  top.appendChild(head);
+
+  if (exp.why) top.appendChild(el("p", exp.why, "finding-why"));
+  card.appendChild(top);
+
+  const bottom = el("div", null, "finding-bottom");
 
   const steps = Array.isArray(exp.steps) ? exp.steps : [];
   const stepsWell = el("div", null, "steps-well");
@@ -550,14 +597,14 @@ function buildFinding(exp) {
     recheck.addEventListener("click", startScan);
     actions.appendChild(recheck);
   }
-  card.appendChild(actions);
+  bottom.appendChild(actions);
 
   if (failedFixes[exp.id]) {
     const err = el("p", failedFixes[exp.id], "fix-error");
     err.setAttribute("role", "alert");
-    card.appendChild(err);
+    bottom.appendChild(err);
   }
-  if (steps.length) card.appendChild(stepsWell);
+  if (steps.length) bottom.appendChild(stepsWell);
 
   const rows = [];
   if (exp.external_port != null) rows.push(["External port", `${exp.external_port}/${exp.protocol || "tcp"}`]);
@@ -566,7 +613,9 @@ function buildFinding(exp) {
   rows.push(["Service", exp.plain_service || exp.service_name]);
   rows.push(["Evidence", exp.evidence]);
   appendTechRows(rows, exp.tech);
-  card.appendChild(buildDetails(rows, "exp:" + exp.id));
+  bottom.appendChild(buildDetails(rows, "exp:" + exp.id));
+
+  card.appendChild(bottom);
   return card;
 }
 
@@ -575,6 +624,7 @@ function renderExposures() {
   const note = $("internet-note");
   const count = $("findings-count");
   list.replaceChildren();
+  list.classList.remove("is-single");
   note.hidden = true;
   note.textContent = "";
   const result = currentResult;
@@ -583,6 +633,7 @@ function renderExposures() {
   count.textContent = exposures.length ? `${exposures.length} to review` : check.status === "checked" ? "All clear" : "Not checked";
 
   if (exposures.length) {
+    if (exposures.length === 1) list.classList.add("is-single");
     exposures.forEach((exp) => list.appendChild(buildFinding(exp)));
     if (check.note) {
       note.hidden = false;
@@ -591,6 +642,7 @@ function renderExposures() {
     return;
   }
   if (check.status === "checked") {
+    list.classList.add("is-single");
     const clear = el("div", null, "all-clear");
     clear.appendChild(svgIcon(ICONS.check));
     clear.appendChild(el("span", "All clear. Turn on Keep watching so it stays that way."));
@@ -693,7 +745,10 @@ function renderSettings() {
 }
 
 async function saveSettings(patch) {
-  if (settingsBusy) return false;
+  if (settingsBusy) {
+    renderSettings();
+    return false;
+  }
   settingsBusy = true;
   const before = Object.assign({}, settingsState);
   settingsState = Object.assign({}, settingsState, patch);
@@ -744,6 +799,7 @@ function renderAlerts() {
   $("alerts-count").textContent = notes.length ? String(notes.length) : "";
   if (!notes.length) {
     section.hidden = true;
+    syncActivityStack();
     return;
   }
   section.hidden = false;
@@ -775,6 +831,7 @@ function renderAlerts() {
     more.appendChild(toggle);
     list.appendChild(more);
   }
+  syncActivityStack();
 }
 
 async function loadWatch() {
@@ -844,6 +901,7 @@ function renderHistory() {
   $("history-count").textContent = historyActions.length ? String(historyActions.length) : "";
   if (!historyActions.length) {
     section.hidden = true;
+    syncActivityStack();
     return;
   }
   section.hidden = false;
@@ -883,6 +941,7 @@ function renderHistory() {
     more.appendChild(toggle);
     list.appendChild(more);
   }
+  syncActivityStack();
 }
 
 /* ---------- Devices ---------- */
@@ -1004,6 +1063,7 @@ function renderAll() {
   renderAlerts();
   renderHistory();
   renderDevices();
+  syncActivityStack();
   restoreFocus(focus);
 }
 

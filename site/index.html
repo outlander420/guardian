@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guardian · Home network monitor</title>
 <meta name="description" content="Guardian checks your home Wi-Fi and router, shows what can be reached from the internet in plain words, helps you close it, and checks again from outside. Free and open source. No account, no telemetry.">
-<meta name="theme-color" content="#e7e8e2">
+<meta name="theme-color" content="#f8f9ff">
 <meta property="og:title" content="Guardian · Home network monitor">
 <meta property="og:description" content="Guardian checks your home Wi-Fi and router, shows what can be reached from the internet in plain words, helps you close it, and checks again from outside. Free and open source.">
 <meta property="og:type" content="website">
@@ -15,9 +15,29 @@
 <meta name="twitter:title" content="Guardian · Home network monitor">
 <meta name="twitter:description" content="Guardian checks your home Wi-Fi and router, shows what can be reached from the internet in plain words, helps you close it, and checks again from outside.">
 <meta name="twitter:image" content="https://opengraph.githubassets.com/1/outlander420/guardian">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181915'/%3E%3Crect x='6' y='6' width='8.5' height='8.5' rx='1.5' fill='%23C9461B'/%3E%3Crect x='17.5' y='6' width='8.5' height='8.5' rx='1.5' fill='%23F2F0E6'/%3E%3Crect x='6' y='17.5' width='8.5' height='8.5' rx='1.5' fill='%23F2F0E6'/%3E%3Crect x='17.5' y='17.5' width='8.5' height='8.5' rx='1.5' fill='%239CCB8F'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://outlander420.github.io/guardian/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Guardian",
+  "applicationCategory": "SecurityApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "description": "Free, open-source home network monitor that finds devices and router ports exposed to the internet, closes risky UPnP mappings with one click, verifies from outside, and keeps watching.",
+  "url": "https://outlander420.github.io/guardian/",
+  "downloadUrl": "https://github.com/outlander420/guardian/releases",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300288E'/%3E%3Cpath d='M16 6l8 3.2v5.4c0 5-3.4 9.2-8 10.8-4.6-1.6-8-5.8-8-10.8V9.2L16 6z' fill='%23FFFFFF'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/schibsted-grotesk-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="check.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -25,7 +45,7 @@
   <header class="topbar">
     <a class="brand" href="#top" aria-label="Guardian home">
       <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32"><rect x="4" y="4" width="11" height="11" rx="2" fill="#C9461B"/><rect x="17" y="4" width="11" height="11" rx="2" fill="#F2F0E6"/><rect x="4" y="17" width="11" height="11" rx="2" fill="#F2F0E6"/><rect x="17" y="17" width="11" height="11" rx="2" fill="#9CCB8F"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
       </span>
       <span class="brand-copy">
         <span class="brand-name">Guardian</span>
@@ -33,7 +53,9 @@
       </span>
     </a>
     <nav class="nav" aria-label="Main">
+      <a href="#quick-check-section">Quick check</a>
       <a href="#demo">See it</a>
+      <a href="#guides">Guides</a>
       <a href="#what">What it does</a>
       <a href="#privacy">Privacy</a>
       <a href="#install">Install</a>
@@ -50,7 +72,7 @@
         <p class="lead">Guardian checks your home Wi-Fi and router, shows you in plain words anything that can be reached from the internet, and helps you close it. Then it checks again from outside.</p>
         <div class="hero-keys">
           <a class="btn btn-primary btn-lg" href="https://github.com/outlander420/guardian/releases">Get Guardian</a>
-          <a class="btn btn-secondary btn-lg" href="#demo">See it in 30 seconds</a>
+          <a class="btn btn-secondary btn-lg" href="#quick-check-section">Try free online check</a>
           <a class="btn btn-secondary btn-lg" href="https://github.com/outlander420/guardian/discussions/2">I want to test</a>
         </div>
         <p class="hero-note">No account, no email, no telemetry. Builds are unsigned for now, so your computer asks you to approve Guardian once.</p>
@@ -89,6 +111,14 @@
           <div><dt>Price</dt><dd>Free</dd></div>
         </dl>
       </aside>
+    </section>
+
+    <section class="section" id="quick-check-section" aria-labelledby="quick-check-heading">
+      <div class="section-head">
+        <h2 id="quick-check-heading">Try the free online check right now</h2>
+        <p>Before installing anything, test whether common risky services (AI servers, security cameras, remote desktop, file sharing, or router admin pages) answer from the internet on your current connection. The probe only ever connects to your own public IP.</p>
+      </div>
+      <div id="quick-check"></div>
     </section>
 
     <section class="section" id="demo" aria-labelledby="demo-heading">
@@ -163,7 +193,7 @@
         </div>
 
         <figure class="demo-preview">
-          <img src="assets/demo.svg" width="960" height="600" alt="Illustration of the Guardian results screen: a dark reading tile shows one thing open to the internet beside the words One thing is open to the internet, with a Fix it for me button and a checked-from-outside line." loading="lazy">
+          <img src="assets/demo.svg" width="960" height="600" alt="Illustration of the Guardian results screen: a bright daylight reading card shows one thing open to the internet beside the words One thing is open to the internet, with a Fix it for me button and a checked-from-outside line." loading="lazy">
           <figcaption>Static preview of the results screen. This is an illustration, not a screenshot. We will replace it with a real screenshot after the first capture.</figcaption>
         </figure>
       </div>
@@ -264,6 +294,31 @@
       </div>
     </section>
 
+    <section class="section" id="guides" aria-labelledby="guides-heading">
+      <div class="section-head">
+        <h2 id="guides-heading">Security guides</h2>
+        <p>Plain-English walkthroughs for the most common home network and local AI exposure problems.</p>
+      </div>
+      <div class="guides-grid">
+        <a class="panel guide-card" href="guides/ollama-exposed.html">
+          <h3>Is your Ollama, Open WebUI, ComfyUI, or OpenClaw server exposed?</h3>
+          <p>Check ports 11434, 3000, 8188, and 18789 from outside and lock local AI tools back down to your Wi-Fi.</p>
+        </a>
+        <a class="panel guide-card" href="guides/upnp-router-ports.html">
+          <h3>How to find and close hidden UPnP port forwards</h3>
+          <p>Spot automatic router openings created by apps or devices, remove risky rules safely, and verify from outside.</p>
+        </a>
+        <a class="panel guide-card" href="guides/ip-camera-rtsp-exposed.html">
+          <h3>How to check if your security camera (RTSP 554) is public</h3>
+          <p>Test whether your home camera stream answers from the internet and close it without breaking local viewing.</p>
+        </a>
+        <a class="panel guide-card" href="guides/check-open-ports-home-wifi.html">
+          <h3>Free way to check open ports on your home Wi-Fi</h3>
+          <p>No terminal or router manual needed: run a quick outside check and scan devices inside your network.</p>
+        </a>
+      </div>
+    </section>
+
     <section class="section" id="free-pro" aria-labelledby="free-pro-heading">
       <div class="section-head">
         <h2 id="free-pro-heading">Free forever, with Pro later</h2>
@@ -305,6 +360,15 @@
         <a href="https://www.reddit.com/submit?url=https%3A%2F%2Foutlander420.github.io%2Fguardian%2F&title=Guardian%20finds%20what%20your%20home%20Wi-Fi%20exposes%20to%20the%20internet" rel="noopener noreferrer" target="_blank">Share on Reddit</a>
         <a href="https://t.me/share/url?url=https%3A%2F%2Foutlander420.github.io%2Fguardian%2F&text=Guardian%20finds%20what%20your%20home%20Wi-Fi%20exposes%20to%20the%20internet" rel="noopener noreferrer" target="_blank">Share on Telegram</a>
         <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Foutlander420.github.io%2Fguardian%2F" rel="noopener noreferrer" target="_blank">Share on LinkedIn</a>
+      </div>
+    </div>
+    <div class="footer-row">
+      <div class="footer-links">
+        <span>Guides</span>
+        <a href="guides/ollama-exposed.html">Ollama / AI exposure</a>
+        <a href="guides/upnp-router-ports.html">UPnP router ports</a>
+        <a href="guides/ip-camera-rtsp-exposed.html">Camera RTSP 554</a>
+        <a href="guides/check-open-ports-home-wifi.html">Check home Wi-Fi ports</a>
       </div>
     </div>
     <div class="footer-row">

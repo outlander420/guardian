@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is your Ollama, Open WebUI, ComfyUI, or OpenClaw server exposed? · Guardian</title>
+<meta name="description" content="Free one-click check to see if your local AI server (Ollama 11434, Open WebUI 3000, LiteLLM 4000, ComfyUI 8188, Jupyter 8888, LM Studio 1234, or OpenClaw 18789) can be reached from the internet.">
+<link rel="canonical" href="https://outlander420.github.io/guardian/guides/ollama-exposed.html">
+<meta property="og:title" content="Is your Ollama, Open WebUI, ComfyUI, or OpenClaw server exposed?">
+<meta property="og:description" content="Check common local AI ports from the internet in one click. Free, open source, no account, and no target IP sent.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://outlander420.github.io/guardian/guides/ollama-exposed.html">
+<meta property="og:image" content="https://opengraph.githubassets.com/1/outlander420/guardian">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Which ports do Ollama, Open WebUI, ComfyUI, and OpenClaw use?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Common defaults are Ollama (11434), Open WebUI (3000 or 8080), LM Studio (1234), LiteLLM (4000), ComfyUI (8188), Jupyter (8888), and OpenClaw (18789)."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can I safely check if my local AI server is exposed to the internet?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use Guardian's free online check below. The probe only ever connects to the public IP address your request came from and verifies a random per-request code."
+      }
+    }
+  ]
+}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300288E'/%3E%3Cpath d='M16 6l8 3.2v5.4c0 5-3.4 9.2-8 10.8-4.6-1.6-8-5.8-8-10.8V9.2L16 6z' fill='%23FFFFFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<script src="../check.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="../index.html" aria-label="Guardian home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      </span>
+      <span class="brand-copy">
+        <span class="brand-name">Guardian</span>
+        <span class="brand-sub">Home network monitor</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="../index.html">Home</a>
+      <a href="../index.html#guides">All guides</a>
+      <a class="nav-key" href="https://github.com/outlander420/guardian/releases">Download</a>
+    </nav>
+  </header>
+
+  <main class="guide-article">
+    <p class="guide-breadcrumb"><a href="../index.html">Guardian</a> / <a href="../index.html#guides">Guides</a> / Local AI exposure</p>
+    <h1>Is your Ollama, Open WebUI, ComfyUI, or OpenClaw server exposed?</h1>
+    <p class="lead">Many local AI tools have no login by default. If a router port-forward, UPnP rule, or DMZ setting exposes their port, anyone on the internet can use your models, drain your GPU, or access connected files and tools.</p>
+
+    <div class="guide-body">
+      <section>
+        <h2>Run a free 2-second check on your AI ports</h2>
+        <div id="quick-check" data-ports="11434,3000,8080,4000,8188,8888,1234,18789"></div>
+      </section>
+
+      <section>
+        <h2>Why local AI servers end up on the public internet</h2>
+        <p>By default, Ollama binds to <code>127.0.0.1:11434</code> (this computer only). People often change it to <code>0.0.0.0</code> so another laptop or Docker container on the home Wi-Fi can reach it. That is fine on a private LAN — until a router UPnP rule, manual port forward, or DMZ setting also forwards that port to the public internet.</p>
+      </section>
+
+      <section>
+        <h2>How to lock it back down</h2>
+        <ol class="guide-steps">
+          <li><strong>Check inside your Wi-Fi:</strong> run the free <a href="https://github.com/outlander420/guardian/releases">Guardian desktop app</a> to see which computer is running Ollama, Open WebUI, LiteLLM, LM Studio, ComfyUI, Jupyter, or OpenClaw, and whether your router has a UPnP mapping for it.</li>
+          <li><strong>Remove the router rule:</strong> click <strong>Fix it for me</strong> in Guardian for UPnP mappings, or turn off DMZ / Port Forwarding in your router settings for manual rules.</li>
+          <li><strong>Bind local-only when possible:</strong> if you only use the AI tool on the same machine, bind it back to <code>127.0.0.1</code> instead of <code>0.0.0.0</code>.</li>
+          <li><strong>Put a VPN in front of remote access:</strong> instead of forwarding ports on your router, use a private mesh VPN (like WireGuard or Tailscale) when you need to reach your AI tools away from home.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>More guides</h2>
+        <p>Also read: <a href="upnp-router-ports.html">How to find and close hidden UPnP port forwards</a> · <a href="ip-camera-rtsp-exposed.html">Check if your security camera (RTSP 554) is public</a> · <a href="check-open-ports-home-wifi.html">Free way to check open ports on your home Wi-Fi</a>.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p class="footer-note"><a href="../index.html">Guardian</a> is free and open source under AGPL-3.0. No account, no tracking, no cookies.</p>
+  </footer>
+</div>
+</body>
+</html>

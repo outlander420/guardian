@@ -92,7 +92,9 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 	sort.Ints(mappedPorts)
 	sort.Ints(servicePorts)
 	ports := append(mappedPorts, servicePorts...)
+	truncatedPorts := 0
 	if len(ports) > probe.MaxPorts {
+		truncatedPorts = len(ports) - probe.MaxPorts
 		ports = ports[:probe.MaxPorts]
 	}
 
@@ -146,6 +148,14 @@ func Audit(ctx context.Context, res *model.Result, opts Options) {
 					break
 				}
 			}
+			if truncatedPorts > 0 {
+				truncNote := fmt.Sprintf("Only the first %d ports were checked from outside (%d more skipped).", probe.MaxPorts, truncatedPorts)
+				if check.Note != "" {
+					check.Note += " " + truncNote
+				} else {
+					check.Note = truncNote
+				}
+			}
 		}
 	}
 
@@ -188,7 +198,11 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 		if dev != nil {
 			for i := range dev.Services {
 				s := &dev.Services[i]
-				if s.Port == m.InternalPort {
+				sProto := s.Protocol
+				if sProto == "" {
+					sProto = "tcp"
+				}
+				if s.Port == m.InternalPort && strings.EqualFold(sProto, m.Protocol) {
 					svc = s
 					break
 				}
@@ -248,12 +262,13 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 			InternalPort: m.InternalPort,
 			ExternalPort: m.ExternalPort,
 			Protocol:     strings.ToLower(m.Protocol),
+			RemoteHost:   m.RemoteHost,
 			Evidence:     evidence,
 			Tech:         tech,
 			Fixable:      true,
 			Steps:        manualSteps(subject, m.ExternalPort, false),
 		})
-		coveredInternal[m.InternalClient+":"+fmt.Sprint(m.InternalPort)] = true
+		coveredInternal[m.InternalClient+":"+fmt.Sprint(m.InternalPort)+":"+strings.ToLower(m.Protocol)] = true
 	}
 
 	// Direct exposure (DMZ host, manual forward, or a port opened outside
@@ -272,7 +287,11 @@ func buildExposures(res *model.Result, devByIP map[string]*model.Device, mapping
 				if svc.Category != model.CategoryAI && svc.Category != model.CategoryRisky {
 					continue
 				}
-				if !open[svc.Port] || coveredInternal[d.IP+":"+fmt.Sprint(svc.Port)] {
+				sProto := strings.ToLower(svc.Protocol)
+				if sProto == "" {
+					sProto = "tcp"
+				}
+				if sProto != "tcp" || !open[svc.Port] || coveredInternal[d.IP+":"+fmt.Sprint(svc.Port)+":tcp"] {
 					continue
 				}
 				if _, seen := byPort[svc.Port]; !seen {

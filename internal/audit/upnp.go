@@ -158,16 +158,22 @@ func ParseDeviceDescription(location string, body []byte) (*UPnPGateway, error) 
 
 // OpenGateway fetches and parses the device description at location.
 // Only plain-http locations that resolve to a private, link-local or loopback
-// IPv4 address are opened, and redirects are refused.
+// IPv4 address are opened, the resolved IP is pinned for subsequent SOAP calls
+// (preventing DNS rebinding), and redirects are refused.
 func OpenGateway(ctx context.Context, location string, client *http.Client) (*UPnPGateway, error) {
-	u, err := validateLocationURL(ctx, location)
+	u, pinnedIP, err := validateAndResolveRouterURL(ctx, location)
 	if err != nil {
 		return nil, err
 	}
-	if client == nil {
-		client = &http.Client{Timeout: 3 * time.Second}
+	var hc http.Client
+	if client != nil {
+		hc = *client
+	} else {
+		hc = http.Client{
+			Timeout:   3 * time.Second,
+			Transport: pinnedTransport(u.Hostname(), pinnedIP),
+		}
 	}
-	hc := *client
 	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
@@ -194,49 +200,76 @@ func OpenGateway(ctx context.Context, location string, client *http.Client) (*UP
 	}
 	// Validate the resolved ControlURL as well so a malicious LAN device
 	// cannot point SOAP POST requests at an external or metadata host.
-	if _, err := validateLocationURL(ctx, gw.ControlURL); err != nil {
+	ctrlURL, ctrlIP, err := validateAndResolveRouterURL(ctx, gw.ControlURL)
+	if err != nil {
 		return nil, fmt.Errorf("invalid router control address: %w", err)
+	}
+	if client == nil {
+		hc.Transport = pinnedTransport(ctrlURL.Hostname(), ctrlIP)
 	}
 	gw.HTTP = &hc
 	return gw, nil
 }
 
+func pinnedTransport(hostname string, ip net.IP) *http.Transport {
+	dialer := &net.Dialer{Timeout: 3 * time.Second}
+	return &http.Transport{
+		DisableKeepAlives: true,
+		Proxy:             nil,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			if strings.EqualFold(host, hostname) && ip != nil {
+				return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			}
+			return dialer.DialContext(ctx, network, addr)
+		},
+	}
+}
+
 // validateLocationURL enforces plain HTTP and a link-local, private or
 // loopback IPv4 destination (literal or resolved) before any router request.
 func validateLocationURL(ctx context.Context, raw string) (*url.URL, error) {
+	u, _, err := validateAndResolveRouterURL(ctx, raw)
+	return u, err
+}
+
+func validateAndResolveRouterURL(ctx context.Context, raw string) (*url.URL, net.IP, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
-		return nil, fmt.Errorf("invalid router address: %w", err)
+		return nil, nil, fmt.Errorf("invalid router address: %w", err)
 	}
 	if !strings.EqualFold(u.Scheme, "http") {
-		return nil, errors.New("router address must use plain http")
+		return nil, nil, errors.New("router address must use plain http")
 	}
 	if u.User != nil {
-		return nil, errors.New("router address must not include credentials")
+		return nil, nil, errors.New("router address must not include credentials")
 	}
 	host := u.Hostname()
 	if host == "" {
-		return nil, errors.New("router address is missing a host")
+		return nil, nil, errors.New("router address is missing a host")
 	}
 	if ip := net.ParseIP(host); ip != nil {
 		if !allowedRouterIP(ip) {
-			return nil, errors.New("router address must be a private or link-local IPv4 address")
+			return nil, nil, errors.New("router address must be a private or link-local IPv4 address")
 		}
-		return u, nil
+		return u, ip, nil
 	}
 	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 	if err != nil {
-		return nil, fmt.Errorf("router address did not resolve: %w", err)
+		return nil, nil, fmt.Errorf("router address did not resolve: %w", err)
 	}
 	if len(addrs) == 0 {
-		return nil, errors.New("router address did not resolve")
+		return nil, nil, errors.New("router address did not resolve")
 	}
 	for _, addr := range addrs {
 		if !allowedRouterIP(addr.IP) {
-			return nil, errors.New("router address must resolve to a private or link-local IPv4 address")
+			return nil, nil, errors.New("router address must resolve to a private or link-local IPv4 address")
 		}
 	}
-	return u, nil
+	return u, addrs[0].IP, nil
 }
 
 var cloudMetadataIP = net.IPv4(169, 254, 169, 254)
@@ -333,6 +366,7 @@ func (g *UPnPGateway) ExternalIP(ctx context.Context) (string, error) {
 // GetGenericPortMappingEntry until the router reports the end of the list.
 func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 	var out []PortMapping
+	malformed := 0
 	for index := 0; index < 128; index++ {
 		body, err := g.soap(ctx, "GetGenericPortMappingEntry",
 			fmt.Sprintf("<NewPortMappingIndex>%d</NewPortMappingIndex>", index))
@@ -344,14 +378,18 @@ func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 			if index == 0 {
 				return nil, err
 			}
-			break
+			return out, err
 		}
 		extPort, err1 := strconv.Atoi(xmlField(body, "NewExternalPort"))
 		intPort, err2 := strconv.Atoi(xmlField(body, "NewInternalPort"))
 		client := xmlField(body, "NewInternalClient")
 		protocol := strings.ToLower(xmlField(body, "NewProtocol"))
 		if err1 != nil || err2 != nil || client == "" || protocol == "" {
-			break
+			malformed++
+			if malformed >= 3 {
+				break
+			}
+			continue
 		}
 		enabled := parseUPnPBool(xmlField(body, "NewEnabled"))
 		lease, _ := strconv.Atoi(xmlField(body, "NewLeaseDuration"))
@@ -451,19 +489,71 @@ var ssdpSearchTargets = []string{
 	"urn:schemas-upnp-org:device:InternetGatewayDevice:2",
 }
 
+func preferredLANIPv4() net.IP {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	var best net.IP
+	bestScore := -1
+	var routeIP net.IP
+	if conn, err := net.DialTimeout("udp4", "1.1.1.1:80", 150*time.Millisecond); err == nil {
+		if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
+			routeIP = addr.IP.To4()
+		}
+		_ = conn.Close()
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		lower := strings.ToLower(iface.Name)
+		virtual := false
+		for _, p := range []string{"docker", "br-", "veth", "virbr", "utun", "tailscale", "wg", "tun", "tap", "wsl", "vboxnet", "vmnet", "vethernet", "cni", "flannel"} {
+			if strings.HasPrefix(lower, p) || strings.Contains(lower, "virtual") {
+				virtual = true
+				break
+			}
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			ipNet, ok := a.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip4 := ipNet.IP.To4()
+			if ip4 == nil || !ip4.IsPrivate() {
+				continue
+			}
+			score := 0
+			if !virtual {
+				score += 100
+			}
+			if routeIP != nil && ip4.Equal(routeIP) {
+				score += 20
+			}
+			if score > bestScore {
+				bestScore = score
+				best = ip4
+			}
+		}
+	}
+	return best
+}
+
 // DiscoverSSDP sends M-SEARCH requests and collects unique gateway locations.
-// It prefers binding to the local IPv4 address of the default route so
-// multi-homed machines (Docker/VPN/WSL) send multicast on the real LAN.
+// It prefers binding to the primary non-virtual private IPv4 interface so
+// multi-homed/VPN machines send multicast on the real LAN.
 func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) {
 	if timeout <= 0 {
 		timeout = 2 * time.Second
 	}
-	bindIP := net.IPv4zero
-	if conn, err := net.DialTimeout("udp4", "1.1.1.1:80", 150*time.Millisecond); err == nil {
-		if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok && addr.IP.To4() != nil {
-			bindIP = addr.IP.To4()
-		}
-		_ = conn.Close()
+	bindIP := preferredLANIPv4()
+	if bindIP == nil {
+		bindIP = net.IPv4zero
 	}
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: bindIP, Port: 0})
 	if err != nil {

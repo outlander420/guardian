@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check if your security camera (RTSP port 554) is public · Guardian</title>
+<meta name="description" content="Free instant check to see if your home IP camera stream (RTSP port 554, web admin port 80/8080) is reachable from the internet, and how to close it safely.">
+<link rel="canonical" href="https://outlander420.github.io/guardian/guides/ip-camera-rtsp-exposed.html">
+<meta property="og:title" content="How to check if your security camera (RTSP port 554) is public">
+<meta property="og:description" content="Test if port 554 or your camera's admin page answers from the internet. Free, open source, no install needed.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://outlander420.github.io/guardian/guides/ip-camera-rtsp-exposed.html">
+<meta property="og:image" content="https://opengraph.githubassets.com/1/outlander420/guardian">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What port do IP cameras use for live streaming?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Most IP cameras stream live video using RTSP on TCP port 554, and expose a web login or control page on port 80, 443, 8000, or 8080."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will closing port 554 stop me from viewing my camera on my home Wi-Fi?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Removing a router port-forward or UPnP mapping only blocks strangers on the internet from reaching port 554. Local viewing on your home Wi-Fi continues to work normally."
+      }
+    }
+  ]
+}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300288E'/%3E%3Cpath d='M16 6l8 3.2v5.4c0 5-3.4 9.2-8 10.8-4.6-1.6-8-5.8-8-10.8V9.2L16 6z' fill='%23FFFFFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<script src="../check.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="../index.html" aria-label="Guardian home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      </span>
+      <span class="brand-copy">
+        <span class="brand-name">Guardian</span>
+        <span class="brand-sub">Home network monitor</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="../index.html">Home</a>
+      <a href="../index.html#guides">All guides</a>
+      <a class="nav-key" href="https://github.com/outlander420/guardian/releases">Download</a>
+    </nav>
+  </header>
+
+  <main class="guide-article">
+    <p class="guide-breadcrumb"><a href="../index.html">Guardian</a> / <a href="../index.html#guides">Guides</a> / Camera RTSP exposure</p>
+    <h1>How to check if your home security camera (RTSP port 554) is public</h1>
+    <p class="lead">Cameras and NVRs often keep weak or default passwords. If port <code>554</code> (RTSP video stream) or the camera's admin page answers from the internet, anyone scanning public IPs can find it.</p>
+
+    <div class="guide-body">
+      <section>
+        <h2>Check your camera ports right now</h2>
+        <div id="quick-check" data-ports="554,80,443,8080,21,23"></div>
+      </section>
+
+      <section>
+        <h2>How to close an exposed camera safely</h2>
+        <ol class="guide-steps">
+          <li><strong>Close the router opening, not the camera itself:</strong> removing the port-forward or UPnP mapping for port <code>554</code> blocks outside strangers while keeping your camera working on your home Wi-Fi.</li>
+          <li><strong>Check for UPnP inside your camera app:</strong> many budget cameras automatically request a UPnP mapping every time they reboot. Turn off UPnP inside the camera settings (and optionally in your router).</li>
+          <li><strong>Change the default password:</strong> give the camera a strong unique password and update its firmware.</li>
+          <li><strong>Double-check automatically:</strong> run the free <a href="https://github.com/outlander420/guardian/releases">Guardian desktop app</a> to confirm which device is streaming RTSP, close any UPnP mapping with one click, and keep watching in case the camera re-opens the port later.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>More guides</h2>
+        <p>Also read: <a href="ollama-exposed.html">Is your Ollama or local AI server exposed?</a> · <a href="upnp-router-ports.html">How to find and close hidden UPnP port forwards</a> · <a href="check-open-ports-home-wifi.html">Free way to check open ports on your home Wi-Fi</a>.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p class="footer-note"><a href="../index.html">Guardian</a> is free and open source under AGPL-3.0. No account, no tracking, no cookies.</p>
+  </footer>
+</div>
+</body>
+</html>

@@ -124,3 +124,15 @@ func TestIsVirtualInterface(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLinuxDefaultGateway(t *testing.T) {
+	out := `default via 10.0.0.1 dev docker0 metric 50
+default via 192.168.1.254 dev wlan0 metric 600
+default via 192.168.1.1 dev wlan0 metric 100`
+	if got := ParseLinuxDefaultGateway(out, "wlan0"); got != "192.168.1.1" {
+		t.Errorf("ParseLinuxDefaultGateway(wlan0) = %q, want 192.168.1.1", got)
+	}
+	if got := ParseLinuxDefaultGateway(out, ""); got != "10.0.0.1" {
+		t.Errorf("ParseLinuxDefaultGateway(any) = %q, want 10.0.0.1", got)
+	}
+}

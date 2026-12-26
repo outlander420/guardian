@@ -36,12 +36,29 @@ function allowRequest(ip) {
   return true;
 }
 
-function json(data, status = 200) {
+function allowedOrigin(request) {
+  const origin = request.headers.get("Origin");
+  if (!origin) return "";
+  if (origin === "https://outlander420.github.io") return origin;
+  if (/^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(origin)) return origin;
+  return "";
+}
+
+function corsHeaders(origin) {
+  if (!origin) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "vary": "Origin",
+  };
+}
+
+function json(data, status = 200, origin = "") {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      ...corsHeaders(origin),
     },
   });
 }
@@ -69,9 +86,9 @@ async function checkPort(ip, port) {
     return { port, open: false, error: message };
   } finally {
     try {
-      if (socket) await socket.close();
+      if (socket) await withTimeout(socket.close(), 1000);
     } catch {
-      // already closed
+      // already closed or timed out
     }
   }
 }
@@ -79,52 +96,71 @@ async function checkPort(ip, port) {
 export default {
   async fetch(request) {
     const url = new URL(request.url);
+    const origin = allowedOrigin(request);
+    if (request.method === "OPTIONS" && (url.pathname === "/check" || url.pathname === "/health")) {
+      if (!origin) {
+        return new Response(null, { status: 403 });
+      }
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "access-control-allow-origin": origin,
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "Content-Type",
+          "access-control-max-age": "86400",
+          "vary": "Origin",
+        },
+      });
+    }
     if (url.pathname === "/health") {
-      return json({ ok: true });
+      return json({ ok: true }, 200, origin);
     }
     if (url.pathname !== "/check") {
-      return json({ error: "not found" }, 404);
+      return json({ error: "not found" }, 404, origin);
     }
     if (request.method !== "POST") {
-      return json({ error: "method not allowed" }, 405);
+      return json({ error: "method not allowed" }, 405, origin);
     }
     const clientIP = request.headers.get("CF-Connecting-IP");
     if (!clientIP) {
-      return json({ error: "missing client address" }, 400);
+      return json({ error: "missing client address" }, 400, origin);
     }
     const declared = request.headers.get("content-length");
     if (declared !== null) {
       const trimmed = declared.trim();
       if (!/^\d+$/.test(trimmed)) {
-        return json({ error: "invalid content length" }, 400);
+        return json({ error: "invalid content length" }, 400, origin);
       }
       if (Number(trimmed) > MAX_BODY_BYTES) {
-        return json({ error: "request body too large" }, 413);
+        return json({ error: "request body too large" }, 413, origin);
       }
     }
     if (!allowRequest(clientIP)) {
-      return json({ error: "too many requests" }, 429);
+      return json({ error: "too many requests" }, 429, origin);
     }
     let raw;
     try {
       raw = await request.text();
     } catch {
-      return json({ error: "invalid body" }, 400);
+      return json({ error: "invalid body" }, 400, origin);
     }
     if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
-      return json({ error: "request body too large" }, 413);
+      return json({ error: "request body too large" }, 413, origin);
     }
     let body;
     try {
       body = JSON.parse(raw);
     } catch {
-      return json({ error: "invalid json" }, 400);
+      return json({ error: "invalid json" }, 400, origin);
     }
-    const requested = Array.isArray(body && body.ports) ? body.ports : [];
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "invalid json" }, 400, origin);
+    }
+    const requested = Array.isArray(body.ports) ? body.ports : [];
     const ports = [...new Set(requested.filter(validPort))].slice(0, MAX_PORTS);
     const nonce = typeof body.nonce === "string" ? body.nonce.slice(0, 64) : "";
     if (ports.length === 0) {
-      return json({ client_ip: clientIP, nonce, results: [], checked_at: new Date().toISOString() });
+      return json({ client_ip: clientIP, nonce, results: [], checked_at: new Date().toISOString() }, 200, origin);
     }
     // Only the requester's own address is ever probed.
     const results = await Promise.all(ports.map((port) => checkPort(clientIP, port)));
@@ -133,6 +169,6 @@ export default {
       nonce,
       results,
       checked_at: new Date().toISOString(),
-    });
+    }, 200, origin);
   },
 };

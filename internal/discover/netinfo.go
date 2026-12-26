@@ -66,14 +66,14 @@ func (s SystemSelfInfo) Current() (NetInfo, error) {
 				continue
 			}
 			score := 0
-			if preferredIP != nil && ip4.Equal(preferredIP) {
+			if !isVirtualInterface(iface.Name) {
 				score += 100
 			}
 			if ip4.IsPrivate() {
-				score += 20
+				score += 40
 			}
-			if !isVirtualInterface(iface.Name) {
-				score += 10
+			if preferredIP != nil && ip4.Equal(preferredIP) {
+				score += 20
 			}
 			if best == nil || score > best.score {
 				best = &candidate{
@@ -90,7 +90,7 @@ func (s SystemSelfInfo) Current() (NetInfo, error) {
 	if best == nil {
 		return NetInfo{}, errors.New("no local network interface found")
 	}
-	best.info.Gateway = detectGateway(goos)
+	best.info.Gateway = detectGateway(goos, best.info.Interface)
 	return best.info, nil
 }
 
@@ -158,10 +158,10 @@ func IsLocalIPString(raw string) bool {
 	return IsLocalIP(net.ParseIP(strings.TrimSpace(raw)))
 }
 
-func detectGateway(goos string) string {
+func detectGateway(goos, iface string) string {
 	switch goos {
 	case "linux":
-		return linuxGateway()
+		return linuxGateway(iface)
 	case "darwin":
 		return darwinGateway()
 	case "windows":
@@ -210,21 +210,54 @@ func ParseWindowsDefaultGateway(output string) string {
 	return bestGW
 }
 
-func linuxGateway() string {
+func linuxGateway(iface string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "ip", "route", "show", "default").Output()
 	if err != nil {
 		return ""
 	}
-	// default via 192.168.1.1 dev wlan0 proto dhcp ...
-	fields := strings.Fields(string(out))
-	for i := 0; i < len(fields)-1; i++ {
-		if fields[i] == "via" && validIPv4(fields[i+1]) {
-			return fields[i+1]
+	return ParseLinuxDefaultGateway(string(out), iface)
+}
+
+// ParseLinuxDefaultGateway extracts the gateway IP from `ip route show default`,
+// preferring routes on iface and lowest metric.
+func ParseLinuxDefaultGateway(output, iface string) string {
+	bestGW := ""
+	bestMetric := int(^uint(0) >> 1)
+	matchedIface := false
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		var gw, dev string
+		metric := 0
+		for i := 0; i < len(fields)-1; i++ {
+			switch fields[i] {
+			case "via":
+				if validIPv4(fields[i+1]) {
+					gw = fields[i+1]
+				}
+			case "dev":
+				dev = fields[i+1]
+			case "metric":
+				if m, err := strconv.Atoi(fields[i+1]); err == nil {
+					metric = m
+				}
+			}
+		}
+		if gw == "" {
+			continue
+		}
+		isIface := iface != "" && dev == iface
+		if matchedIface && !isIface {
+			continue
+		}
+		if bestGW == "" || (isIface && !matchedIface) || metric < bestMetric {
+			bestGW = gw
+			bestMetric = metric
+			matchedIface = isIface
 		}
 	}
-	return ""
+	return bestGW
 }
 
 func darwinGateway() string {

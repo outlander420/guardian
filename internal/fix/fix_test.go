@@ -460,3 +460,53 @@ func TestShortName(t *testing.T) {
 		}
 	}
 }
+
+func TestUndoAllowedWhenDeletedEvenIfStillOpen(t *testing.T) {
+	gw := cameraGateway()
+	pr := &fakeProbe{res: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: true}}}
+	m := &Manager{Gateways: func(ctx context.Context) []audit.Gateway { return []audit.Gateway{gw} }, Probe: pr}
+	res := cameraResult()
+	action, err := m.Fix(context.Background(), &res, "exp-tcp-554")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if action.Status != model.ActionFailed || !action.Deleted {
+		t.Fatalf("expected failed-after-delete action, got %+v", action)
+	}
+	undone, err := m.Undo(context.Background(), &res, action.ID)
+	if err != nil {
+		t.Fatalf("undo should succeed when Deleted=true: %v", err)
+	}
+	if undone.Status != model.ActionUndone || undone.Deleted {
+		t.Fatalf("expected undone with Deleted=false, got %+v", undone)
+	}
+	if _, err := m.Undo(context.Background(), &res, action.ID); !errors.Is(err, ErrNotUndoable) {
+		t.Errorf("second undo must return ErrNotUndoable, got %v", err)
+	}
+}
+
+func TestFixDisambiguatesByRemoteHost(t *testing.T) {
+	gw := &fakeGateway{
+		name: "Home Router",
+		mappings: []audit.PortMapping{
+			{ExternalPort: 554, Protocol: "tcp", InternalPort: 554, InternalClient: "192.168.1.31", RemoteHost: "198.51.100.1", Description: "cam-a", Enabled: true},
+			{ExternalPort: 554, Protocol: "tcp", InternalPort: 554, InternalClient: "192.168.1.31", RemoteHost: "203.0.113.5", Description: "cam-b", Enabled: true},
+		},
+	}
+	m := &Manager{
+		Gateways: func(ctx context.Context) []audit.Gateway { return []audit.Gateway{gw} },
+		Probe:    &fakeProbe{res: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: false}}},
+	}
+	res := cameraResult()
+	res.Exposures[0].RemoteHost = "203.0.113.5"
+	action, err := m.Fix(context.Background(), &res, "exp-tcp-554")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if action.RemoteHost != "203.0.113.5" || action.Description != "cam-b" {
+		t.Fatalf("fixed wrong mapping: %+v", action)
+	}
+	if len(gw.deletedRemote) != 1 || gw.deletedRemote[0] != "203.0.113.5" {
+		t.Fatalf("deleted wrong remote host: %v", gw.deletedRemote)
+	}
+}

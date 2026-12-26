@@ -118,11 +118,64 @@ test("rate limits 60 requests per minute per requester IP", async () => {
 
 test("rejects invalid JSON after size checks", async () => {
   const worker = (await workerModule).default;
-  const res = await worker.fetch(
+  for (const bad of ["{not json", "null", "[]", '"str"', "123"]) {
+    const res = await worker.fetch(
+      request({
+        headers: { "CF-Connecting-IP": "198.51.100.5", "Content-Type": "application/json" },
+        body: bad,
+      })
+    );
+    assert.equal(res.status, 400, `body ${bad} should return 400`);
+  }
+});
+
+test("CORS allows GitHub Pages and localhost origins only", async () => {
+  const worker = (await workerModule).default;
+
+  const preflight = await worker.fetch(
     request({
-      headers: { "CF-Connecting-IP": "198.51.100.5", "Content-Type": "application/json" },
-      body: "{not json",
+      method: "OPTIONS",
+      headers: { Origin: "https://outlander420.github.io" },
     })
   );
-  assert.equal(res.status, 400);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "https://outlander420.github.io");
+  assert.equal(preflight.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
+  assert.equal(preflight.headers.get("access-control-allow-headers"), "Content-Type");
+  assert.equal(preflight.headers.get("vary"), "Origin");
+
+  const allowedPost = await worker.fetch(
+    request({
+      headers: {
+        "CF-Connecting-IP": "198.51.100.6",
+        "Content-Type": "application/json",
+        Origin: "https://outlander420.github.io",
+      },
+      body: checkBody(),
+    })
+  );
+  assert.equal(allowedPost.status, 200);
+  assert.equal(allowedPost.headers.get("access-control-allow-origin"), "https://outlander420.github.io");
+  assert.equal(allowedPost.headers.get("vary"), "Origin");
+
+  const evilPost = await worker.fetch(
+    request({
+      headers: {
+        "CF-Connecting-IP": "198.51.100.7",
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+      },
+      body: checkBody(),
+    })
+  );
+  assert.equal(evilPost.status, 200);
+  assert.equal(evilPost.headers.get("access-control-allow-origin"), null);
+
+  const evilPreflight = await worker.fetch(
+    request({
+      method: "OPTIONS",
+      headers: { Origin: "https://evil.example" },
+    })
+  );
+  assert.equal(evilPreflight.status, 403);
 });

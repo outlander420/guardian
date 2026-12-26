@@ -85,7 +85,12 @@ func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
 
 	httpClient := c.HTTP
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 10 * time.Second}
+		httpClient = &http.Client{
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {

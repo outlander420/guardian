@@ -161,3 +161,11 @@ func TestUnsupportedOS(t *testing.T) {
 		t.Fatalf("Enabled() on unsupported OS = %v, %v; want false, nil", on, err)
 	}
 }
+
+func TestQuoteDesktopExecEscapesPercentAndNewlines(t *testing.T) {
+	got := quoteDesktopExec("/opt/100% app\nEvil=true/guardian")
+	want := `"/opt/100%% appEvil=true/guardian"`
+	if got != want {
+		t.Fatalf("quoteDesktopExec = %q, want %q", got, want)
+	}
+}

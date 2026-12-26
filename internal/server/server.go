@@ -462,10 +462,6 @@ func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	snapshot := cloneResult(s.last)
 	s.mu.Unlock()
-	if snapshot == nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "Run a check first."})
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	action, err := s.cfg.Fixer.Undo(ctx, snapshot, body.ActionID)
@@ -580,6 +576,10 @@ func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
 	// An empty body is fine: use the saved cadence and auto-fix.
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	if body.IntervalSeconds != 0 && (body.IntervalSeconds < settings.MinIntervalSeconds || body.IntervalSeconds > settings.MaxIntervalSeconds) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Check interval is out of range."})
 		return
 	}
 	autoFix := true
@@ -725,9 +725,15 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 				s.cfg.Watcher.Stop()
 			}
 		case !status.Running:
-			_ = s.StartWatch(context.Background(), 0, true)
+			if err := s.StartWatch(context.Background(), 0, true); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not start keep-watch mode."})
+				return
+			}
 		case intervalChanged:
-			_ = s.StartWatch(context.Background(), time.Duration(updated.WatchIntervalSeconds)*time.Second, status.AutoFix)
+			if err := s.StartWatch(context.Background(), time.Duration(updated.WatchIntervalSeconds)*time.Second, status.AutoFix); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not restart keep-watch mode."})
+				return
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, updated)
@@ -798,7 +804,7 @@ func (s *Server) handleOpenRouter(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Unlock()
 	ip := net.ParseIP(gw).To4()
-	if ip == nil || (!ip.IsPrivate() && !ip.IsLinkLocalUnicast()) {
+	if ip == nil || ip.Equal(net.IPv4(169, 254, 169, 254)) || (!ip.IsPrivate() && !ip.IsLinkLocalUnicast()) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "Guardian could not find your router address."})
 		return
 	}

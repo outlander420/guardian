@@ -53,7 +53,9 @@ func New() (*Manager, error) {
 }
 
 func defaultRun(name string, args ...string) ([]byte, error) {
-	return exec.Command(name, args...).CombinedOutput()
+	cmd := exec.Command(name, args...)
+	hideCmdWindow(cmd)
+	return cmd.CombinedOutput()
 }
 
 func (m *Manager) runner() func(name string, args ...string) ([]byte, error) {
@@ -146,7 +148,9 @@ func (m *Manager) setLinux(enabled bool) error {
 }
 
 func quoteDesktopExec(path string) string {
-	replacer := strings.NewReplacer("\\", "\\\\", "\"", "\\\"", "`", "\\`", "$", "\\$")
+	path = strings.ReplaceAll(path, "\r", "")
+	path = strings.ReplaceAll(path, "\n", "")
+	replacer := strings.NewReplacer("\\", "\\\\", "\"", "\\\"", "`", "\\`", "$", "\\$", "%", "%%")
 	return "\"" + replacer.Replace(path) + "\""
 }
 

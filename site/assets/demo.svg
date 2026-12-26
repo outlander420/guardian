@@ -1,85 +1,103 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="demo-title demo-desc">
-  <title id="demo-title">Guardian results screen illustration</title>
-  <desc id="demo-desc">A flat matte grey-green app screen. A dark reading tile shows one thing open to the internet. Beside it the verdict says One thing is open to the internet, with a Fix it for me button. Below, a finding says a camera on the Wi-Fi can be seen from the internet and is checked from the internet, next to a Keep watching panel.</desc>
-  <rect width="960" height="600" fill="#e7e8e2"/>
+  <title id="demo-title">Guardian Nordic Utility results screen illustration</title>
+  <desc id="demo-desc">A cool daylight interface showing a white verdict card saying 2 things on your Wi-Fi can be seen from the internet, two side-by-side finding cards below, and a three-column utility band for devices, watching settings, and recent activity.</desc>
+  <rect width="960" height="600" fill="#f8f9ff"/>
 
-  <!-- Top bar -->
+  <!-- Top utility bar -->
   <g>
-    <rect x="28" y="18" width="34" height="34" rx="7" fill="#161714"/>
-    <rect x="33" y="23" width="10" height="10" rx="1.5" fill="#c9461b"/>
-    <rect x="46" y="23" width="10" height="10" rx="1.5" fill="#f2f0e6"/>
-    <rect x="33" y="36" width="10" height="10" rx="1.5" fill="#f2f0e6"/>
-    <rect x="46" y="36" width="10" height="10" rx="1.5" fill="#9ccb8f"/>
-    <text x="74" y="35" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="20" font-weight="800" fill="#161714">Guardian</text>
-    <text x="74" y="50" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="11" font-weight="500" fill="#50524c">Home network monitor</text>
-    <circle cx="860" cy="35" r="4" fill="#4e6b46"/>
-    <text x="872" y="39" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" font-weight="500" fill="#161714">Watching</text>
-    <line x1="28" y1="68" x2="932" y2="68" stroke="#cbcdc5" stroke-width="1"/>
+    <rect x="32" y="20" width="26" height="26" rx="7" fill="#00288e"/>
+    <path d="M45 25l6 2.5v4c0 3.7-2.6 6.8-6 8-3.4-1.2-6-4.3-6-8v-4L45 25z" fill="#ffffff"/>
+    <text x="68" y="38" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0d1c2e">Guardian</text>
+    <text x="148" y="38" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" fill="#c4c5d5">/</text>
+    <text x="162" y="38" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" fill="#444653">Home Wi-Fi</text>
+    <rect x="812" y="20" width="116" height="26" rx="13" fill="#e6f4f1"/>
+    <circle cx="828" cy="33" r="3.5" fill="#0f766e"/>
+    <text x="838" y="37" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0b4f4a">Watching</text>
   </g>
 
-  <!-- Reading tile -->
+  <!-- Master Verdict Card -->
   <g>
-    <rect x="28" y="90" width="336" height="220" rx="14" fill="#171815" stroke="#2b2d27"/>
-    <text x="54" y="122" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a7aaa0">Network reading</text>
-    <circle cx="334" cy="118" r="4" fill="#ff7a45"/>
-    <text x="52" y="226" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="112" font-weight="800" fill="#ff7a45">1</text>
-    <text x="54" y="254" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#f1f0e7">thing open to the internet</text>
-    <line x1="54" y1="268" x2="338" y2="268" stroke="#2f322c" stroke-width="1"/>
-    <text x="54" y="286" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#a7aaa0">Devices</text>
-    <text x="54" y="299" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" font-weight="500" fill="#f1f0e7">9</text>
-    <text x="140" y="286" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#a7aaa0">Outside check</text>
-    <text x="140" y="299" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" font-weight="500" fill="#f1f0e7">Done</text>
-    <text x="246" y="286" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#a7aaa0">Watching</text>
-    <text x="246" y="299" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" font-weight="500" fill="#f1f0e7">On</text>
+    <rect x="32" y="64" width="896" height="114" rx="12" fill="#ffffff" stroke="#c4c5d5"/>
+    <rect x="56" y="88" width="112" height="22" rx="4" fill="#fff5ed"/>
+    <text x="112" y="103" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#682c00">Needs attention</text>
+    <text x="180" y="103" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" fill="#444653">4 devices · Checked from outside</text>
+    <text x="56" y="148" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.5" fill="#0d1c2e">2 things on your Wi-Fi can be seen from the internet.</text>
+    <rect x="652" y="102" width="146" height="38" rx="8" fill="#00288e"/>
+    <text x="725" y="126" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#ffffff">Close automatically</text>
+    <rect x="808" y="102" width="96" height="38" rx="8" fill="#ffffff" stroke="#c4c5d5"/>
+    <text x="856" y="126" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0d1c2e">Check again</text>
   </g>
 
-  <!-- Verdict -->
+  <!-- Section header -->
+  <text x="32" y="210" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0d1c2e">What the internet can see</text>
+  <text x="928" y="210" text-anchor="end" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" fill="#444653">2 confirmed</text>
+
+  <!-- Finding Card 1 -->
   <g>
-    <text x="400" y="126" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="44" font-weight="800" letter-spacing="-1.5" fill="#161714">One thing is open</text>
-    <text x="400" y="174" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="44" font-weight="800" letter-spacing="-1.5" fill="#161714">to the internet.</text>
-    <text x="400" y="208" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="15" fill="#50524c">9 devices on your Wi-Fi, checked from the internet.</text>
-    <rect x="400" y="232" width="132" height="42" rx="8" fill="#c9461b" stroke="#a83713"/>
-    <text x="466" y="258" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#ffffff">Fix it for me</text>
-    <rect x="544" y="232" width="112" height="42" rx="8" fill="#2f3632" stroke="#727e77"/>
-    <text x="600" y="258" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#f1f0e7">Check again</text>
+    <rect x="32" y="224" width="440" height="162" rx="12" fill="#ffffff" stroke="#c4c5d5"/>
+    <rect x="52" y="244" width="154" height="22" rx="4" fill="#fff5ed"/>
+    <text x="129" y="259" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#682c00">Confirmed from outside</text>
+    <text x="452" y="259" text-anchor="end" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="11.5" fill="#444653">Router rule</text>
+    <text x="52" y="294" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0d1c2e">AI server (Ollama)</text>
+    <text x="52" y="315" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11.5" fill="#444653">This computer · 192.168.1.43 · 11434</text>
+    <rect x="52" y="334" width="112" height="34" rx="8" fill="#00288e"/>
+    <text x="108" y="356" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Fix it for me</text>
   </g>
 
-  <line x1="28" y1="336" x2="932" y2="336" stroke="#cbcdc5" stroke-width="1"/>
-
-  <!-- Finding -->
+  <!-- Finding Card 2 -->
   <g>
-    <text x="28" y="368" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#161714">What the internet can see</text>
-    <text x="590" y="368" text-anchor="end" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" font-weight="500" fill="#50524c">1 to review</text>
-    <line x1="28" y1="380" x2="590" y2="380" stroke="#6f7169" stroke-width="1"/>
-
-    <rect x="28" y="400" width="36" height="36" rx="6" fill="#f6f6f2" stroke="#6f7169"/>
-    <circle cx="46" cy="414" r="6" fill="none" stroke="#161714" stroke-width="1.6"/>
-    <rect x="40" y="421" width="12" height="8" rx="2" fill="none" stroke="#161714" stroke-width="1.6"/>
-    <text x="78" y="414" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#161714">A camera on your Wi-Fi can be seen</text>
-    <text x="78" y="435" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#161714">from the internet.</text>
-    <rect x="430" y="399" width="98" height="22" rx="4" fill="none" stroke="#a93a15"/>
-    <text x="479" y="414" text-anchor="middle" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="9" font-weight="500" fill="#a93a15">Needs attention</text>
-
-    <circle cx="82" cy="456" r="4" fill="#4e6b46"/>
-    <text x="92" y="460" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12" fill="#50524c">Checked from the internet</text>
-    <text x="78" y="486" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" fill="#50524c">Your router is forwarding a camera port so it can be reached from outside.</text>
-    <rect x="78" y="502" width="112" height="38" rx="8" fill="#c9461b" stroke="#a83713"/>
-    <text x="134" y="526" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#ffffff">Fix it for me</text>
-    <rect x="200" y="502" width="108" height="38" rx="8" fill="#f6f6f2" stroke="#6f7169"/>
-    <text x="254" y="526" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#161714">Show me how</text>
-    <line x1="28" y1="562" x2="590" y2="562" stroke="#cbcdc5" stroke-width="1"/>
+    <rect x="488" y="224" width="440" height="162" rx="12" fill="#ffffff" stroke="#c4c5d5"/>
+    <rect x="508" y="244" width="154" height="22" rx="4" fill="#fff5ed"/>
+    <text x="585" y="259" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#682c00">Confirmed from outside</text>
+    <text x="908" y="259" text-anchor="end" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="11.5" fill="#444653">Direct setting</text>
+    <text x="508" y="294" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0d1c2e">File sharing (FTP)</text>
+    <text x="508" y="315" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11.5" fill="#444653">Router · 192.168.1.1 · 21</text>
+    <rect x="508" y="334" width="108" height="34" rx="8" fill="#00288e"/>
+    <text x="562" y="356" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Show me how</text>
+    <rect x="624" y="334" width="142" height="34" rx="8" fill="#eff4ff" stroke="#c4c5d5"/>
+    <text x="695" y="356" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0d1c2e">Open router settings</text>
   </g>
 
-  <!-- Keep watching panel -->
+  <!-- Lower 3-column band -->
   <g>
-    <rect x="626" y="390" width="306" height="172" rx="14" fill="#f6f6f2" stroke="#cbcdc5"/>
-    <text x="648" y="420" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#161714">Keep watching</text>
-    <rect x="648" y="438" width="44" height="24" rx="12" fill="#4e6b46"/>
-    <circle cx="680" cy="450" r="9" fill="#ffffff"/>
-    <text x="704" y="455" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#161714">Watch this network</text>
-    <text x="648" y="486" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12" fill="#50524c">Watching. Guardian checks again on a</text>
-    <text x="648" y="503" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12" fill="#50524c">schedule and closes new openings where</text>
-    <text x="648" y="520" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12" fill="#50524c">it can. This is free and stays free.</text>
-    <text x="648" y="546" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="10" font-weight="500" fill="#50524c">EVERY 15 MINUTES</text>
+    <!-- Devices -->
+    <rect x="32" y="408" width="288" height="168" rx="12" fill="#ffffff" stroke="#c4c5d5"/>
+    <text x="52" y="436" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0d1c2e">Devices on your Wi-Fi</text>
+    <text x="300" y="436" text-anchor="end" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11" fill="#444653">4</text>
+    <line x1="52" y1="450" x2="300" y2="450" stroke="#e1e1f2"/>
+    <text x="52" y="474" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0d1c2e">This computer</text>
+    <rect x="242" y="460" width="58" height="19" rx="4" fill="#fff5ed"/>
+    <text x="271" y="473" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="10" font-weight="600" fill="#682c00">Ollama</text>
+    <line x1="52" y1="490" x2="300" y2="490" stroke="#e1e1f2"/>
+    <text x="52" y="514" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0d1c2e">Camera</text>
+    <rect x="228" y="500" width="72" height="19" rx="4" fill="#e6f4f1"/>
+    <text x="264" y="513" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="10" font-weight="600" fill="#0b4f4a">Local only</text>
+    <line x1="52" y1="530" x2="300" y2="530" stroke="#e1e1f2"/>
+    <text x="52" y="554" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#0d1c2e">Apple device</text>
+    <text x="300" y="554" text-anchor="end" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="11" fill="#444653">Quiet</text>
+
+    <!-- Keep watching -->
+    <rect x="336" y="408" width="352" height="168" rx="12" fill="#ffffff" stroke="#c4c5d5"/>
+    <text x="356" y="436" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0d1c2e">Keep watching</text>
+    <line x1="356" y1="450" x2="668" y2="450" stroke="#e1e1f2"/>
+    <text x="356" y="476" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" fill="#0d1c2e">Watch this network</text>
+    <rect x="630" y="461" width="38" height="20" rx="10" fill="#00288e"/>
+    <circle cx="658" cy="471" r="7" fill="#ffffff"/>
+    <line x1="356" y1="494" x2="668" y2="494" stroke="#e1e1f2"/>
+    <text x="356" y="518" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" fill="#0d1c2e">How often</text>
+    <text x="668" y="518" text-anchor="end" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="11.5" fill="#0d1c2e">Every 15 minutes</text>
+    <line x1="356" y1="534" x2="668" y2="534" stroke="#e1e1f2"/>
+    <text x="356" y="556" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12.5" fill="#444653">Desktop alerts · Start at login</text>
+
+    <!-- What I did -->
+    <rect x="704" y="408" width="224" height="168" rx="12" fill="#ffffff" stroke="#c4c5d5"/>
+    <text x="724" y="436" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0d1c2e">What I did</text>
+    <rect x="724" y="454" width="184" height="102" rx="8" fill="#eff4ff" stroke="#c4c5d5"/>
+    <circle cx="742" cy="476" r="7" fill="#0f766e"/>
+    <path d="M739 476l2 2 4-4" stroke="#ffffff" stroke-width="1.6" fill="none"/>
+    <text x="756" y="480" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0d1c2e">Closed camera</text>
+    <text x="738" y="502" font-family="IBM Plex Mono, Menlo, Consolas, monospace" font-size="10.5" fill="#444653">Verified · 01:42</text>
+    <rect x="738" y="518" width="56" height="24" rx="5" fill="#ffffff" stroke="#c4c5d5"/>
+    <text x="766" y="534" text-anchor="middle" font-family="Schibsted Grotesk, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0d1c2e">Undo</text>
   </g>
 </svg>

@@ -67,6 +67,7 @@ type Exposure struct {
 	InternalPort int      `json:"internal_port"`
 	ExternalPort int      `json:"external_port"`
 	Protocol     string   `json:"protocol"`
+	RemoteHost   string   `json:"remote_host,omitempty"`
 	Evidence     string   `json:"evidence"`
 	Tech         TechInfo `json:"tech"`
 	Fixable      bool     `json:"fixable"`
@@ -82,9 +83,11 @@ type Action struct {
 	Detail         string    `json:"detail"`
 	Status         string    `json:"status"`
 	Verified       bool      `json:"verified"`
+	Deleted        bool      `json:"deleted,omitempty"`
 	Method         string    `json:"method"`
 	At             time.Time `json:"at"`
 	Router         string    `json:"router,omitempty"`
+	RouterLocation string    `json:"router_location,omitempty"`
 	ExternalPort   int       `json:"external_port,omitempty"`
 	InternalPort   int       `json:"internal_port,omitempty"`
 	Protocol       string    `json:"protocol,omitempty"`

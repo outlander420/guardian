@@ -403,3 +403,32 @@ func TestXMLFieldHandlesAttributesAndBooleans(t *testing.T) {
 		t.Error("NewEnabled=false must parse as disabled")
 	}
 }
+
+func TestGatewayMappingsReturnsErrorOnUnexpectedSOAPFailure(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/desc.xml":
+			fmt.Fprint(w, testDescription)
+		case "/ctl/IPConn":
+			body, _ := io.ReadAll(r.Body)
+			text := string(body)
+			m := indexRe.FindStringSubmatch(text)
+			if len(m) >= 2 && m[1] == "0" {
+				fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetGenericPortMappingEntryResponse xmlns:u="`+testServiceType+`"><NewRemoteHost></NewRemoteHost><NewExternalPort>554</NewExternalPort><NewProtocol>TCP</NewProtocol><NewInternalPort>554</NewInternalPort><NewInternalClient>192.168.1.31</NewInternalClient><NewEnabled>1</NewEnabled><NewDescription>camera</NewDescription><NewLeaseDuration>0</NewLeaseDuration></u:GetGenericPortMappingEntryResponse></s:Body></s:Envelope>`)
+				return
+			}
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><detail><UPnPError><errorCode>501</errorCode><errorDescription>ActionFailed</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ts.Close()
+	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gw.Mappings(context.Background()); err == nil {
+		t.Fatal("expected error on unexpected mid-list SOAP 501 failure")
+	}
+}

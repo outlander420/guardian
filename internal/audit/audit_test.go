@@ -584,3 +584,52 @@ func TestAuditDirectExposureStepsStayGeneric(t *testing.T) {
 		t.Errorf("exposure JSON must not include router_brand: %s", payload)
 	}
 }
+
+func TestAuditUDPMappingDoesNotMatchTCPServiceOrSuppressDirect(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "UDP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: true}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+
+	var udpExp, tcpDirect *model.Exposure
+	for i := range res.Exposures {
+		e := &res.Exposures[i]
+		if e.Protocol == "udp" && e.ExternalPort == 554 {
+			udpExp = e
+		}
+		if e.Protocol == "tcp" && !e.Fixable && e.ExternalPort == 554 {
+			tcpDirect = e
+		}
+	}
+	if udpExp == nil {
+		t.Fatalf("expected UDP mapping exposure, got %+v", res.Exposures)
+	}
+	if udpExp.ServiceName != "" || udpExp.Severity == model.RiskHigh {
+		t.Errorf("UDP mapping must not inherit TCP RTSP service or high severity: %+v", udpExp)
+	}
+	if tcpDirect == nil {
+		t.Fatalf("UDP mapping must not suppress direct TCP exposure on same port: %+v", res.Exposures)
+	}
+}
+
+func TestAuditTruncatedPortsAddsNote(t *testing.T) {
+	res := demoResult()
+	var mappings []PortMapping
+	for i := 0; i < 22; i++ {
+		mappings = append(mappings, PortMapping{
+			ExternalPort: 3000 + i, Protocol: "TCP", InternalPort: 9000,
+			InternalClient: "192.168.1.99", Enabled: true,
+		})
+	}
+	open := map[int]bool{}
+	for i := 0; i < 20; i++ {
+		open[3000+i] = true
+	}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: open}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{&fakeGateway{mappings: mappings}}, Probe: pr})
+	if !strings.Contains(res.ExternalCheck.Note, "Only the first 20 ports were checked") {
+		t.Errorf("expected truncation note, got %q", res.ExternalCheck.Note)
+	}
+}

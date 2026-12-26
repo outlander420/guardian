@@ -11,9 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -109,10 +109,11 @@ func NotifyRunning(lockPath string) bool {
 	if err := json.Unmarshal(data, &ep); err != nil {
 		return false
 	}
-	if !strings.HasPrefix(ep.URL, "http://127.0.0.1:") || ep.Token == "" {
+	parsed, err := url.Parse(ep.URL)
+	if err != nil || parsed.Scheme != "http" || parsed.Hostname() != "127.0.0.1" || parsed.Port() == "" || ep.Token == "" {
 		return false
 	}
-	req, err := http.NewRequest(http.MethodPost, ep.URL+"/api/focus", nil)
+	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+parsed.Port()+"/api/focus", nil)
 	if err != nil {
 		return false
 	}

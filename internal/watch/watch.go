@@ -61,6 +61,7 @@ type Watcher struct {
 	checks        int
 	notifications []model.Notification
 	prev          map[string]string // exposure id -> title at the last check
+	baselineGen   uint64
 }
 
 // New creates a watcher with sane defaults.
@@ -177,6 +178,7 @@ func (w *Watcher) SyncBaseline(res *model.Result) {
 	}
 	w.mu.Lock()
 	w.prev = next
+	w.baselineGen++
 	w.mu.Unlock()
 }
 
@@ -224,6 +226,7 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 	fixer := w.cfg.Fixer
 	notifier := w.cfg.Notifier
 	autoFix := w.autoFix
+	startGen := w.baselineGen
 	prev := make(map[string]string, len(w.prev))
 	for id, title := range w.prev {
 		prev[id] = title
@@ -244,7 +247,7 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 			ID: newID(), At: now, Tone: "danger",
 			Title: "Check did not finish", Message: "Guardian could not finish a scheduled check. It will try again next time.",
 		}
-		w.record(now, []model.Notification{note}, prev, nil, false)
+		w.record(now, []model.Notification{note}, prev, nil, false, startGen)
 		if notifier != nil {
 			_ = notifier.Notify(ctx, note)
 		}
@@ -327,8 +330,10 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 		}
 	}
 
+	// Re-check baseline generation right before recording: if SyncBaseline
+	// ran (user Fix/Undo) during this scan, do not clobber w.prev with stale data.
 	model.Normalize(&result)
-	w.record(now, notes, current, &result, true)
+	w.record(now, notes, current, &result, true, startGen)
 	if notifier != nil {
 		for _, n := range notes {
 			_ = notifier.Notify(ctx, n)
@@ -341,7 +346,7 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 }
 
 // record updates the watcher state after a check.
-func (w *Watcher) record(now time.Time, notes []model.Notification, current map[string]string, result *model.Result, ok bool) {
+func (w *Watcher) record(now time.Time, notes []model.Notification, current map[string]string, result *model.Result, ok bool, startGen uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if len(notes) > 0 {
@@ -352,7 +357,7 @@ func (w *Watcher) record(now time.Time, notes []model.Notification, current map[
 	}
 	w.checks++
 	w.lastChecked = now
-	if ok && current != nil {
+	if ok && current != nil && w.baselineGen == startGen {
 		w.prev = current
 	}
 	if w.running {

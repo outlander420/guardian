@@ -21,6 +21,9 @@ came from** on the ports you ask for, and returns whether each port answered.
   shared secret: the safety property is the requester-IP-only rule, not a
   token.
 - No logs, no storage, no account data.
+- Browser CORS is allowlisted to `https://outlander420.github.io` and local
+  development origins (`http://127.0.0.1` / `http://localhost`) so the free
+  online check widget on the landing page can call the Worker directly.
 
 ## Contract
 

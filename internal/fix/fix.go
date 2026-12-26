@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -95,9 +96,13 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 		Exposure:       &exp,
 	}
 
-	// Find the exact mapping that produced this finding.
+	// Find the exact mapping that produced this finding. Prefer an exact
+	// RemoteHost match; fall back when exp.RemoteHost is empty (older results
+	// or fixtures that did not record RemoteHost).
 	var gw audit.Gateway
 	var found *audit.PortMapping
+	var fallbackGW audit.Gateway
+	var fallbackMapping *audit.PortMapping
 	if m.Gateways != nil {
 		for _, candidate := range m.Gateways(ctx) {
 			if candidate == nil {
@@ -109,14 +114,22 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 			}
 			for i := range mappings {
 				mp := mappings[i]
-				if mp.ExternalPort == exp.ExternalPort &&
-					strings.EqualFold(mp.Protocol, exp.Protocol) &&
-					mp.InternalClient == exp.DeviceIP &&
-					mp.InternalPort == exp.InternalPort {
+				if mp.ExternalPort != exp.ExternalPort ||
+					!strings.EqualFold(mp.Protocol, exp.Protocol) ||
+					mp.InternalClient != exp.DeviceIP ||
+					mp.InternalPort != exp.InternalPort {
+					continue
+				}
+				if mp.RemoteHost == exp.RemoteHost {
 					gw = candidate
 					copied := mp
 					found = &copied
 					break
+				}
+				if exp.RemoteHost == "" && fallbackMapping == nil {
+					fallbackGW = candidate
+					copied := mp
+					fallbackMapping = &copied
 				}
 			}
 			if found != nil {
@@ -124,15 +137,24 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 			}
 		}
 	}
+	if found == nil && fallbackMapping != nil {
+		gw = fallbackGW
+		found = fallbackMapping
+	}
 	if gw == nil || found == nil {
 		action.Status = model.ActionFailed
 		action.Title = "Couldn't close " + subject
 		action.Detail = "Guardian could not find this port on the router any more. It may already be closed. Press Check again to see."
 		action.Error = action.Detail
-		_ = m.store().Append(action)
+		if err := m.store().Append(action); err != nil {
+			log.Printf("guardian: could not save fix history: %v", err)
+		}
 		return action, nil
 	}
 	action.Router = gw.Name()
+	if ug, ok := gw.(*audit.UPnPGateway); ok && ug.Location != "" {
+		action.RouterLocation = ug.Location
+	}
 	action.Description = found.Description
 	action.LeaseDuration = found.LeaseDuration
 	action.RemoteHost = found.RemoteHost
@@ -142,12 +164,17 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 		action.Title = "Couldn't close " + subject
 		action.Detail = "The router did not accept the change. You can close it by hand with the steps shown."
 		action.Error = action.Detail
-		_ = m.store().Append(action)
+		if err := m.store().Append(action); err != nil {
+			log.Printf("guardian: could not save fix history: %v", err)
+		}
 		return action, nil
 	}
+	action.Deleted = true
 
 	action = m.verify(ctx, action)
-	_ = m.store().Append(action)
+	if err := m.store().Append(action); err != nil {
+		log.Printf("guardian: could not save fix history: %v", err)
+	}
 	return action, nil
 }
 
@@ -206,7 +233,7 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 	if !ok {
 		return model.Action{}, ErrActionNotFound
 	}
-	if action.Status != model.ActionFixed && action.Status != model.ActionUnverified {
+	if action.Status == model.ActionUndone || (action.Status != model.ActionFixed && action.Status != model.ActionUnverified && !action.Deleted) {
 		return model.Action{}, ErrNotUndoable
 	}
 	var gateways []audit.Gateway
@@ -214,10 +241,20 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 		gateways = m.Gateways(ctx)
 	}
 	var gw audit.Gateway
-	for _, candidate := range gateways {
-		if candidate != nil && candidate.Name() == action.Router {
-			gw = candidate
-			break
+	if action.RouterLocation != "" {
+		for _, candidate := range gateways {
+			if ug, ok := candidate.(*audit.UPnPGateway); ok && ug.Location == action.RouterLocation {
+				gw = candidate
+				break
+			}
+		}
+	}
+	if gw == nil {
+		for _, candidate := range gateways {
+			if candidate != nil && candidate.Name() == action.Router {
+				gw = candidate
+				break
+			}
 		}
 	}
 	if gw == nil {
@@ -237,12 +274,15 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 		return model.Action{}, errors.New("the router did not accept the undo")
 	}
 	action.Status = model.ActionUndone
+	action.Deleted = false
 	action.Verified = false
 	action.Title = "Put back " + action.Subject
 	action.Detail = fmt.Sprintf("Your router shares port %d again.", action.ExternalPort)
 	action.Error = ""
 	action.At = m.now().UTC()
-	_ = m.store().Update(action)
+	if err := m.store().Update(action); err != nil {
+		log.Printf("guardian: could not update fix history: %v", err)
+	}
 	return action, nil
 }
 
@@ -327,6 +367,7 @@ func (s *Simulated) Undo(ctx context.Context, result *model.Result, actionID str
 		return model.Action{}, ErrNotUndoable
 	}
 	action.Status = model.ActionUndone
+	action.Deleted = false
 	action.Verified = false
 	action.Title = "Put back " + action.Subject
 	action.Detail = fmt.Sprintf("Your router shares port %d again.", action.ExternalPort)

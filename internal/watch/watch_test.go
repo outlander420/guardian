@@ -578,3 +578,42 @@ func TestRunOnceSkipsUnknownUPnPAndAllowedExposures(t *testing.T) {
 		t.Errorf("user-allowed exposure must not alert: %+v", w2.Status().Notifications)
 	}
 }
+
+type syncBaselineScanner struct {
+	started chan struct{}
+	release chan struct{}
+	result  model.Result
+}
+
+func (b *syncBaselineScanner) Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error) {
+	close(b.started)
+	<-b.release
+	return b.result, nil
+}
+
+func TestSyncBaselineDuringScanPreventsStaleOverwrite(t *testing.T) {
+	bs := &syncBaselineScanner{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+		result:  exposureResult(),
+	}
+	w := newTestWatcher(bs, nil, nil)
+	done := make(chan error, 1)
+	go func() {
+		done <- w.RunOnce(context.Background(), nil)
+	}()
+	<-bs.started
+	// User manually fixed exp-tcp-554 while the watch scan was in flight.
+	empty := model.Result{}
+	w.SyncBaseline(&empty)
+	close(bs.release)
+	if err := <-done; err != nil {
+		t.Fatalf("run once: %v", err)
+	}
+	w.mu.Lock()
+	_, stillPresent := w.prev["exp-tcp-554"]
+	w.mu.Unlock()
+	if stillPresent {
+		t.Fatal("stale in-flight scan overwrote SyncBaseline")
+	}
+}
