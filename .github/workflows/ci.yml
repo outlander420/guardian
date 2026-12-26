@@ -27,3 +27,16 @@ jobs:
         run: go test -race ./... -count=1
       - name: Probe Worker tests
         run: node --test probe/worker_test.js
+      - name: Verify site probe URL matches repo variable
+        env:
+          GUARDIAN_PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
+        run: |
+          if [ -z "$GUARDIAN_PROBE_URL" ]; then
+            echo "GUARDIAN_PROBE_URL not set; skipping sync check"
+            exit 0
+          fi
+          expected="${GUARDIAN_PROBE_URL%/}/check"
+          grep -Fq "\"${expected}\"" site/check.js || {
+            echo "site/check.js PROBE_URL does not match expected ${expected}" >&2
+            exit 1
+          }

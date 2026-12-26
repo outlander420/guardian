@@ -88,7 +88,7 @@
     );
     top.appendChild(copy);
 
-    const btn = el("button", "btn btn-primary btn-lg qc-btn", "Check my router now");
+    const btn = el("button", "btn btn-primary btn-lg qc-btn", "Check from outside");
     btn.type = "button";
     top.appendChild(btn);
     wrap.appendChild(top);

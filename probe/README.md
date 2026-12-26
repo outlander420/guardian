@@ -60,6 +60,8 @@ cd probe
 npx wrangler deploy
 ```
 
+Prefer deploying with a scoped `CLOUDFLARE_API_TOKEN` limited to **Workers Scripts: Edit** (on only the target account) instead of broad `wrangler login` OAuth scopes.
+
 ## Point the agent at it
 
 ```sh
