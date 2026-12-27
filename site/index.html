@@ -124,7 +124,7 @@
     <section class="section" id="demo" aria-labelledby="demo-heading">
       <div class="section-head">
         <h2 id="demo-heading">See it in 30 seconds</h2>
-        <p>One check finds a problem, one button closes it, and an outside check confirms it. That is the whole idea. The loop below is an illustration of the app's reading screen, not a recording.</p>
+        <p>One check finds a problem, one button closes it, and an outside check confirms it.</p>
       </div>
 
       <div class="demo-wrap">
@@ -189,42 +189,33 @@
             <li style="--i: 2"><span class="step-marker" aria-hidden="true">3</span>Fix it for me</li>
             <li style="--i: 3"><span class="step-marker" aria-hidden="true">4</span>Checked from outside</li>
           </ol>
-          <p class="demo-caption">Animation stops for people who ask their system to reduce motion, and the clear result is shown instead.</p>
         </div>
-
-        <figure class="demo-preview">
-          <img src="assets/demo.svg" width="960" height="600" alt="Illustration of the Guardian results screen: a bright daylight reading card shows one thing open to the internet beside the words One thing is open to the internet, with a Fix it for me button and a checked-from-outside line." loading="lazy">
-          <figcaption>Static preview of the results screen. This is an illustration, not a screenshot. We will replace it with a real screenshot after the first capture.</figcaption>
-        </figure>
       </div>
     </section>
 
     <section class="section" id="what" aria-labelledby="what-heading">
       <div class="section-head">
-        <h2 id="what-heading">What it does, and what it does not do</h2>
-        <p>Plain and honest: here is the whole job, including the limits. If Guardian cannot close something itself, it shows you the exact clicks in your router instead.</p>
+        <h2 id="what-heading">What it does, and what it doesn't</h2>
+        <p>One app window, one clear next step. No terminal, no jargon on the main screen.</p>
       </div>
 
       <div class="split">
         <div class="panel">
           <h3>What Guardian does</h3>
-          <ul class="rule-list green">
-            <li>Finds the devices on your Wi-Fi and the services they run, including local AI tools such as Ollama, Open WebUI, LiteLLM, Jupyter and ComfyUI.</li>
-            <li>Reads your router's list of open doors and checks from outside whether any of them answers.</li>
-            <li>Shows findings in plain words, with a one-button <strong>Fix it for me</strong> where it can safely close something, or step-by-step clicks where it cannot.</li>
-            <li>Checks the fix from the internet, shows before and after, and keeps an <strong>Undo</strong> for every change it makes.</li>
-            <li>Keeps watching on a schedule, closes new openings where it can, and sends a plain message when something changes.</li>
+          <ul class="short-list green">
+            <li>Finds the devices and local AI tools on your Wi-Fi.</li>
+            <li>Shows which router openings answer from the internet.</li>
+            <li>Closes what it safely can, verifies from outside, and keeps Undo.</li>
+            <li>Watches on a schedule and sends a plain message when something changes.</li>
           </ul>
         </div>
 
         <div class="panel">
           <h3>What Guardian does not do</h3>
-          <ul class="rule-list">
-            <li>It is not antivirus. It does not find or remove malware, and it does not clean an already infected computer.</li>
-            <li>It does not capture your traffic, read your files or look at what you browse.</li>
-            <li>It does not scan other people's networks or addresses. You confirm that you own the network or have permission to check it.</li>
-            <li>It does not replace a strong router password or a firewall, and it cannot close every possible opening on every router model.</li>
-            <li>It is not a subscription trap. Keep watching, notifications and the outside check are free and stay free.</li>
+          <ul class="short-list neutral">
+            <li>It is not antivirus and does not remove malware.</li>
+            <li>It does not read files, capture traffic, or watch what you browse.</li>
+            <li>It does not scan other people's networks or fix every router.</li>
           </ul>
         </div>
       </div>
@@ -232,121 +223,112 @@
 
     <section class="section" id="privacy" aria-labelledby="privacy-heading">
       <div class="section-head">
-        <h2 id="privacy-heading">Privacy and safety</h2>
-        <p>Your network stays yours. Guardian runs on your own computer and is built so that there is almost nothing to trust: no account, no tracking and no cloud service holding your data.</p>
+        <h2 id="privacy-heading">Your network stays yours</h2>
+        <p>No account, no tracking, no cloud storage.</p>
       </div>
 
-      <div class="split">
-        <div class="panel">
-          <h3>What leaves your computer</h3>
-          <ul class="rule-list green">
-            <li>Nothing, unless you run the outside check. Then only candidate port numbers and a random one-time code go to a small checking service.</li>
-            <li>The outside check only ever tests the public address the request came from. It cannot be pointed at someone else's address.</li>
-            <li>Device names, local addresses, files and scan results stay on your machine.</li>
-            <li>No account, no email address, no analytics, no ads and no cookies on this page.</li>
-            <li>If you choose to send alerts to your own ntfy topic or webhook, those messages go to the address you entered and nowhere else.</li>
-          </ul>
+      <div class="privacy-map" aria-label="What stays on your computer and what can leave it">
+        <div class="map-side">
+          <p class="map-kicker"><span class="map-pip" aria-hidden="true"></span>Stays on this computer</p>
+          <div class="map-chips">
+            <span>Device names</span>
+            <span>Files</span>
+            <span>Scan results</span>
+            <span>History</span>
+          </div>
+          <p class="map-note">Nothing here leaves your computer.</p>
         </div>
 
-        <div class="panel">
-          <h3>Safety rules built in</h3>
-          <ul class="rule-list green">
-            <li>You confirm you own the network or have permission before the first check.</li>
-            <li>Every automatic fix is logged, limited to risky or approved items, and can be undone.</li>
-            <li>Open source under AGPL-3.0, so anyone can read the code and check these claims.</li>
-            <li>No hidden terminal steps and no jargon on the main screen. Technical details stay behind a disclosure for the curious.</li>
-          </ul>
+        <div class="map-link" aria-hidden="true">
+          <span class="map-link-label">only ports + a random code</span>
+          <span class="map-link-line"></span>
+        </div>
+
+        <div class="map-side">
+          <p class="map-kicker"><span class="map-pip map-pip-out" aria-hidden="true"></span>Outside check</p>
+          <p class="map-strong">Tests your own public address only.</p>
+          <p class="map-note">Sends back open or closed. Never points anywhere else.</p>
         </div>
       </div>
+
+      <ul class="privacy-list">
+        <li>No account, email, analytics or cookies.</li>
+        <li>Every automatic fix is logged and reversible with Undo.</li>
+        <li>Open source under AGPL-3.0, so you can check the code.</li>
+      </ul>
     </section>
 
     <section class="section" id="install" aria-labelledby="install-heading">
       <div class="section-head">
         <h2 id="install-heading">Install on your computer</h2>
-        <p>Download one file, open it, and approve Guardian once. There is no terminal step and no account to create. Pick your computer below.</p>
+        <p>Download one file and open it. No terminal step and no account to create.</p>
       </div>
 
       <div class="install-grid">
         <div class="panel install-panel">
           <h3>Windows <span class="install-meta">amd64 / arm64</span></h3>
-          <p>Download <strong>Guardian-Setup-&lt;version&gt;-windows-amd64.exe</strong> (or arm64) and double-click it.</p>
-          <p>If a blue SmartScreen box appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>. You only need to do this once.</p>
+          <p>Run the installer. If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
         </div>
 
         <div class="panel install-panel">
           <h3>macOS <span class="install-meta">arm64 / amd64</span></h3>
-          <p>Download <strong>Guardian-&lt;version&gt;-macos-arm64.dmg</strong> (or amd64), open it, and drag Guardian to Applications.</p>
-          <p>The first time you open it, approve Guardian once in <strong>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</strong>.</p>
+          <p>Open the DMG and drag Guardian to Applications. First launch: approve it in <strong>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</strong>.</p>
         </div>
 
         <div class="panel install-panel">
           <h3>Linux <span class="install-meta">amd64 / arm64</span></h3>
-          <p>Download the <strong>.deb</strong>, <strong>.rpm</strong> or <strong>.tar.gz</strong> and open it with your software app or package installer.</p>
-          <p>Needs GTK 3 and WebKitGTK 4.1 (Debian/Ubuntu: <code>libgtk-3-0</code>, <code>libwebkit2gtk-4.1-0</code>; Fedora: <code>gtk3</code>, <code>webkit2gtk4.1</code>).</p>
+          <p>Open the <strong>.deb</strong>, <strong>.rpm</strong> or <strong>.tar.gz</strong> with your software installer. Needs GTK 3 and WebKitGTK 4.1.</p>
         </div>
       </div>
 
       <div class="notice" role="note">
         <span class="notice-dot" aria-hidden="true"></span>
         <div>
-          <strong>Guardian is live.</strong> Download the latest installer for your OS from the <a href="https://github.com/outlander420/guardian/releases/latest">GitHub Releases page</a>. All builds are unsigned because this is a zero-budget project, so Windows or macOS will ask you to approve Guardian once. You can check your download against the <strong>SHA256SUMS</strong> file on the Releases page.
+          <strong>Unsigned builds.</strong> Windows and macOS will ask you to approve Guardian once. Download the latest <a href="https://github.com/outlander420/guardian/releases/latest">release</a> and check it against <strong>SHA256SUMS</strong>.
         </div>
       </div>
     </section>
 
     <section class="section" id="guides" aria-labelledby="guides-heading">
       <div class="section-head">
-        <h2 id="guides-heading">Security guides</h2>
-        <p>Plain-English walkthroughs for the most common home network and local AI exposure problems.</p>
+        <h2 id="guides-heading">Guides</h2>
+        <p>Step-by-step walkthroughs for common problems.</p>
       </div>
       <div class="guides-grid">
         <a class="panel guide-card" href="guides/ollama-exposed.html">
-          <h3>Is your Ollama, Open WebUI, ComfyUI, or OpenClaw server exposed?</h3>
-          <p>Check ports 11434, 3000, 8188, and 18789 from outside and lock local AI tools back down to your Wi-Fi.</p>
+          <h3>Ollama / AI servers exposed</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
         <a class="panel guide-card" href="guides/upnp-router-ports.html">
-          <h3>How to find and close hidden UPnP port forwards</h3>
-          <p>Spot automatic router openings created by apps or devices, remove risky rules safely, and verify from outside.</p>
+          <h3>Hidden UPnP router forwards</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
         <a class="panel guide-card" href="guides/ip-camera-rtsp-exposed.html">
-          <h3>How to check if your security camera (RTSP 554) is public</h3>
-          <p>Test whether your home camera stream answers from the internet and close it without breaking local viewing.</p>
+          <h3>Security camera (RTSP) exposed</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
         <a class="panel guide-card" href="guides/check-open-ports-home-wifi.html">
-          <h3>Free way to check open ports on your home Wi-Fi</h3>
-          <p>No terminal or router manual needed: run a quick outside check and scan devices inside your network.</p>
+          <h3>Open ports on home Wi-Fi</h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
       </div>
     </section>
 
     <section class="section" id="free-pro" aria-labelledby="free-pro-heading">
       <div class="section-head">
-        <h2 id="free-pro-heading">Free forever, with Pro later</h2>
-        <p>Guardian is free and open source. If a paid Pro version arrives later, it will add new value on top and will not take away anything that is free today.</p>
+        <h2 id="free-pro-heading">Free forever</h2>
+        <p>The free app is the whole product. If a Pro version comes later, it adds extras and removes nothing.</p>
       </div>
 
       <div class="free-pro">
-        <div class="panel">
+        <div class="panel free-panel">
           <span class="tag">Free forever</span>
-          <h3>Everything you need to get closed and stay closed</h3>
-          <ul class="rule-list green">
-            <li>Full scan, plain-language findings and the outside check.</li>
-            <li>Fix it for me, verified from outside, with Undo and manual re-check.</li>
-            <li><strong>Keep watching</strong> on a schedule, with automatic fixes for new openings.</li>
-            <li>Notifications on your desktop, and optional alerts to your own ntfy topic or webhook.</li>
-            <li>The outside reachability probe.</li>
-          </ul>
+          <p><strong>Scan, Fix it for me, outside check, Keep watching, notifications and Undo.</strong> All included.</p>
         </div>
 
-        <div class="panel">
+        <div class="panel free-panel">
           <span class="tag">Pro later, not built yet</span>
-          <h3>Extra convenience for people who want more</h3>
-          <ul class="rule-list">
-            <li>Multiple networks from one place.</li>
-            <li>Exportable history and reports.</li>
-            <li>Priority fix recipes for more router models.</li>
-            <li>Nothing shipped free is removed or restricted to sell Pro.</li>
-          </ul>
+          <p>Extra convenience for multiple networks, exportable reports and more router recipes.</p>
         </div>
       </div>
     </section>
@@ -364,15 +346,6 @@
     </div>
     <div class="footer-row">
       <div class="footer-links">
-        <span>Guides</span>
-        <a href="guides/ollama-exposed.html">Ollama / AI exposure</a>
-        <a href="guides/upnp-router-ports.html">UPnP router ports</a>
-        <a href="guides/ip-camera-rtsp-exposed.html">Camera RTSP 554</a>
-        <a href="guides/check-open-ports-home-wifi.html">Check home Wi-Fi ports</a>
-      </div>
-    </div>
-    <div class="footer-row">
-      <div class="footer-links">
         <a href="https://github.com/outlander420/guardian">Source code on GitHub</a>
         <a href="https://github.com/outlander420/guardian/releases">Releases and downloads</a>
         <a href="https://github.com/outlander420/guardian/issues">Report an issue</a>
@@ -380,7 +353,7 @@
         <a href="https://github.com/outlander420/guardian/blob/master/LICENSE">AGPL-3.0 license</a>
       </div>
     </div>
-    <p class="footer-note">Guardian is a working name. This page has no tracking and no cookies. The fonts are self-hosted under the SIL Open Font License.</p>
+    <p class="footer-note">Guardian is a working name. No tracking or cookies. Fonts are self-hosted under the SIL Open Font License.</p>
   </footer>
 </div>
 </body>
