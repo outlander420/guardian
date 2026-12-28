@@ -48,8 +48,11 @@ already use.
 - Ready-to-post copy: [`docs/MARKETING.md`](docs/MARKETING.md)
 - Tester recruitment plan: [`docs/TESTER-RECRUITMENT.md`](docs/TESTER-RECRUITMENT.md)
 - Tester queue: <https://github.com/outlander420/guardian/discussions/2>
+- Feedback & ideas: <https://github.com/outlander420/guardian/discussions/3>
+- Release updates: <https://github.com/outlander420/guardian/releases.atom>
 - Landing page: <https://outlander420.github.io/guardian/>
 - X/Twitter journal queue + cron setup: [`social/README.md`](social/README.md)
+- Release checklist: [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md)
 
 The landing page also has one-click **Share on X / Reddit / Telegram /
 LinkedIn** buttons in the footer.
