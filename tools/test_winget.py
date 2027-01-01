@@ -70,7 +70,7 @@ class WinGetGeneratorTests(unittest.TestCase):
 
     def test_yaml_emitter_nested_dicts_in_list_items(self):
         text = gw.to_yaml({"list": [{"a": {"k": "1"}, "b": {"c": "2"}}]})
-        self.assertEqual(text.splitlines(), ["list:", "  - a:", '      k: "1"', "  b:", '      c: "2"'])
+        self.assertEqual(text.splitlines(), ["list:", "  - a:", '      k: "1"', "    b:", '      c: "2"'])
 
     def test_repo_release_and_site_alias_consistency(self):
         repo = Path(__file__).resolve().parent.parent
