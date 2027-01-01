@@ -9,10 +9,11 @@
   Undo, Keep watching and notifications are never paywalled (D-G-009).
   Pro (`g-007`) is `not_started`, awaiting real user tests and owner
   pricing/checkout choice.
-- Latest published GitHub release before `g-005h` tag: `v0.2.0`
-  (`f82e726`, 2026-12-23) — predates Nordic UI and later fixes; `v0.2.1`
-  cut after `g-005h` verification includes Nordic UI, guided close, token
-  fragment auth, verdict/UPnP/Undo hardening and packaging gates.
+- Latest published GitHub release: **`v0.2.1`** (commit `4d1738e`), built from
+  `g-005h` — Nordic UI, guided close, token-fragment auth, verdict/UPnP/Undo
+  hardening and packaging gates. Release run `53155227573` SUCCESS, CI run
+  `53155189507` SUCCESS, Pages run `53154334632` SUCCESS; all 10 installers
+  plus `SHA256SUMS` attached.
 - Live services: Pages site at <https://outlander420.github.io/guardian/>
   (HTTP 200); probe Worker at `https://guardian-probe.yashv.workers.dev`
   (`/health` 200, CORS allowlist, nonce echo verified live; free plan, 0 paid
@@ -689,3 +690,5 @@
   wrangler deploy`) for timeout-retry live behavior; owner `gh auth login`
   (current `gh` token returns 401); real Windows/macOS hardware smoke and
   10 user tests (`g-006` still `in_progress`).
+
+- Release follow-through (2027-01-01): fixed missing VERSION env in new NSIS CI smoke step (commit `4d1738e`); release run `53155227573` PASS and published `v0.2.1` with all 11 assets. Local `~/.local/bin/guardian` updated to `0.2.1`.
