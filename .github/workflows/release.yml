@@ -305,8 +305,11 @@ jobs:
       - name: Smoke install, version and silent uninstall (amd64)
         if: matrix.smoke
         shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          $installer = Resolve-Path "dist\Guardian-Setup-$env:VERSION-windows-amd64.exe"
+          $installer = (Get-ChildItem "dist" -Filter "Guardian-Setup-$env:VERSION-windows-amd64.exe" | Select-Object -First 1).FullName
+          if (-not $installer -or -not (Test-Path $installer)) { throw "installer file not found for version $env:VERSION" }
           $ip = Start-Process -FilePath $installer -ArgumentList "/S" -PassThru
           if (-not $ip.WaitForExit(60000)) { $ip.Kill(); throw "installer timed out" }
           $exe = Join-Path $env:LOCALAPPDATA "Programs\Guardian\guardian.exe"
