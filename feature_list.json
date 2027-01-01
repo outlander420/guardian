@@ -1,6 +1,6 @@
 {
   "project": "guardian",
-  "last_updated": "2027-01-01",
+  "last_updated": "2027-01-02",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -427,6 +427,33 @@
         "2027-01-01 follow-up CI fix: commit 8588750 Pages deploy succeeded (live og:image and download links verified HTTP 200) but CI baseline failed on a post-verifier emitter unit test expected-indent typo (2 spaces vs correct 4 spaces; masked locally by piping ./init.sh into tail without pipefail). Fixed test expectation in tools/test_winget.py; ./init.sh run directly verified exit 0."
       ],
       "notes": "Passing (verifier attempt 1 PASS, 2027-01-01). Also note: GitHub repository's own Social preview image (for github.com repo links) is a separate Settings upload — instructions given to owner."
+    },
+    {
+      "id": "g-006f",
+      "priority": 6.6,
+      "area": "growth",
+      "title": "Real demo video/GIF, per-guide OG banners, permanent download aliases and same-origin latest.json feed",
+      "user_visible_behavior": "README shows a real 15.75s GIF demo of Guardian finding two openings, closing one with Fix it for me, and restoring with Undo. Landing page #demo plays a crisp real MP4 demo (pauses off-screen and respects reduced motion) instead of an abstract CSS animation. Each guide link unfurls with its own topic-specific 1200x630 OG banner. Install buttons download OS installers directly (permanent alias links on Win/Mac plus instant same-origin latest.json resolution for all OS/arch choices) and an on-page badge shows the latest release version.",
+      "status": "passing",
+      "verification": [
+        "./init.sh (exit code checked directly without pipe masking)",
+        "go test -race ./... -count=1",
+        "node --test probe/worker_test.js",
+        "python3 tools/check_site.py",
+        "ajv validation against Microsoft official 1.28.0 JSON schemas",
+        "browser L3: /tmp/opencode/l3-g006f.cjs + scroll-into-view video playback check"
+      ],
+      "evidence": [
+        "2027-01-02: Recorded real app fixture session (Playwright, visible cursor overlay + click pulse) through consent -> scan -> 2 exposures -> Fix Ollama (green banner + Undo, 1 remaining) -> Undo (Put back banner, 2 restored); 189 frames at 12fps over 15.75s. Encoded site/assets/demo.mp4 (H.264 yuv420p 1200x780, 529KB) and site/assets/screenshots/demo.gif (920px wide, ~915KB) + demo-poster.png; contact sheet visually inspected confirming all states. README now shows demo.gif; site #demo replaced stale CSS animation (which contained old 'Nothing can be seen from the internet.' copy) with real video and new step captions. site/site.js pauses video for prefers-reduced-motion and pauses offscreen via IntersectionObserver (play when visible verified paused:false).",
+        "2027-01-02: Created 4 topic-specific 1200x630 OG banners (site/assets/og-ollama.png, og-upnp.png, og-camera.png, og-open-ports.png; template packaging/social/guide-og.html with automated non-overlap bounds assertions) and wired each guide's og:image and twitter:image to its own banner. Contact sheet visually inspected; all fit cleanly with margin. tools/check_site.py now enforces per-page EXPECTED_OG_IMAGES and all 5 PNG dimensions and forbids 'Nothing can be seen from the internet' on site.",
+        "2027-01-02: Uploaded 4 permanent alias copies to live GitHub release v0.2.1 (Guardian-Windows-amd64.exe, Guardian-Windows-arm64.exe, Guardian-macOS-arm64.dmg, Guardian-macOS-amd64.dmg) after curl -4 download and local sha256 match to GitHub API digests (625105dd..., 18431e10..., 1fc175cf..., 4c18bb27...); GitHub asset digests verified byte-identical and /releases/latest/download/<alias> returns 302. Release notes on v0.2.1 updated with permanent links. release.yml also produces aliases on future releases.",
+        "2027-01-02: Added tools/build_latest_json.py (stdlib) + site/latest.json + tests; pages.yml now triggers on release [released] as well as site pushes, has contents:read permission, and regenerates site/latest.json via gh api repos/$REPO/releases/latest on every deploy. download.js prefers same-origin latest.json (resolved Linux download in ~54ms vs ~6.4s GitHub API) and only falls back to api.github.com when local feed unavailable; Win/Mac static hrefs are permanent aliases. site/site.js hydrates #latest-version badge from same-origin latest.json.",
+        "2027-01-02: Bumped gen_winget.py MANIFEST_VERSION and schema URLs to 1.28.0 (derived from MANIFEST_VERSION), regenerated packaging/winget/0.2.1 manifests, verified SCHEMA_VALID against official Microsoft 1.28.0 JSON schemas via ajv. Opened WinGet PR https://github.com/microsoft/winget-pkgs/pull/525039 ('New package: Outlander420.Guardian version 0.2.1') via gh Git Data API on fork outlander420/winget-pkgs; branch blobs verified byte-identical to repo files. PR currently MERGEABLE, labeled Needs-CLA, validation checks skipped pending Microsoft CLA — CLA intentionally left for owner to sign/agree.",
+        "2027-01-02 SignPath investigation (not applied): fetched https://signpath.org/terms — their 'No hacking tools' condition explicitly refuses software that scans for and highlights unprotected network ports / security diagnosis tools. Guardian falls in that clause, so applying would be dishonest/rejected. Reported alternatives (WinGet, SmartScreen reputation over time, VirusTotal links, optional paid Azure Trusted Signing) to owner.",
+        "2027-01-02 verification: ./init.sh direct exit code 0 (23 Python tests, site check OK), go test -race ./... -count=1 all ok, node --test probe/worker_test.js 8/8 pass, node --check clean. Playwright L3 /tmp/opencode/l3-g006f.cjs all PASS (badge v0.2.1 with 0 api.github.com calls on load, video metadata 1200x780 duration 15.75s, Linux download via latest.json in ~54ms with 0 API calls, static Win alias href, 390px no overflow, reduced-motion pause, 4 guide OG banners 1200x630); separate scroll-into-view check confirmed video plays (paused:false).",
+        "2027-01-02 verifier: attempt 1 FAIL (build_latest_json.py None.startswith crash on assets missing browser_download_url + schema URL drift minor). Fixed with None-safe safe_url guard + gh release view format support + regression test and MANIFEST_VERSION-derived schema URL (no drift). Verifier attempt 2 PASS: independently re-ran ./init.sh rc=0, crash-input re-tests, unittest, drift check, and retained prior L3/schema evidence."
+      ],
+      "notes": "Passing (verifier attempt 2 PASS, 2027-01-02). External follow-ups already done on GitHub: v0.2.1 alias assets live and WinGet PR #525039 open awaiting owner CLA. Owner remaining manual tasks: sign/reply CLA on WinGet PR, optional 30s repo Social preview upload of site/assets/og-image.png in repo Settings."
     }
   ]
 }

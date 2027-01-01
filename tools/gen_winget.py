@@ -22,7 +22,7 @@ PACKAGE_ID = "Outlander420.Guardian"
 WEBVIEW2_PACKAGE_ID = "Microsoft.EdgeWebView2Runtime"
 HOMEPAGE = "https://outlander420.github.io/guardian/"
 REPO_URL = "https://github.com/outlander420/guardian"
-MANIFEST_VERSION = "1.10.0"
+MANIFEST_VERSION = "1.28.0"
 SCHEMA_BASE = "https://aka.ms/winget-manifest"
 
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$")
@@ -73,7 +73,7 @@ def to_yaml(value: Any, indent: int = 0) -> str:
 
 
 def yaml_file(doc: dict[str, Any], kind: str) -> str:
-    schema_url = f"{SCHEMA_BASE}.{kind}.1.10.0.schema.json"
+    schema_url = f"{SCHEMA_BASE}.{kind}.{MANIFEST_VERSION}.schema.json"
     return f"# yaml-language-server: $schema={schema_url}\n" + to_yaml(doc) + "\n"
 
 

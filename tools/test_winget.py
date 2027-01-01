@@ -28,7 +28,7 @@ class WinGetGeneratorTests(unittest.TestCase):
         for text in docs.values():
             self.assertIn('PackageIdentifier: "Outlander420.Guardian"\n', text)
             self.assertIn('PackageVersion: "0.2.1"\n', text)
-            self.assertIn('ManifestVersion: "1.10.0"\n', text)
+            self.assertIn('ManifestVersion: "1.28.0"\n', text)
 
         inst = docs[f"{gw.PACKAGE_ID}.installer.yaml"]
         self.assertIn('InstallerType: "nullsoft"', inst)

@@ -18,7 +18,7 @@ installers for Windows, macOS and Linux on
 A free browser-only outside check also runs on the
 [landing page](https://outlander420.github.io/guardian/#quick-check-section).
 
-![Guardian results screen (demo fixture data)](site/assets/screenshots/results.png)
+![Guardian on demo data: find two openings, close one, then Undo](site/assets/screenshots/demo.gif)
 
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)

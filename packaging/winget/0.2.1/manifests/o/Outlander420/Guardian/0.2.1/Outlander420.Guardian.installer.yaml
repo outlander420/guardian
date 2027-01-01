@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: "Outlander420.Guardian"
 PackageVersion: "0.2.1"
 InstallerType: "nullsoft"
@@ -29,4 +29,4 @@ Installers:
     InstallerUrl: "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-Setup-0.2.1-windows-arm64.exe"
     InstallerSha256: "18431E10FFA9E1129099ADE649FFAB45340F8A4E1B3B0BE6454F7F1EF1D36706"
 ManifestType: "installer"
-ManifestVersion: "1.10.0"
+ManifestVersion: "1.28.0"

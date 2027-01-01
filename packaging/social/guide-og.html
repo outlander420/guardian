@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<!-- Template for per-guide 1200x630 OG cards (site/assets/og-*.png).
+     Populated and screenshotted by a local Playwright script. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("../../site/assets/fonts/schibsted-grotesk-var.woff2") format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../../site/assets/fonts/plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body { font-family: "Schibsted Grotesk", sans-serif; background: #F8F9FF; color: #0D1C2E; }
+.card {
+  position: absolute; inset: 26px;
+  background: #FFFFFF; border: 1.5px solid #DCE1EC; border-radius: 24px;
+  padding: 34px 50px 30px;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.top { display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 27px; font-weight: 700; letter-spacing: -0.02em; }
+.badge {
+  font-family: "IBM Plex Mono", monospace; font-size: 15px; color: #0B4F4A;
+  background: #E6F4F1; border: 1px solid #A7D9D2; padding: 6px 12px; border-radius: 999px;
+}
+.kicker {
+  font-family: "IBM Plex Mono", monospace; font-size: 17px; font-weight: 500;
+  color: #00288E; letter-spacing: 0.05em; margin-bottom: 10px;
+}
+h1 { font-size: 52px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; color: #0D1C2E; max-width: 1050px; }
+.sub { margin-top: 14px; font-size: 25px; line-height: 1.32; color: #444653; max-width: 980px; }
+.bottom { display: flex; align-items: center; justify-content: space-between; border-top: 1.5px solid #DCE1EC; padding-top: 20px; }
+.chips { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.chip {
+  font-family: "IBM Plex Mono", monospace; font-size: 15px; font-weight: 500;
+  color: #0D1C2E; background: #EFF4FF; border: 1px solid #DCE1EC; padding: 6px 11px; border-radius: 7px;
+}
+.url { font-family: "IBM Plex Mono", monospace; font-size: 16px; color: #00288E; font-weight: 500; white-space: nowrap; margin-left: 20px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div class="brand">
+        <svg width="38" height="38" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="8" fill="#00288E"/>
+          <path d="M16 6l8 3.2v6.1c0 5-3.4 9.5-8 10.7-4.6-1.2-8-5.7-8-10.7V9.2L16 6z" fill="#FFFFFF"/>
+          <path d="M12.6 16.2l2.3 2.3 4.6-4.8" fill="none" stroke="#00288E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Guardian</span>
+      </div>
+      <span class="badge">Free and open source</span>
+    </div>
+    <div>
+      <div id="kicker" class="kicker">LOCAL AI EXPOSURE CHECK</div>
+      <h1 id="headline">Is your Ollama open to the internet?</h1>
+      <p id="sub" class="sub">Check Ollama and other local AI ports from outside in one click.</p>
+    </div>
+    <div class="bottom" id="bottombar">
+      <div class="chips" id="chips"></div>
+      <span class="url">outlander420.github.io/guardian</span>
+    </div>
+  </div>
+</body>
+</html>

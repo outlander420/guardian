@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 PackageIdentifier: "Outlander420.Guardian"
 PackageVersion: "0.2.1"
 PackageLocale: "en-US"
@@ -27,4 +27,4 @@ Icons:
     IconFileType: "png"
     IconResolution: "256x256"
 ManifestType: "defaultLocale"
-ManifestVersion: "1.10.0"
+ManifestVersion: "1.28.0"

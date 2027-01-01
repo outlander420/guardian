@@ -46,6 +46,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="check.js" defer></script>
 <script src="download.js" defer></script>
+<script src="site.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -131,73 +132,25 @@
 
     <section class="section" id="demo" aria-labelledby="demo-heading">
       <div class="section-head">
-        <h2 id="demo-heading">See it in 30 seconds</h2>
+        <h2 id="demo-heading">See it in 15 seconds</h2>
         <p>One check finds a problem, one button closes it, and an outside check confirms it.</p>
       </div>
 
       <div class="demo-wrap">
-        <div class="demo">
-          <div class="display demo-display" role="img" aria-label="Animated illustration of Guardian: it checks the network, finds one thing open to the internet with a Fix it for me button, then shows nothing can be seen from the internet and it is closed and checked from outside.">
-            <div class="demo-stage" aria-hidden="true">
-              <div class="demo-phase demo-phase-a">
-                <div class="display-top">
-                  <span class="display-label">Checking network</span>
-                  <span class="display-index">03 / 05</span>
-                </div>
-                <div class="demo-phase-body">
-                  <p class="demo-word">Checking what's running on them</p>
-                </div>
-                <div class="demo-progress">
-                  <span class="done"></span>
-                  <span class="done"></span>
-                  <span class="active"></span>
-                  <span></span>
-                  <span></span>
-                </div>
-              </div>
+        <figure class="demo-video-figure">
+          <video id="demo-video" class="demo-video" autoplay muted loop playsinline controls preload="metadata" poster="assets/screenshots/demo-poster.png" aria-label="Guardian on demo data: check network, find two open ports, close one with Fix it for me, then restore it with Undo">
+            <source src="assets/demo.mp4" type="video/mp4">
+            Your browser does not support embedded video. Try the free online check above or download Guardian below.
+          </video>
+          <figcaption>Guardian on sample network data: two openings found, one closed and checked from outside, then put back with Undo.</figcaption>
+        </figure>
 
-              <div class="demo-phase demo-phase-b">
-                <div class="display-top">
-                  <span class="display-label">Network reading</span>
-                  <span class="lamp lamp-screen-orange"></span>
-                </div>
-                <div class="demo-phase-body">
-                  <div class="display-figure tone-problem">1</div>
-                  <div class="display-text">
-                    <p class="display-heading">One thing is open to the internet.</p>
-                    <p class="display-sub">A camera on your Wi-Fi can be reached from outside.</p>
-                  </div>
-                </div>
-                <div class="demo-keys">
-                  <span class="demo-key">Fix it for me</span>
-                </div>
-              </div>
-
-              <div class="demo-phase demo-phase-c">
-                <div class="display-top">
-                  <span class="display-label">Network reading</span>
-                  <span class="lamp lamp-screen-green"></span>
-                </div>
-                <div class="demo-phase-body">
-                  <div class="display-figure tone-clear">0</div>
-                  <div class="display-text">
-                    <p class="display-heading">Nothing can be seen from the internet.</p>
-                    <p class="display-sub">Closed and checked from outside. Keep watching is on.</p>
-                  </div>
-                </div>
-                <p class="demo-result"><span class="lamp lamp-screen-green"></span>Closed. Checked from the internet.</p>
-              </div>
-            </div>
-            <div class="demo-beam" aria-hidden="true"></div>
-          </div>
-
-          <ol class="demo-steps" aria-label="What happens in the demo">
-            <li style="--i: 0"><span class="step-marker" aria-hidden="true">1</span>Check my network</li>
-            <li style="--i: 1"><span class="step-marker" aria-hidden="true">2</span>See what's open</li>
-            <li style="--i: 2"><span class="step-marker" aria-hidden="true">3</span>Fix it for me</li>
-            <li style="--i: 3"><span class="step-marker" aria-hidden="true">4</span>Checked from outside</li>
-          </ol>
-        </div>
+        <ol class="demo-steps" aria-label="What happens in the demo">
+          <li><span class="step-marker" aria-hidden="true">1</span>Check my network</li>
+          <li><span class="step-marker" aria-hidden="true">2</span>Two openings found</li>
+          <li><span class="step-marker" aria-hidden="true">3</span>Fix one and check from outside</li>
+          <li><span class="step-marker" aria-hidden="true">4</span>Undo puts it back</li>
+        </ol>
       </div>
     </section>
 
@@ -278,8 +231,8 @@
           <p>Almost every PC uses <strong>64-bit</strong>. Only choose <strong>ARM64</strong> if you have a Snapdragon / ARM device.</p>
           <p>If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Uses Microsoft's built-in WebView2 (if a dialog asks for it, <a href="https://go.microsoft.com/fwlink/p/?LinkId=2124703" target="_blank" rel="noopener noreferrer">get it free from Microsoft</a>).</p>
           <div class="install-links">
-            <a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest" data-download="windows-amd64">Download 64-bit .exe</a>
-            <a class="btn btn-secondary" href="https://github.com/outlander420/guardian/releases/latest" data-download="windows-arm64">ARM64 .exe</a>
+            <a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest/download/Guardian-Windows-amd64.exe" data-download="windows-amd64">Download 64-bit .exe</a>
+            <a class="btn btn-secondary" href="https://github.com/outlander420/guardian/releases/latest/download/Guardian-Windows-arm64.exe" data-download="windows-arm64">ARM64 .exe</a>
           </div>
         </div>
 
@@ -288,8 +241,8 @@
           <p><strong>Apple silicon</strong> is M1/M2/M3 or newer. <strong>Intel Mac</strong> is older Macs with an Intel chip.</p>
           <p>Open the DMG and drag Guardian to Applications. First launch: approve it in <strong>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</strong>.</p>
           <div class="install-links">
-            <a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest" data-download="macos-arm64">Apple silicon (.dmg)</a>
-            <a class="btn btn-secondary" href="https://github.com/outlander420/guardian/releases/latest" data-download="macos-amd64">Intel Mac (.dmg)</a>
+            <a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest/download/Guardian-macOS-arm64.dmg" data-download="macos-arm64">Apple silicon (.dmg)</a>
+            <a class="btn btn-secondary" href="https://github.com/outlander420/guardian/releases/latest/download/Guardian-macOS-amd64.dmg" data-download="macos-amd64">Intel Mac (.dmg)</a>
           </div>
         </div>
 
@@ -304,6 +257,8 @@
           <p class="install-more">ARM64: <a href="https://github.com/outlander420/guardian/releases/latest" data-download="linux-deb-arm64">.deb</a> · <a href="https://github.com/outlander420/guardian/releases/latest" data-download="linux-rpm-arm64">.rpm</a></p>
         </div>
       </div>
+
+      <p class="install-version"><a id="latest-version" href="https://github.com/outlander420/guardian/releases/latest">Latest release</a></p>
 
       <div class="notice" role="note">
         <span class="notice-dot" aria-hidden="true"></span>

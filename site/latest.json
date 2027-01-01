@@ -1,0 +1,15 @@
+{
+  "tag": "v0.2.1",
+  "version": "0.2.1",
+  "url": "https://github.com/outlander420/guardian/releases/tag/v0.2.1",
+  "downloads": {
+    "windows-amd64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-Windows-amd64.exe",
+    "windows-arm64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-Windows-arm64.exe",
+    "macos-arm64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-macOS-arm64.dmg",
+    "macos-amd64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-macOS-amd64.dmg",
+    "linux-deb-amd64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-0.2.1-linux-amd64.deb",
+    "linux-deb-arm64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-0.2.1-linux-arm64.deb",
+    "linux-rpm-amd64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-0.2.1-linux-amd64.rpm",
+    "linux-rpm-arm64": "https://github.com/outlander420/guardian/releases/download/v0.2.1/Guardian-0.2.1-linux-arm64.rpm"
+  }
+}

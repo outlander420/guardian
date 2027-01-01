@@ -2,7 +2,7 @@
 
 Ready-to-submit manifests for publishing Guardian on WinGet (`winget install Outlander420.Guardian`).
 Publishing on WinGet is free and does not require GitHub stars. Manifests here
-pass Microsoft's official v1.10.0 JSON schemas and use:
+pass Microsoft's official v1.28.0 JSON schemas and use:
 - `InstallerType: nullsoft` with silent `/S` (per-user, no admin prompt).
 - `Scope: user` (matches our per-user NSIS installer).
 - `Microsoft.EdgeWebView2Runtime` package dependency (winget installs WebView2 automatically if missing).

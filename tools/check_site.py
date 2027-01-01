@@ -15,10 +15,19 @@ from urllib.parse import unquote, urlsplit
 
 SITE_DIR = Path(__file__).resolve().parent.parent / "site"
 
-EXPECTED_OG_IMAGE = "https://outlander420.github.io/guardian/assets/og-image.png"
+SITE_BASE = "https://outlander420.github.io/guardian/"
+EXPECTED_OG_IMAGES = {
+    "index.html": SITE_BASE + "assets/og-image.png",
+    "guides/ollama-exposed.html": SITE_BASE + "assets/og-ollama.png",
+    "guides/upnp-router-ports.html": SITE_BASE + "assets/og-upnp.png",
+    "guides/ip-camera-rtsp-exposed.html": SITE_BASE + "assets/og-camera.png",
+    "guides/check-open-ports-home-wifi.html": SITE_BASE + "assets/og-open-ports.png",
+}
+BANNER_PNGS = ["og-image.png", "og-ollama.png", "og-upnp.png", "og-camera.png", "og-open-ports.png"]
 FORBIDDEN_OG_HOST = "opengraph.githubassets.com"
 
 FORBIDDEN_STRINGS = (
+    "Nothing can be seen from the internet",
     "Animation stops",
     "Static preview",
     "illustration, not a screenshot",
@@ -97,9 +106,10 @@ def main() -> int:
                 errors.append(f"{rel}: contains forbidden string {bad!r}")
         if FORBIDDEN_OG_HOST in text:
             errors.append(f"{rel}: still references GitHub repo card ({FORBIDDEN_OG_HOST})")
-        if parser.meta.get("og:image") != EXPECTED_OG_IMAGE:
-            errors.append(f"{rel}: og:image is {parser.meta.get('og:image')!r}, expected {EXPECTED_OG_IMAGE!r}")
-        if parser.meta.get("twitter:card") != "summary_large_image" or parser.meta.get("twitter:image") != EXPECTED_OG_IMAGE:
+        expected_og = EXPECTED_OG_IMAGES.get(str(rel), EXPECTED_OG_IMAGES["index.html"])
+        if parser.meta.get("og:image") != expected_og:
+            errors.append(f"{rel}: og:image is {parser.meta.get('og:image')!r}, expected {expected_og!r}")
+        if parser.meta.get("twitter:card") != "summary_large_image" or parser.meta.get("twitter:image") != expected_og:
             errors.append(f"{rel}: twitter large-image card tags missing or mismatched")
         for href in parser.hrefs:
             parts = urlsplit(href)
@@ -128,17 +138,18 @@ def main() -> int:
             if resolved is not None and not resolved.exists():
                 errors.append(f"{rel}: asset {ref!r} missing ({resolved})")
 
-    og_png = SITE_DIR / "assets" / "og-image.png"
-    if not og_png.is_file():
-        errors.append("missing site/assets/og-image.png")
-    else:
+    for name in BANNER_PNGS:
+        og_png = SITE_DIR / "assets" / name
+        if not og_png.is_file():
+            errors.append(f"missing site/assets/{name}")
+            continue
         raw = og_png.read_bytes()
         if len(raw) < 24 or raw[:8] != b"\x89PNG\r\n\x1a\n":
-            errors.append("site/assets/og-image.png is not a PNG file")
+            errors.append(f"site/assets/{name} is not a PNG file")
         else:
             w, h = struct.unpack(">II", raw[16:24])
             if (w, h) != (1200, 630):
-                errors.append(f"og-image.png dimensions {w}x{h}, expected 1200x630")
+                errors.append(f"{name} dimensions {w}x{h}, expected 1200x630")
 
     manifest_path = SITE_DIR / "manifest.webmanifest"
     if not manifest_path.is_file():
@@ -152,6 +163,18 @@ def main() -> int:
                     errors.append(f"manifest icon missing: {src}")
         except ValueError as exc:
             errors.append(f"manifest.webmanifest invalid JSON: {exc}")
+
+    latest_json = SITE_DIR / "latest.json"
+    if not latest_json.is_file():
+        errors.append("missing site/latest.json")
+    else:
+        try:
+            ldata = json.loads(latest_json.read_text(encoding="utf-8"))
+            for k, u in ldata.get("downloads", {}).items():
+                if not u.startswith("https://github.com/outlander420/guardian/releases/download/"):
+                    errors.append(f"latest.json download {k} has unexpected URL {u!r}")
+        except ValueError as exc:
+            errors.append(f"latest.json invalid JSON: {exc}")
 
     sitemap = SITE_DIR / "sitemap.xml"
     robots = SITE_DIR / "robots.txt"
