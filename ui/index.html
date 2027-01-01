@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="guardian-token" content="{{TOKEN}}">
 <title>Guardian · Home network monitor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300288E'/%3E%3Cpath d='M16 6l8 3.2v6.1c0 5-3.4 9.5-8 10.7-4.6-1.2-8-5.7-8-10.7V9.2L16 6z' fill='%23FFFFFF'/%3E%3Cpath d='M12.6 16.2l2.3 2.3 4.6-4.8' fill='none' stroke='%2300288E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preload" href="/fonts/schibsted-grotesk-var.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,6 +28,8 @@
   </header>
 
   <main id="main">
+    <div id="token-notice" class="notice tone-warning" role="alert" hidden></div>
+    <div id="banner" class="notice" role="status" aria-live="polite" hidden></div>
     <section id="screen-welcome" class="screen" aria-labelledby="welcome-heading">
       <div class="welcome-grid">
         <div class="welcome-copy">
@@ -71,7 +72,7 @@
               </li>
               <li>
                 <span class="pictogram" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9Z"/></svg></span>
-                <div><p class="check-title">What the internet can see</p><p class="check-note">A small checking service on the internet checks from outside. Only port numbers and a random code are sent.</p></div>
+                <div><p class="check-title">What the internet can see</p><p class="check-note">A small checking service on the internet checks from outside. Only port numbers and a random code are sent; it briefly uses your public IP to run the check.</p></div>
               </li>
             </ul>
           </div>
@@ -93,6 +94,14 @@
           </dl>
         </aside>
       </div>
+
+      <section class="panel welcome-history" id="welcome-history" aria-labelledby="welcome-history-heading" hidden>
+        <div class="panel-head">
+          <h2 id="welcome-history-heading" class="panel-title">What I did</h2>
+          <span class="panel-meta" id="welcome-history-count"></span>
+        </div>
+        <div id="welcome-history-list" class="log"></div>
+      </section>
     </section>
 
     <section id="screen-scanning" class="screen" hidden aria-labelledby="scanning-heading">
@@ -114,14 +123,12 @@
           <li data-step="2"><span class="step-marker" aria-hidden="true"><span class="step-num">2</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Finding devices</span></li>
           <li data-step="3"><span class="step-marker" aria-hidden="true"><span class="step-num">3</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking what's running on them</span></li>
           <li data-step="4"><span class="step-marker" aria-hidden="true"><span class="step-num">4</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking for AI servers</span></li>
-          <li data-step="5"><span class="step-marker" aria-hidden="true"><span class="step-num">5</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking what the internet can see</span></li>
+          <li data-step="5"><span class="step-marker" aria-hidden="true"><span class="step-num">5</span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span><span class="step-text">Checking your router and openings</span></li>
         </ol>
       </div>
     </section>
 
     <section id="screen-results" class="screen" hidden aria-labelledby="results-heading">
-      <div id="banner" class="notice" role="status" aria-live="polite" hidden></div>
-
       <section class="result-head" id="status-display" aria-label="Network summary">
         <div class="verdict-main">
           <div class="verdict-meta">
@@ -132,7 +139,7 @@
             </span>
             <span id="results-subline" class="result-sub"></span>
           </div>
-          <h2 id="results-heading" class="verdict-heading" tabindex="-1"></h2>
+          <h1 id="results-heading" class="verdict-heading" tabindex="-1"></h1>
           <p id="results-summary" class="result-summary"></p>
         </div>
         <div class="verdict-side">
@@ -221,6 +228,7 @@
                 </label>
               </div>
             </details>
+            <p id="settings-error" class="fix-error" role="alert" hidden></p>
           </div>
         </section>
 
@@ -251,10 +259,12 @@
         </div>
         <div class="display-main">
           <h2 id="error-heading" class="verdict-heading" tabindex="-1">The check didn't finish</h2>
-          <p class="display-sub">Something stopped Guardian before it could finish. Nothing was changed on your network.</p>
+          <p id="error-detail" class="display-sub">Something stopped Guardian before it could finish this step. Anything you already closed is listed under What I did.</p>
         </div>
         <div class="error-actions">
           <button type="button" id="retry-btn" class="btn btn-primary btn-lg">Try again</button>
+          <button type="button" id="back-to-results-btn" class="btn btn-secondary btn-lg" hidden>Back to results</button>
+          <button type="button" id="reload-btn" class="btn btn-secondary" hidden>Reload page</button>
         </div>
       </div>
     </section>
@@ -262,7 +272,7 @@
 
   <footer class="footer">
     <span class="footer-brand">Guardian</span>
-    <span>Runs on this computer. The outside check sends only port numbers and a random code to a small checking service on the internet. Files and device names stay here.</span>
+    <span>Runs on this computer. The outside check sends port numbers and a random code to a small checking service on the internet, which briefly uses your public IP to run it. Files and device names stay here. Alerts you send to your own web address go to that service.</span>
   </footer>
 </div>
 </body>

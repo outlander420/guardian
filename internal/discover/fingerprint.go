@@ -185,12 +185,13 @@ func detectAdminHTTP(ctx context.Context, p Prober, ip string, port int) (string
 	if containsAnyFold(resp.Body, "open webui", "ollama", "litellm", "jupyter", "comfyui", "openclaw") {
 		return "", model.TechInfo{}, false
 	}
-	if auth := resp.Headers.Get("WWW-Authenticate"); containsAnyFold(auth, "basic") {
+	if auth := resp.Headers.Get("WWW-Authenticate"); (resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden) && containsAnyFold(auth, "basic") {
 		return "Login prompt (Basic auth)", model.TechInfo{Banner: "HTTP " + httpStatus(resp.Status), Path: "/"}, true
 	}
 	title := htmlTitle(resp.Body)
-	haystack := title + " " + resp.Body
-	if containsAnyFold(haystack, adminPageKeywords...) || adminWordRe.MatchString(haystack) {
+	// Match page titles only, not full body copy that may mention "camera",
+	// "router" or "NAS" incidentally (e.g. a blog or dashboard).
+	if containsAnyFold(title, adminPageKeywords...) || adminWordRe.MatchString(title) {
 		tech := model.TechInfo{Banner: "HTTP " + httpStatus(resp.Status), Path: "/"}
 		if title != "" {
 			tech.Extra = map[string]string{"Page title": title}

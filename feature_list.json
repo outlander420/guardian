@@ -1,6 +1,6 @@
 {
   "project": "guardian",
-  "last_updated": "2026-12-21",
+  "last_updated": "2027-01-01",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -372,6 +372,34 @@
       ],
       "evidence": [],
       "notes": "Kept from round-2 idea CleanExit; same outcome-first agent philosophy. Do not start before the network product ships."
+    },
+    {
+      "id": "g-005h",
+      "priority": 5.8,
+      "area": "hardening",
+      "title": "Senior audit hardening across verdicts, UPnP, Fix/Undo, token auth, UI and packaging",
+      "user_visible_behavior": "Outside checks never show green All clear when zero ports were tested, public IP mismatches (VPN/ISP sharing), router list could not be read, or an unverified fix just removed a rule. Fix/Undo act only on the originating router, Undo is reachable on welcome and for deleted-but-failed rows, Keep watching never auto-closes pre-existing rules on restart and never auto-fixes unconfirmed suspected findings. Main cards show plain device names without IP/port clutter. Site install cards explain which file per OS to pick and primary CTA is the free online check.",
+      "status": "passing",
+      "verification": [
+        "./init.sh",
+        "go vet ./... && go vet -tags desktop ./...",
+        "go test -race ./... -count=1",
+        "go test -tags desktop ./... -count=1",
+        "node --test probe/worker_test.js",
+        "python3 tools/check_site.py",
+        "browser L3: /tmp/opencode/l3-browser.cjs (11 checks), /tmp/opencode/l3-history.cjs, /tmp/opencode/l3-welcome-undo.cjs",
+        "packaging L3: makensis amd64+arm64 (0 warnings), Wine /S install, running-process kill on uninstall, clean uninstall, arm64-on-x64 arch abort, nfpm deb+rpm builds"
+      ],
+      "evidence": [
+        "2027-01-01: Fixed audit findings from 4 parallel audits (backend/networking, security-reviewer, UI/UX, packaging). Backend: probe timeout semantics refined (Worker retries timeouts once; client tracks Reasons; never clears on VPN/public-IP mismatch or missing port result); CheckPartial status for empty candidates/unreadable router list/truncation/unverified fix; partial UPnP rows preserved with per-gateway 12s concurrent budgets; unique hashed Exposure.ID including gateway + internal target + remote host and GatewayLocation field; direct exposure suppression by external port; unique canonical UPnP Location dedupe and concurrent FindGateways; NAT-PMP deadline min fix; probe URL normalization accepts base or /check URL. UPnP security: prod blocks loopback, 169.254/16 link-local, non-canonical IPv4 spellings, non-strict XML parsing, SOAP Fault on HTTP 200, ControlURL IP must equal description IP, pinned transport refuses mismatched host, DeleteMapping/AddMapping protocol allowlist + escaping.",
+        "2027-01-01: Fix/Undo/store: Manager mutex; router lookup budgets 15s/20s under 25s handler and 45s server WriteTimeout; Fix targets only exp.GatewayLocation and Undo matches RouterLocation (legacy name fallback only when unique); post-delete router Mappings re-check plus external non-answer verification; Store writes before in-memory swap with atomic 0600 temp files, monotonic Revision for IsAllowed, UndoneAt preserved without overwriting At, corrupt history quarantined to .corrupt-<ts> on same path; Undo refuses wrong router fallback. Watch: baselinePending nil-seed first run seeds baseline without auto-fix/alerts; shouldAutoFix requires ExposureConfirmed; isStale skips onResult/Notify after SyncBaseline; RouterCheckIncomplete carry-forward suppresses false 'No longer open'; delivery failures surfaced in Alerts. Settings AutoFix persisted across restarts/toggles.",
+        "2027-01-01: Server/security: GET / serves static HTML with no token (token in #token= fragment -> sessionStorage -> stripped via replaceState; missing-token notice shown; singleinstance EndpointURL and main.go pass fragment URLs; desktop tray/focus reload with fresh fragment URL; second launch in browser mode opens existing UI URL with token). sameOriginAllowed rejects cross-site/same-site Sec-Fetch-Site and non-loopback/mismatched-port Origin. Probe Client normalizes pasted /check URLs. main.go explicit --probe-url flag precedence over saved setting; openBrowser reaps child; Windows MessageBoxW fatal dialogs; --smoke fails on non-desktop build.",
+        "2027-01-01: UI/site: Undo for action.deleted (and on failure banner with actionId, Simulated.Undo parity); welcome history panel with visible Undo feedback (#banner moved to main); 401 restart guidance + reload/back-to-results buttons; pollScan tolerates 5 transient failures; settings promise queue + dirty field preservation + inline settings error; pollWatch cross-tab sync; focus/tech-summary keys and service details keys; lamp-orange for confirmed open; plain card/device headings without IP/port; direct vs UPnP manual steps separated; honest partial/error/all-clear copy and deduped notes; switch contrast, 44px summary targets, qc-closed marker; guide skip links + id=main; site install CTAs to /releases/latest with exact filenames and WebView2 note, .tar.gz honesty, free online check as primary CTA.",
+        "2027-01-01: Packaging/CI: WebView2 registry pre-check on Windows (webview2_windows.go, cross-compiled for windows amd64/arm64 via x/sys/windows/registry); NSIS /oname=guardian.exe, ARCH guard, WebView2 prompt (skipped in /S), taskkill /IM guardian.exe /F before install and uninstall, OFL files; macOS MACOSX_DEPLOYMENT_TARGET=13.0 + minos CI assertion, Dock reopen handler, DMG/translocation autostart guard; errCh race-free desktop error reporting; deb/rpm libnotify + LICENSE + OFL files, macOS bundle LICENSE/OFL, embedded OFL txt in ui/embed.go; THIRD-PARTY-NOTICES webview/WebView2 corrected + SECURITY.md added; CI -tags desktop job + cross vet + site validator tools/check_site.py; release.yml verify gate (tests, race, Node, GUARDIAN_PROBE_URL non-empty+site match), least-privilege permissions, input version validation, contents:write only on release job, NSIS silent install/uninstall CI smoke; tester-reminders fixed release link and $'...' newlines + secret guard; social-post concurrency, always-save rotated token, pull --rebase; pages paths filter + site check.",
+        "2027-01-01 verification: ./init.sh exit 0 (gofmt/vet clean, Go tests, 14 Python tool/site tests); go vet ./... and -tags desktop exit 0; go test -race ./... -count=1 all packages ok; go test -tags desktop ./... exit 0; node --test probe/worker_test.js 8/8 pass (includes stream cancel and 2-attempt timeout retry); tools/check_site.py OK. Browser L3 in Playwright Chromium: /tmp/opencode/l3-browser.cjs passed 11/11 twice (token-less notice, fragment strip, plain cards, focus/details persistence, Fix/Undo, settings persist, 390px no overflow, real LAN scan + live Worker check, site Quick Check mocked + live Worker CORS/nonce); l3-history.cjs and l3-welcome-undo.cjs PASS. Packaging L3: makensis 3.11 compiled amd64 and arm64 NSIS with 0 warnings; Wine L3 verified silent amd64 install (all files present), uninstall killed a live running guardian.exe process and removed all shipped files, and arm64 installer on x64 aborted with rc=2 (arch guard); nfpm v2.49.2 built both .deb and .rpm with LICENSE and OFL files present.",
+        "2027-01-01 verifier (maker/checker): attempt 1 FAIL (4 blockers: release.yml missing LICENSE copy to dist root breaking nfpm, silent welcome Undo error banner hidden in results, Simulated.Undo rejecting deleted+failed rows, directSteps wrongly dropping DMZ text). Attempt 2 PASS after fixing all 4 and non-blocking notes — verifier independently re-ran ./init.sh, go vet (both tags), race tests, -tags desktop tests, 8 Node tests, and Chromium checks confirming welcome Undo success/failure visible banners and re-built nfpm deb/rpm with LICENSE + OFL files. Open follow-up outside code: deploy updated probe/worker.js with npx wrangler deploy (owner Cloudflare login needed); live Worker already compatible with shipped clients."
+      ],
+      "notes": "Passing (verifier attempt 2 PASS, 2027-01-01). Cross-file audit hardening slice; tagged in v0.2.1."
     }
   ]
 }

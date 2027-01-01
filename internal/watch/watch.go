@@ -50,18 +50,19 @@ type Watcher struct {
 	// state fields and is never held across wg.Wait.
 	lifeMu sync.Mutex
 
-	mu            sync.Mutex
-	running       bool
-	cancel        context.CancelFunc
-	wg            sync.WaitGroup
-	interval      time.Duration
-	autoFix       bool
-	lastChecked   time.Time
-	nextCheck     time.Time
-	checks        int
-	notifications []model.Notification
-	prev          map[string]string // exposure id -> title at the last check
-	baselineGen   uint64
+	mu              sync.Mutex
+	running         bool
+	cancel          context.CancelFunc
+	wg              sync.WaitGroup
+	interval        time.Duration
+	autoFix         bool
+	lastChecked     time.Time
+	nextCheck       time.Time
+	checks          int
+	notifications   []model.Notification
+	prev            map[string]string // exposure id -> title at the last check
+	baselineGen     uint64
+	baselinePending bool // next RunOnce seeds baseline only (no auto-fix/alerts)
 }
 
 // New creates a watcher with sane defaults.
@@ -81,7 +82,10 @@ func New(cfg Config) *Watcher {
 func (w *Watcher) now() time.Time { return w.cfg.Now() }
 
 // Start begins the scheduled loop. seed (usually the result of the last manual
-// scan) sets the baseline so existing findings are not reported as new.
+// scan) sets the baseline so existing findings are not reported as new. When
+// seed is nil (for example auto-resume on app launch), the first check only
+// establishes the baseline and reports results without auto-fixing or alerting
+// on pre-existing openings.
 // An empty interval keeps the configured default. Calling Start while already
 // running restarts the loop with the requested settings.
 func (w *Watcher) Start(parent context.Context, onResult func(model.Result), seed *model.Result, interval time.Duration, autoFix bool) error {
@@ -125,6 +129,7 @@ func (w *Watcher) Start(parent context.Context, onResult func(model.Result), see
 	w.interval = interval
 	w.autoFix = autoFix
 	w.prev = prev
+	w.baselinePending = seed == nil
 	w.nextCheck = w.now().Add(interval)
 	w.mu.Unlock()
 
@@ -186,7 +191,7 @@ func (w *Watcher) SyncBaseline(res *model.Result) {
 // high-risk or recognized risky/AI exposures, never unknown UPnP mappings
 // (such as gaming consoles, VoIP, or media servers).
 func shouldAutoFix(exp model.Exposure) bool {
-	if !exp.Fixable {
+	if !exp.Fixable || exp.Status != model.ExposureConfirmed {
 		return false
 	}
 	if exp.Severity == model.RiskHigh {
@@ -227,6 +232,10 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 	notifier := w.cfg.Notifier
 	autoFix := w.autoFix
 	startGen := w.baselineGen
+	baselineOnly := w.baselinePending
+	if baselineOnly {
+		w.baselinePending = false
+	}
 	prev := make(map[string]string, len(w.prev))
 	for id, title := range w.prev {
 		prev[id] = title
@@ -249,7 +258,9 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 		}
 		w.record(now, []model.Notification{note}, prev, nil, false, startGen)
 		if notifier != nil {
-			_ = notifier.Notify(ctx, note)
+			if nerr := notifier.Notify(ctx, note); nerr != nil && !w.isStale(startGen) {
+				w.noteDeliveryIssue(now)
+			}
 		}
 		return err
 	}
@@ -257,6 +268,20 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 		return ctx.Err()
 	}
 	model.Normalize(&result)
+
+	if baselineOnly {
+		// Fresh app start without a prior manual scan: learn what is already
+		// open first so existing user-approved rules are never auto-deleted.
+		current := make(map[string]string, len(result.Exposures))
+		for _, exp := range result.Exposures {
+			current[exp.ID] = exp.Title
+		}
+		w.record(now, nil, current, &result, true, startGen)
+		if !w.isStale(startGen) && onResult != nil {
+			onResult(result)
+		}
+		return nil
+	}
 
 	// New exposures compared with the previous check.
 	var newOnes []model.Exposure
@@ -305,7 +330,11 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 		if !exp.Fixable {
 			msg += " This one needs a manual step."
 		} else if autoFix && !shouldAutoFix(exp) {
-			msg += " Guardian left it open so it won't interrupt an app you use. Open Guardian to close it if you don't recognise it."
+			if exp.Status != model.ExposureConfirmed {
+				msg += " Guardian left it open because outside reachability is not confirmed yet. Open Guardian to review it."
+			} else {
+				msg += " Guardian left it open so it won't interrupt an app you use. Open Guardian to close it if you don't recognise it."
+			}
 		}
 		notes = append(notes, model.Notification{
 			ID: newID(), At: now, Tone: "danger", Title: "Needs attention: " + subject, Message: msg,
@@ -323,9 +352,15 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 	}
 	for id, title := range prev {
 		if _, still := current[id]; !still {
+			if result.RouterCheckIncomplete && strings.HasPrefix(id, "exp-") && !strings.HasPrefix(id, "exp-direct-") {
+				// Router discovery/listing failed this round: do not announce a
+				// false "no longer open" closure or drop the baseline entry.
+				current[id] = title
+				continue
+			}
 			notes = append(notes, model.Notification{
 				ID: newID(), At: now, Tone: "success", Title: "No longer open",
-				Message: shortName(title) + " is no longer reachable from the internet.",
+				Message: shortName(title) + " is no longer open in the latest check.",
 			})
 		}
 	}
@@ -334,15 +369,46 @@ func (w *Watcher) RunOnce(ctx context.Context, onResult func(model.Result)) erro
 	// ran (user Fix/Undo) during this scan, do not clobber w.prev with stale data.
 	model.Normalize(&result)
 	w.record(now, notes, current, &result, true, startGen)
+	if w.isStale(startGen) {
+		// A manual Fix/Undo updated the baseline while this scan ran: the
+		// scan's result and notifications are stale, do not publish them.
+		return nil
+	}
 	if notifier != nil {
+		failed := 0
 		for _, n := range notes {
-			_ = notifier.Notify(ctx, n)
+			if nerr := notifier.Notify(ctx, n); nerr != nil {
+				failed++
+			}
+		}
+		if failed > 0 {
+			w.noteDeliveryIssue(now)
 		}
 	}
 	if onResult != nil {
 		onResult(result)
 	}
 	return nil
+}
+
+func (w *Watcher) noteDeliveryIssue(now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	item := model.Notification{
+		ID: newID(), At: now, Tone: "warning",
+		Title:   "A message could not be sent",
+		Message: "Guardian could not deliver its alert notification. Check your computer's notification permission or your custom alert address.",
+	}
+	w.notifications = append([]model.Notification{item}, w.notifications...)
+	if w.cfg.MaxNotifications > 0 && len(w.notifications) > w.cfg.MaxNotifications {
+		w.notifications = w.notifications[:w.cfg.MaxNotifications]
+	}
+}
+
+func (w *Watcher) isStale(startGen uint64) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.baselineGen != startGen
 }
 
 // record updates the watcher state after a check.

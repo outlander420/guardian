@@ -55,23 +55,24 @@ type Summary struct {
 
 // Exposure is one thing the internet can (or may) reach on the local network.
 type Exposure struct {
-	ID           string   `json:"id"`
-	Title        string   `json:"title"`
-	Why          string   `json:"why"`
-	Severity     string   `json:"severity"`
-	Status       string   `json:"status"`
-	DeviceName   string   `json:"device_name"`
-	DeviceIP     string   `json:"device_ip"`
-	ServiceName  string   `json:"service_name,omitempty"`
-	PlainService string   `json:"plain_service,omitempty"`
-	InternalPort int      `json:"internal_port"`
-	ExternalPort int      `json:"external_port"`
-	Protocol     string   `json:"protocol"`
-	RemoteHost   string   `json:"remote_host,omitempty"`
-	Evidence     string   `json:"evidence"`
-	Tech         TechInfo `json:"tech"`
-	Fixable      bool     `json:"fixable"`
-	Steps        []string `json:"steps,omitempty"`
+	ID              string   `json:"id"`
+	Title           string   `json:"title"`
+	Why             string   `json:"why"`
+	Severity        string   `json:"severity"`
+	Status          string   `json:"status"`
+	DeviceName      string   `json:"device_name"`
+	DeviceIP        string   `json:"device_ip"`
+	ServiceName     string   `json:"service_name,omitempty"`
+	PlainService    string   `json:"plain_service,omitempty"`
+	InternalPort    int      `json:"internal_port"`
+	ExternalPort    int      `json:"external_port"`
+	Protocol        string   `json:"protocol"`
+	RemoteHost      string   `json:"remote_host,omitempty"`
+	GatewayLocation string   `json:"gateway_location,omitempty"`
+	Evidence        string   `json:"evidence"`
+	Tech            TechInfo `json:"tech"`
+	Fixable         bool     `json:"fixable"`
+	Steps           []string `json:"steps,omitempty"`
 }
 
 // Action is one thing Guardian did to fix (or undo) an exposure.
@@ -96,6 +97,8 @@ type Action struct {
 	Description    string    `json:"description,omitempty"`
 	LeaseDuration  int       `json:"lease_duration,omitempty"`
 	Error          string    `json:"error,omitempty"`
+	Revision       uint64    `json:"revision,omitempty"`
+	UndoneAt       time.Time `json:"undone_at,omitempty"`
 	Exposure       *Exposure `json:"exposure,omitempty"`
 }
 
@@ -107,6 +110,9 @@ type ExternalCheck struct {
 	CheckedAt    string `json:"checked_at,omitempty"`
 	Note         string `json:"note,omitempty"`
 }
+
+// RouterCheckIncomplete records that a router's mapping list or discovery
+// could not be fully read during a check.
 
 // Notification is one plain-language alert from keep-watch mode.
 type Notification struct {
@@ -130,13 +136,14 @@ type WatchStatus struct {
 
 // Result is the complete output of one scan.
 type Result struct {
-	ScannedAt     time.Time     `json:"scanned_at"`
-	DurationMS    int64         `json:"duration_ms"`
-	Network       Network       `json:"network"`
-	Devices       []Device      `json:"devices"`
-	Exposures     []Exposure    `json:"exposures"`
-	ExternalCheck ExternalCheck `json:"external_check"`
-	Summary       Summary       `json:"summary"`
+	ScannedAt             time.Time     `json:"scanned_at"`
+	DurationMS            int64         `json:"duration_ms"`
+	Network               Network       `json:"network"`
+	Devices               []Device      `json:"devices"`
+	Exposures             []Exposure    `json:"exposures"`
+	ExternalCheck         ExternalCheck `json:"external_check"`
+	Summary               Summary       `json:"summary"`
+	RouterCheckIncomplete bool          `json:"router_check_incomplete,omitempty"`
 }
 
 // Progress is one plain-language progress update during a scan.
@@ -178,6 +185,7 @@ const (
 // External check status values.
 const (
 	CheckChecked       = "checked"
+	CheckPartial       = "partial"
 	CheckNotConfigured = "not_configured"
 	CheckError         = "error"
 )

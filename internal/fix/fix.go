@@ -41,6 +41,7 @@ type Manager struct {
 	Store    *Store
 	Now      func() time.Time
 
+	mu   sync.Mutex
 	once sync.Once
 }
 
@@ -64,6 +65,8 @@ func (m *Manager) store() *Store {
 // outside and records the action. Router-side failures are returned as a
 // failed Action (not an error) so the UI can explain them in plain words.
 func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID string) (model.Action, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if result == nil {
 		return model.Action{}, ErrNotFound
 	}
@@ -96,19 +99,27 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 		Exposure:       &exp,
 	}
 
-	// Find the exact mapping that produced this finding. Prefer an exact
-	// RemoteHost match; fall back when exp.RemoteHost is empty (older results
-	// or fixtures that did not record RemoteHost).
+	// Find the exact mapping that produced this finding, restricted to the
+	// originating gateway when its location is known. Bound router discovery
+	// and listing so DeleteMapping and outside verify still have budget.
 	var gw audit.Gateway
 	var found *audit.PortMapping
 	var fallbackGW audit.Gateway
 	var fallbackMapping *audit.PortMapping
 	if m.Gateways != nil {
-		for _, candidate := range m.Gateways(ctx) {
+		lctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		gateways := m.Gateways(lctx)
+		for _, candidate := range gateways {
 			if candidate == nil {
 				continue
 			}
-			mappings, err := candidate.Mappings(ctx)
+			if exp.GatewayLocation != "" {
+				ug, ok := candidate.(*audit.UPnPGateway)
+				if !ok || ug.Location != exp.GatewayLocation {
+					continue
+				}
+			}
+			mappings, err := candidate.Mappings(lctx)
 			if err != nil {
 				continue
 			}
@@ -136,6 +147,7 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 				break
 			}
 		}
+		cancel()
 	}
 	if found == nil && fallbackMapping != nil {
 		gw = fallbackGW
@@ -155,6 +167,7 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 	if ug, ok := gw.(*audit.UPnPGateway); ok && ug.Location != "" {
 		action.RouterLocation = ug.Location
 	}
+	action.InternalClient = found.InternalClient
 	action.Description = found.Description
 	action.LeaseDuration = found.LeaseDuration
 	action.RemoteHost = found.RemoteHost
@@ -171,17 +184,46 @@ func (m *Manager) Fix(ctx context.Context, result *model.Result, exposureID stri
 	}
 	action.Deleted = true
 
-	action = m.verify(ctx, action)
+	// Re-read the router's mapping table to confirm the rule is actually gone;
+	// external non-answer alone cannot distinguish a closed port from a drop.
+	goneOnRouter := false
+	routerConfirmed := false
+	mctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	remaining, rerr := gw.Mappings(mctx)
+	cancel()
+	if rerr == nil {
+		routerConfirmed = true
+		stillListed := false
+		for _, rm := range remaining {
+			if rm.ExternalPort == action.ExternalPort && strings.EqualFold(rm.Protocol, action.Protocol) &&
+				(action.InternalClient == "" || rm.InternalClient == action.InternalClient) &&
+				(action.RemoteHost == "" || rm.RemoteHost == action.RemoteHost) {
+				stillListed = true
+				break
+			}
+		}
+		goneOnRouter = !stillListed
+	}
+
+	action = m.verify(ctx, action, routerConfirmed, goneOnRouter)
 	if err := m.store().Append(action); err != nil {
 		log.Printf("guardian: could not save fix history: %v", err)
+		action.Detail += " (Guardian could not save Undo history on this computer.)"
 	}
 	return action, nil
 }
 
 // verify re-checks the closed port from outside when a probe is configured.
-func (m *Manager) verify(ctx context.Context, action model.Action) model.Action {
+func (m *Manager) verify(ctx context.Context, action model.Action, routerConfirmed, goneOnRouter bool) model.Action {
 	subject := action.Subject
 	port := action.ExternalPort
+	if routerConfirmed && !goneOnRouter {
+		action.Status = model.ActionFailed
+		action.Title = "Router still lists this rule"
+		action.Detail = fmt.Sprintf("Guardian asked the router to remove port %d, but the router still lists it. You can Undo or close it by hand.", port)
+		action.Error = action.Detail
+		return action
+	}
 	if strings.EqualFold(action.Protocol, "udp") {
 		action.Status = model.ActionUnverified
 		action.Title = "Closed " + subject
@@ -211,14 +253,14 @@ func (m *Manager) verify(ctx context.Context, action model.Action) model.Action 
 	switch {
 	case checked && open:
 		action.Status = model.ActionFailed
-		action.Title = "Couldn't close " + subject
-		action.Detail = fmt.Sprintf("The router accepted the change, but port %d still answers from the internet.", port)
+		action.Title = "Closed the router rule, but still open"
+		action.Detail = fmt.Sprintf("The router rule was removed, but port %d still answers from the internet. Another rule or setting may also forward it. You can Undo to put the rule back.", port)
 		action.Error = action.Detail
-	case checked && !open:
+	case checked && !open && (goneOnRouter || (pr.Reasons[port] != "timeout" && pr.Errors[port] != "timeout")):
 		action.Status = model.ActionFixed
 		action.Verified = true
 		action.Title = "Closed " + subject
-		action.Detail = fmt.Sprintf("The router no longer shares port %d. Checked from the internet.", port)
+		action.Detail = fmt.Sprintf("The router no longer shares port %d, and it did not answer from outside.", port)
 	default:
 		action.Status = model.ActionUnverified
 		action.Title = "Closed " + subject
@@ -229,6 +271,8 @@ func (m *Manager) verify(ctx context.Context, action model.Action) model.Action 
 
 // Undo restores the router mapping that Fix removed.
 func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID string) (model.Action, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	action, ok := m.store().Find(actionID)
 	if !ok {
 		return model.Action{}, ErrActionNotFound
@@ -236,9 +280,11 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 	if action.Status == model.ActionUndone || (action.Status != model.ActionFixed && action.Status != model.ActionUnverified && !action.Deleted) {
 		return model.Action{}, ErrNotUndoable
 	}
+	lctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
 	var gateways []audit.Gateway
 	if m.Gateways != nil {
-		gateways = m.Gateways(ctx)
+		gateways = m.Gateways(lctx)
 	}
 	var gw audit.Gateway
 	if action.RouterLocation != "" {
@@ -248,13 +294,18 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 				break
 			}
 		}
-	}
-	if gw == nil {
+	} else {
+		// Legacy entries without a recorded router location: only restore when
+		// a single gateway matches by name (never guess between routers).
+		nameMatches := 0
 		for _, candidate := range gateways {
 			if candidate != nil && candidate.Name() == action.Router {
 				gw = candidate
-				break
+				nameMatches++
 			}
+		}
+		if nameMatches != 1 {
+			gw = nil
 		}
 	}
 	if gw == nil {
@@ -270,7 +321,7 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 		Enabled:        true,
 		LeaseDuration:  action.LeaseDuration,
 	}
-	if err := gw.AddMapping(ctx, mapping); err != nil {
+	if err := gw.AddMapping(lctx, mapping); err != nil {
 		return model.Action{}, errors.New("the router did not accept the undo")
 	}
 	action.Status = model.ActionUndone
@@ -279,9 +330,9 @@ func (m *Manager) Undo(ctx context.Context, result *model.Result, actionID strin
 	action.Title = "Put back " + action.Subject
 	action.Detail = fmt.Sprintf("Your router shares port %d again.", action.ExternalPort)
 	action.Error = ""
-	action.At = m.now().UTC()
+	action.UndoneAt = m.now().UTC()
 	if err := m.store().Update(action); err != nil {
-		log.Printf("guardian: could not update fix history: %v", err)
+		return model.Action{}, errors.New("the router accepted the undo, but Guardian could not update its history")
 	}
 	return action, nil
 }
@@ -363,7 +414,7 @@ func (s *Simulated) Undo(ctx context.Context, result *model.Result, actionID str
 	if !ok {
 		return model.Action{}, ErrActionNotFound
 	}
-	if action.Status != model.ActionFixed && action.Status != model.ActionUnverified {
+	if action.Status == model.ActionUndone || (action.Status != model.ActionFixed && action.Status != model.ActionUnverified && !action.Deleted) {
 		return model.Action{}, ErrNotUndoable
 	}
 	action.Status = model.ActionUndone
@@ -372,7 +423,7 @@ func (s *Simulated) Undo(ctx context.Context, result *model.Result, actionID str
 	action.Title = "Put back " + action.Subject
 	action.Detail = fmt.Sprintf("Your router shares port %d again.", action.ExternalPort)
 	action.Error = ""
-	action.At = s.now().UTC()
+	action.UndoneAt = s.now().UTC()
 	_ = s.store().Update(action)
 	return action, nil
 }

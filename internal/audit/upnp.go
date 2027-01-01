@@ -3,6 +3,7 @@
 package audit
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -132,7 +134,9 @@ func findWANService(d descDevice) (descService, bool) {
 // device description XML document served at location.
 func ParseDeviceDescription(location string, body []byte) (*UPnPGateway, error) {
 	var root descRoot
-	if err := xml.Unmarshal(body, &root); err != nil {
+	dec := xml.NewDecoder(bytes.NewReader(body))
+	dec.Strict = false
+	if err := dec.Decode(&root); err != nil {
 		return nil, fmt.Errorf("parse device description: %w", err)
 	}
 	svc, ok := findWANService(root.Device)
@@ -157,11 +161,16 @@ func ParseDeviceDescription(location string, body []byte) (*UPnPGateway, error) 
 }
 
 // OpenGateway fetches and parses the device description at location.
-// Only plain-http locations that resolve to a private, link-local or loopback
-// IPv4 address are opened, the resolved IP is pinned for subsequent SOAP calls
-// (preventing DNS rebinding), and redirects are refused.
+// Only plain-http locations resolving to a private RFC1918 IPv4 address are
+// opened in production (loopback allowed only for caller-injected test
+// clients); the resolved IP is pinned for subsequent SOAP calls and redirects
+// are refused.
 func OpenGateway(ctx context.Context, location string, client *http.Client) (*UPnPGateway, error) {
-	u, pinnedIP, err := validateAndResolveRouterURL(ctx, location)
+	// Loopback destinations are allowed only when the caller explicitly
+	// injects an HTTP client (unit tests). Guardian's own discovery passes
+	// client == nil and never talks to loopback or link-local addresses.
+	allowLoopback := client != nil
+	u, pinnedIP, err := validateAndResolveRouterURL(ctx, location, allowLoopback)
 	if err != nil {
 		return nil, err
 	}
@@ -200,9 +209,12 @@ func OpenGateway(ctx context.Context, location string, client *http.Client) (*UP
 	}
 	// Validate the resolved ControlURL as well so a malicious LAN device
 	// cannot point SOAP POST requests at an external or metadata host.
-	ctrlURL, ctrlIP, err := validateAndResolveRouterURL(ctx, gw.ControlURL)
+	ctrlURL, ctrlIP, err := validateAndResolveRouterURL(ctx, gw.ControlURL, allowLoopback)
 	if err != nil {
 		return nil, fmt.Errorf("invalid router control address: %w", err)
+	}
+	if pinnedIP == nil || ctrlIP == nil || !ctrlIP.Equal(pinnedIP) {
+		return nil, errors.New("router control address does not match the router address")
 	}
 	if client == nil {
 		hc.Transport = pinnedTransport(ctrlURL.Hostname(), ctrlIP)
@@ -224,19 +236,19 @@ func pinnedTransport(hostname string, ip net.IP) *http.Transport {
 			if strings.EqualFold(host, hostname) && ip != nil {
 				return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 			}
-			return dialer.DialContext(ctx, network, addr)
+			return nil, errors.New("router request left the validated address")
 		},
 	}
 }
 
-// validateLocationURL enforces plain HTTP and a link-local, private or
-// loopback IPv4 destination (literal or resolved) before any router request.
+// validateLocationURL enforces plain HTTP and a private IPv4 destination
+// (literal or resolved) before any SSDP router request.
 func validateLocationURL(ctx context.Context, raw string) (*url.URL, error) {
-	u, _, err := validateAndResolveRouterURL(ctx, raw)
+	u, _, err := validateAndResolveRouterURL(ctx, raw, false)
 	return u, err
 }
 
-func validateAndResolveRouterURL(ctx context.Context, raw string) (*url.URL, net.IP, error) {
+func validateAndResolveRouterURL(ctx context.Context, raw string, allowLoopback bool) (*url.URL, net.IP, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return nil, nil, fmt.Errorf("invalid router address: %w", err)
@@ -252,10 +264,13 @@ func validateAndResolveRouterURL(ctx context.Context, raw string) (*url.URL, net
 		return nil, nil, errors.New("router address is missing a host")
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if !allowedRouterIP(ip) {
-			return nil, nil, errors.New("router address must be a private or link-local IPv4 address")
+		if !allowedRouterIP(ip, allowLoopback) {
+			return nil, nil, errors.New("router address must be a private network IPv4 address")
 		}
 		return u, ip, nil
+	}
+	if looksLikeNonCanonicalIP(host) {
+		return nil, nil, errors.New("router address host must be a plain name or dotted IPv4 address")
 	}
 	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 	if err != nil {
@@ -265,23 +280,38 @@ func validateAndResolveRouterURL(ctx context.Context, raw string) (*url.URL, net
 		return nil, nil, errors.New("router address did not resolve")
 	}
 	for _, addr := range addrs {
-		if !allowedRouterIP(addr.IP) {
-			return nil, nil, errors.New("router address must resolve to a private or link-local IPv4 address")
+		if !allowedRouterIP(addr.IP, allowLoopback) {
+			return nil, nil, errors.New("router address must resolve to a private network IPv4 address")
 		}
 	}
 	return u, addrs[0].IP, nil
 }
 
-var cloudMetadataIP = net.IPv4(169, 254, 169, 254)
-
-func allowedRouterIP(ip net.IP) bool {
-	if v4 := ip.To4(); v4 != nil {
-		if v4.Equal(cloudMetadataIP) {
+// looksLikeNonCanonicalIP rejects integer/hex/octal IPv4 spellings such as
+// 2130706433, 0x7f000001 or 0177.0.0.1 that resolvers turn into loopback.
+func looksLikeNonCanonicalIP(host string) bool {
+	hasDigit := false
+	for _, r := range host {
+		switch {
+		case r >= '0' && r <= '9':
+			hasDigit = true
+		case r == '.' || r == 'x' || r == 'X' || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F'):
+		default:
 			return false
 		}
-		return v4.IsPrivate() || v4.IsLinkLocalUnicast() || v4.IsLoopback()
 	}
-	return ip.Equal(net.IPv6loopback)
+	return hasDigit
+}
+
+func allowedRouterIP(ip net.IP, allowLoopback bool) bool {
+	v4 := ip.To4()
+	if v4 == nil {
+		return false
+	}
+	if allowLoopback && v4.IsLoopback() {
+		return true
+	}
+	return v4.IsPrivate()
 }
 
 func (g *UPnPGateway) soap(ctx context.Context, action, args string) (string, error) {
@@ -307,6 +337,14 @@ func (g *UPnPGateway) soap(ctx context.Context, action, args string) (string, er
 		return "", err
 	}
 	text := string(body)
+	if resp.StatusCode == http.StatusOK && (strings.Contains(text, "<Fault") || strings.Contains(text, ":Fault")) {
+		code := xmlField(text, "errorCode")
+		desc := xmlField(text, "errorDescription")
+		if n, convErr := strconv.Atoi(code); convErr == nil {
+			return "", &UPnPError{Code: n, Description: desc}
+		}
+		return "", fmt.Errorf("router SOAP fault for %s", action)
+	}
 	if resp.StatusCode != http.StatusOK {
 		code := xmlField(text, "errorCode")
 		desc := xmlField(text, "errorDescription")
@@ -364,19 +402,32 @@ func (g *UPnPGateway) ExternalIP(ctx context.Context) (string, error) {
 
 // Mappings lists the router's port-forwarding entries by walking
 // GetGenericPortMappingEntry until the router reports the end of the list.
+// Partial lists are returned together with a non-nil error when the walk
+// stops early for a reason other than a clean end-of-list fault.
 func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 	var out []PortMapping
 	malformed := 0
+	sawEmptyAtZero := false
+	complete := false
 	for index := 0; index < 128; index++ {
 		body, err := g.soap(ctx, "GetGenericPortMappingEntry",
 			fmt.Sprintf("<NewPortMappingIndex>%d</NewPortMappingIndex>", index))
 		if err != nil {
 			var upnpErr *UPnPError
 			if errors.As(err, &upnpErr) && (upnpErr.Code == 713 || upnpErr.Code == 714) {
+				if index == 0 {
+					// Some 1-based routers report 713/714 at index 0; check index 1.
+					sawEmptyAtZero = true
+					continue
+				}
+				complete = true
 				break
 			}
 			if index == 0 {
 				return nil, err
+			}
+			if sawEmptyAtZero {
+				return out, nil
 			}
 			return out, err
 		}
@@ -384,13 +435,15 @@ func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 		intPort, err2 := strconv.Atoi(xmlField(body, "NewInternalPort"))
 		client := xmlField(body, "NewInternalClient")
 		protocol := strings.ToLower(xmlField(body, "NewProtocol"))
-		if err1 != nil || err2 != nil || client == "" || protocol == "" {
+		if err1 != nil || err2 != nil || client == "" || protocol == "" || extPort < 1 || extPort > 65535 || intPort < 1 || intPort > 65535 {
 			malformed++
 			if malformed >= 3 {
-				break
+				return out, errors.New("mapping list had unreadable entries")
 			}
 			continue
 		}
+		malformed = 0
+		sawEmptyAtZero = false
 		enabled := parseUPnPBool(xmlField(body, "NewEnabled"))
 		lease, _ := strconv.Atoi(xmlField(body, "NewLeaseDuration"))
 		out = append(out, PortMapping{
@@ -404,24 +457,48 @@ func (g *UPnPGateway) Mappings(ctx context.Context) ([]PortMapping, error) {
 			LeaseDuration:  lease,
 		})
 	}
-	return out, nil
+	if complete {
+		if malformed > 0 {
+			return out, errors.New("mapping list had unreadable entries")
+		}
+		return out, nil
+	}
+	return out, errors.New("mapping list exceeded the 128-entry limit")
 }
 
 // DeleteMapping removes one port-forwarding entry (used by Fix it for me).
 func (g *UPnPGateway) DeleteMapping(ctx context.Context, protocol string, externalPort int, remoteHost string) error {
+	proto, err := normalizeProto(protocol)
+	if err != nil {
+		return err
+	}
+	if externalPort < 1 || externalPort > 65535 {
+		return errors.New("external port out of range")
+	}
 	args := fmt.Sprintf(
 		"<NewRemoteHost>%s</NewRemoteHost><NewExternalPort>%d</NewExternalPort><NewProtocol>%s</NewProtocol>",
-		html.EscapeString(remoteHost), externalPort, strings.ToUpper(protocol),
+		html.EscapeString(remoteHost), externalPort, proto,
 	)
-	_, err := g.soap(ctx, "DeletePortMapping", args)
+	_, err = g.soap(ctx, "DeletePortMapping", args)
 	return err
+}
+
+func normalizeProto(protocol string) (string, error) {
+	switch strings.ToUpper(strings.TrimSpace(protocol)) {
+	case "TCP":
+		return "TCP", nil
+	case "UDP":
+		return "UDP", nil
+	default:
+		return "", errors.New("unsupported mapping protocol")
+	}
 }
 
 // AddMapping restores a port-forwarding entry (used by Undo).
 func (g *UPnPGateway) AddMapping(ctx context.Context, m PortMapping) error {
-	protocol := strings.ToUpper(m.Protocol)
-	if protocol != "UDP" {
-		protocol = "TCP"
+	protocol, err := normalizeProto(m.Protocol)
+	if err != nil {
+		return err
 	}
 	lease := m.LeaseDuration
 	if lease < 0 {
@@ -436,7 +513,7 @@ func (g *UPnPGateway) AddMapping(ctx context.Context, m PortMapping) error {
 		html.EscapeString(m.RemoteHost), m.ExternalPort, protocol, m.InternalPort,
 		html.EscapeString(m.InternalClient), html.EscapeString(m.Description), lease,
 	)
-	_, err := g.soap(ctx, "AddPortMapping", args)
+	_, err = g.soap(ctx, "AddPortMapping", args)
 	return err
 }
 
@@ -586,7 +663,11 @@ func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) 
 			break
 		}
 		resp, ok := ParseSSDPResponse(string(buf[:n]))
-		if !ok || !isGatewayResponse(resp) || seen[resp.Location] {
+		if !ok || !isGatewayResponse(resp) {
+			continue
+		}
+		key := canonicalLocationKey(resp.Location)
+		if seen[key] {
 			continue
 		}
 		vctx, cancel := context.WithTimeout(ctx, time.Second)
@@ -595,7 +676,7 @@ func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) 
 		if valid != nil {
 			continue
 		}
-		seen[resp.Location] = true
+		seen[key] = true
 		locations = append(locations, resp.Location)
 		if len(locations) >= 8 {
 			break
@@ -606,14 +687,46 @@ func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) 
 
 // FindGateways discovers UPnP gateways and opens their descriptions. It
 // never fails hard: unreachable routers are simply skipped.
+func canonicalLocationKey(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return raw
+	}
+	host := strings.ToLower(u.Hostname())
+	port := u.Port()
+	if port == "" {
+		port = "80"
+	}
+	return "http://" + net.JoinHostPort(host, port) + u.EscapedPath()
+}
+
 func FindGateways(ctx context.Context, timeout time.Duration) []Gateway {
 	locations, _ := DiscoverSSDP(ctx, timeout)
+	if len(locations) == 0 {
+		return nil
+	}
+	slots := make([]*UPnPGateway, len(locations))
+	var wg sync.WaitGroup
+	for i, loc := range locations {
+		wg.Add(1)
+		go func(i int, loc string) {
+			defer wg.Done()
+			octx, cancel := context.WithTimeout(ctx, 4*time.Second)
+			defer cancel()
+			gw, err := OpenGateway(octx, loc, nil)
+			if err == nil {
+				slots[i] = gw
+			}
+		}(i, loc)
+	}
+	wg.Wait()
 	var out []Gateway
-	for _, loc := range locations {
-		gw, err := OpenGateway(ctx, loc, nil)
-		if err != nil {
+	seenCtrl := map[string]bool{}
+	for _, gw := range slots {
+		if gw == nil || seenCtrl[gw.ControlURL] {
 			continue
 		}
+		seenCtrl[gw.ControlURL] = true
 		out = append(out, gw)
 	}
 	return out

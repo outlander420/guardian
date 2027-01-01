@@ -233,3 +233,19 @@ func TestProbeClosedPortFailsFast(t *testing.T) {
 		t.Errorf("closed port probe took too long: %v", time.Since(start))
 	}
 }
+
+func TestAdminPageIgnoresBasicAuthOn200AndBodyOnlyKeywords(t *testing.T) {
+	// HTTP 200 with Basic challenge header (some proxies/apps do this) and a
+	// title about a dashboard is not an admin login page.
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="app"`)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("<html><head><title>Team Dashboard</title></head><body>We monitor our router and camera here</body></html>"))
+	}))
+	defer ts.Close()
+	spec := specByPortAndName(t, 8080, "Device admin page")
+	ip, port := hostPort(t, ts.URL)
+	if _, _, ok := spec.Detect(context.Background(), testProber(), ip, port); ok {
+		t.Fatal("200 page with Basic header and body-only keywords must not be flagged as admin page")
+	}
+}

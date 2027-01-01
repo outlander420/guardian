@@ -214,3 +214,23 @@ func TestPathResolver(t *testing.T) {
 		t.Errorf("default path = %q, want guardian/settings.json under config dir", got)
 	}
 }
+
+func TestAutoFixDefaultsTrueWhenKeyAbsent(t *testing.T) {
+	dir := t.TempDir()
+	p1 := filepath.Join(dir, "legacy.json")
+	if err := os.WriteFile(p1, []byte(`{"watch_interval_seconds": 900}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(p1)
+	if err != nil || !s.AutoFix {
+		t.Fatalf("legacy settings without auto_fix must default AutoFix=true: %+v %v", s, err)
+	}
+	p2 := filepath.Join(dir, "explicit.json")
+	if err := os.WriteFile(p2, []byte(`{"auto_fix": false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Load(p2)
+	if err != nil || s2.AutoFix {
+		t.Fatalf("explicit auto_fix=false must be kept: %+v %v", s2, err)
+	}
+}

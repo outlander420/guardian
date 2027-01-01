@@ -119,3 +119,24 @@ func TestSettingsNotifierSelection(t *testing.T) {
 		t.Fatalf("override webhook hits=%d, want 2", hits)
 	}
 }
+
+func TestSettingsProberFlagPrecedence(t *testing.T) {
+	mgr := settings.NewMemoryManager()
+	_, _ = mgr.Update(func(s *settings.Settings) { s.ProbeURL = "http://saved.local" })
+
+	// Explicit --probe-url flag wins over saved setting.
+	p := &settingsProber{settings: mgr, overrideURL: "http://flag.local", flagOverride: true}
+	if got := p.target(mgr.Get()); got != "http://flag.local" {
+		t.Errorf("flag target = %q, want flag URL", got)
+	}
+
+	// Without explicit flag, saved setting beats compiled/env default.
+	p2 := &settingsProber{settings: mgr, overrideURL: "http://default.local", flagOverride: false}
+	if got := p2.target(mgr.Get()); got != "http://saved.local" {
+		t.Errorf("saved target = %q, want saved URL", got)
+	}
+	_, _ = mgr.Update(func(s *settings.Settings) { s.ProbeURL = "" })
+	if got := p2.target(mgr.Get()); got != "http://default.local" {
+		t.Errorf("fallback target = %q, want default URL", got)
+	}
+}

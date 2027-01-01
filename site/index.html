@@ -25,7 +25,7 @@
   "operatingSystem": "Windows, macOS, Linux",
   "description": "Free, open-source home network monitor that finds devices and router ports exposed to the internet, closes risky UPnP mappings with one click, verifies from outside, and keeps watching.",
   "url": "https://outlander420.github.io/guardian/",
-  "downloadUrl": "https://github.com/outlander420/guardian/releases",
+  "downloadUrl": "https://github.com/outlander420/guardian/releases/latest",
   "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
   "offers": {
     "@type": "Offer",
@@ -60,7 +60,7 @@
       <a href="#privacy">Privacy</a>
       <a href="#install">Install</a>
       <a href="#free-pro">Free and Pro</a>
-      <a class="nav-key" href="https://github.com/outlander420/guardian/releases">Download</a>
+      <a class="nav-key" href="https://github.com/outlander420/guardian/releases/latest">Download</a>
     </nav>
   </header>
 
@@ -71,11 +71,11 @@
         <h1 id="hero-heading">See what the internet can see.</h1>
         <p class="lead">Guardian checks your home Wi-Fi and router, shows you in plain words anything that can be reached from the internet, and helps you close it. Then it checks again from outside.</p>
         <div class="hero-keys">
-          <a class="btn btn-primary btn-lg" href="https://github.com/outlander420/guardian/releases">Get Guardian</a>
-          <a class="btn btn-secondary btn-lg" href="#quick-check-section">Try free online check</a>
+          <a class="btn btn-primary btn-lg" href="#quick-check-section">Try free online check</a>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/outlander420/guardian/releases/latest">Get Guardian</a>
           <a class="btn btn-secondary btn-lg" href="https://github.com/outlander420/guardian/discussions/2">I want to test</a>
         </div>
-        <p class="hero-note">No account, no email, no telemetry. Builds are unsigned for now, so your computer asks you to approve Guardian once.</p>
+        <p class="hero-note">No account, no email, no telemetry. Builds are unsigned for now, so your computer asks you to approve each new release once.</p>
 
         <ul class="fact-list" aria-label="What Guardian checks">
           <li>
@@ -261,30 +261,36 @@
     <section class="section" id="install" aria-labelledby="install-heading">
       <div class="section-head">
         <h2 id="install-heading">Install on your computer</h2>
-        <p>Download one file and open it. No terminal step and no account to create.</p>
+        <p>Download the file for your computer from the latest release and open it. No terminal or account needed.</p>
       </div>
 
       <div class="install-grid">
         <div class="panel install-panel">
-          <h3>Windows <span class="install-meta">amd64 / arm64</span></h3>
-          <p>Run the installer. If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+          <h3>Windows <span class="install-meta">64-bit / ARM64</span></h3>
+          <p>Most PCs use <code>Guardian-Setup-…-windows-amd64.exe</code>. Snapdragon / ARM PCs use <code>…-arm64.exe</code>.</p>
+          <p>If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Uses Microsoft's built-in WebView2 (if a dialog asks for it, <a href="https://go.microsoft.com/fwlink/p/?LinkId=2124703" target="_blank" rel="noopener noreferrer">get it free from Microsoft</a>).</p>
+          <div class="install-links"><a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest">Download for Windows</a></div>
         </div>
 
         <div class="panel install-panel">
-          <h3>macOS <span class="install-meta">arm64 / amd64</span></h3>
+          <h3>macOS <span class="install-meta">macOS 13+</span></h3>
+          <p>Apple silicon (M1/M2/M3/M4): <code>…-macos-arm64.dmg</code>. Intel Mac: <code>…-macos-amd64.dmg</code>.</p>
           <p>Open the DMG and drag Guardian to Applications. First launch: approve it in <strong>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</strong>.</p>
+          <div class="install-links"><a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest">Download for macOS</a></div>
         </div>
 
         <div class="panel install-panel">
-          <h3>Linux <span class="install-meta">amd64 / arm64</span></h3>
-          <p>Open the <strong>.deb</strong>, <strong>.rpm</strong> or <strong>.tar.gz</strong> with your software installer. Needs GTK 3 and WebKitGTK 4.1.</p>
+          <h3>Linux <span class="install-meta">64-bit / ARM64</span></h3>
+          <p>Use <strong>.deb</strong> on Ubuntu/Debian or <strong>.rpm</strong> on Fedora with your software installer. Needs WebKitGTK 4.1 (Ubuntu 24.04+, Debian 12+).</p>
+          <p>The <strong>.tar.gz</strong> is a raw archive for manual use, not a software-installer package.</p>
+          <div class="install-links"><a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest">Download for Linux</a></div>
         </div>
       </div>
 
       <div class="notice" role="note">
         <span class="notice-dot" aria-hidden="true"></span>
         <div>
-          <strong>Unsigned builds.</strong> Windows and macOS will ask you to approve Guardian once. Download the latest <a href="https://github.com/outlander420/guardian/releases/latest">release</a> and check it against <strong>SHA256SUMS</strong>.
+          <strong>Unsigned builds.</strong> Windows and macOS ask you to approve each new unsigned release. On the <a href="https://github.com/outlander420/guardian/releases/latest">latest release page</a> pick the exact file named for your system above; SHA256SUMS lists checksums for verification.
         </div>
       </div>
     </section>
@@ -347,7 +353,7 @@
     <div class="footer-row">
       <div class="footer-links">
         <a href="https://github.com/outlander420/guardian">Source code on GitHub</a>
-        <a href="https://github.com/outlander420/guardian/releases">Releases and downloads</a>
+        <a href="https://github.com/outlander420/guardian/releases/latest">Releases and downloads</a>
         <a href="https://github.com/outlander420/guardian/releases.atom">Release updates (RSS)</a>
         <a href="https://github.com/outlander420/guardian/issues">Report an issue</a>
         <a href="https://github.com/outlander420/guardian/discussions/3">Feedback &amp; ideas</a>

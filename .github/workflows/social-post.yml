@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: social-post
+  cancel-in-progress: false
+
 jobs:
   post:
     runs-on: ubuntu-22.04
@@ -37,7 +41,9 @@ jobs:
         run: python3 social/post.py --post
 
       - name: Save rotated X refresh token
-        if: success() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+        # X invalidates the old refresh token as soon as it rotates, even if
+        # posting the tweet later fails, so always persist a new token.
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
           NEW_TOKEN_FILE: ${{ runner.temp }}/x_new_refresh_token
@@ -63,4 +69,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add social/queue.json
           git commit -m "chore(social): mark journal post sent"
+          git pull --rebase origin master
           git push

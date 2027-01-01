@@ -110,6 +110,9 @@ func (m *Manager) Set(enabled bool) error {
 	case "linux":
 		return m.setLinux(enabled)
 	case "darwin":
+		if enabled && (strings.Contains(m.Binary, "/AppTranslocation/") || strings.HasPrefix(m.Binary, "/Volumes/")) {
+			return errors.New("Move Guardian to the Applications folder first, then turn on Start at login")
+		}
 		return m.setMac(enabled)
 	case "windows":
 		return m.setWindows(enabled)

@@ -210,3 +210,7 @@ no browser profile or login for your accounts here. The safe path is:
 - Phase 0.4: `docs/RELEASE-CHECKLIST.md` added.
 - Still open: real screenshots/short video, 10 user tests, waitlist channel
   choice, Pro pricing/checkout decision, X/Reddit API credentials.
+
+- 2027-01-01 update: real fixture screenshots captured from the Nordic UI and
+  committed at `site/assets/screenshots/results.png` and `welcome.png`, and
+  embedded in `README.md` (no real LAN data — fixture RFC1918/TEST-NET only).

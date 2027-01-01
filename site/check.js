@@ -6,7 +6,7 @@
   "use strict";
 
   const PROBE_URL = "https://guardian-probe.yashv.workers.dev/check";
-  const RELEASE_URL = "https://github.com/outlander420/guardian/releases";
+  const RELEASE_URL = "https://github.com/outlander420/guardian/releases/latest";
 
   const PORT_CATALOG = [
     { port: 21, label: "File sharing (FTP)", risk: "medium" },
@@ -83,7 +83,7 @@
       el(
         "p",
         "qc-sub",
-        "Nothing to install. The probe only ever connects to the public address this browser request comes from, sends no target IP, and stores nothing."
+        "Nothing to install. The probe only ever connects to the public address this browser request comes from, sends no target IP, and keeps no record of the result (your public IP is used only to run the check and limit abuse)."
       )
     );
     top.appendChild(copy);
@@ -175,7 +175,11 @@
     const byPort = new Map();
     for (const item of data.results) {
       if (item && Number.isInteger(item.port)) {
-        byPort.set(item.port, Boolean(item.open));
+        let reason = typeof item.reason === "string" ? item.reason : "";
+        if (!reason) {
+          reason = item.open ? "open" : item.error === "timeout" ? "timeout" : "refused";
+        }
+        byPort.set(item.port, { open: Boolean(item.open), reason });
       }
     }
 
@@ -183,14 +187,15 @@
     const closedPorts = [];
     const unknownPorts = [];
     for (const port of requestedPorts) {
-      if (!byPort.has(port)) unknownPorts.push(port);
-      else if (byPort.get(port) === true) openPorts.push(port);
+      const entry = byPort.get(port);
+      if (!entry) unknownPorts.push(port);
+      else if (entry.open) openPorts.push(port);
       else closedPorts.push(port);
     }
 
     const banner = el(
       "div",
-      "qc-summary " + (openPorts.length > 0 ? "qc-summary-open" : unknownPorts.length > 0 ? "qc-summary-open" : "qc-summary-clear")
+      "qc-summary " + (openPorts.length > 0 || unknownPorts.length > 0 ? "qc-summary-open" : "qc-summary-clear")
     );
     const dot = el("span", "qc-dot", "");
     dot.setAttribute("aria-hidden", "true");
@@ -202,7 +207,7 @@
         el(
           "p",
           "qc-summary-title",
-          "All " + requestedPorts.length + " checked ports look closed from the internet."
+          "None of the " + requestedPorts.length + " checked ports answered from the internet."
         )
       );
       text.appendChild(
@@ -211,7 +216,7 @@
           "qc-summary-sub",
           "Checked your public IP " +
             data.client_ip +
-            ". Note: this only checks TCP from outside — it cannot see devices inside your Wi-Fi or hidden UPnP rules that are currently blocked or behind CGNAT."
+            ". This checks common TCP ports from outside only. Manual router rules, hidden services inside Wi-Fi, and networks behind carrier-grade NAT can still need the desktop app."
         )
       );
     } else if (openPorts.length === 0) {
@@ -220,7 +225,7 @@
           "p",
           "qc-summary-title",
           closedPorts.length +
-            " ports look closed; " +
+            (closedPorts.length === 1 ? " port did not answer; " : " ports did not answer; ") +
             unknownPorts.length +
             (unknownPorts.length === 1 ? " port was" : " ports were") +
             " not checked."

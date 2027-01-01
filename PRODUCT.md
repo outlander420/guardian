@@ -31,8 +31,9 @@ a closed hole, not a dashboard to interpret.
 
 ## Constraints
 
-- Local-first: no telemetry, no account, no paid runtime service. The only
-  network calls are the local LAN scan and the optional outside probe.
+- Local-first: no telemetry, no account, no paid runtime service. Network
+  calls are limited to the local LAN/UPnP check, the requester-IP-only outside
+  probe, and optional alert messages to a user-configured webhook or ntfy URL.
 - Free core: find, fix, verify, undo and manual re-scan are never paywalled.
 - Built with zero cash; Muse (local 30B model) is build-time only and never a
   runtime dependency.
@@ -41,11 +42,9 @@ a closed hole, not a dashboard to interpret.
 
 ## Interface direction
 
-Catalog-pinned by the owner: **Braun Functionalism** from the Interfaces
-collection, executed in Operate mode (see `DESIGN.md`): flat matte pale
-grey-green ground and neutral off-white panels with hairline rules (no
-gradients or shadows),
-Schibsted Grotesk type with IBM Plex Mono readouts, a compact flat graphite
-reading tile with oversized tabular numerals beside an editorial verdict,
-orange as the single action and signal colour, standard web controls, and readout-style motion that respects
-reduced motion.
+Current interface: **Nordic Utility** (single daylight scheme; superseded
+Braun Functionalism in commit `6c0495d` — see `DESIGN.md` and `git log`).
+Soft cool daylight canvas (`#F8F9FF`), pure white hairline cards, cobalt
+primary actions (`#00288E`), warm amber-ochre for exposures and safe teal for
+verified-clear / watching states, Schibsted Grotesk with IBM Plex Mono for
+technical details, native controls and reduced-motion support.

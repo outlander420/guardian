@@ -42,6 +42,9 @@ type Config struct {
 func Run(ctx context.Context, cfg Config) error {
 	runtime.LockOSThread()
 
+	if err := checkWebRuntime(); err != nil {
+		return err
+	}
 	w := webview.New(false)
 	if w == nil {
 		return errors.New("could not open the native window")
@@ -81,7 +84,7 @@ func Run(ctx context.Context, cfg Config) error {
 
 	done := make(chan struct{})
 	start, end := systray.RunWithExternalLoop(func() {
-		setupTray(w, cfg.Autostart, cfg.AutostartCh, done)
+		setupTray(w, cfg.URL, cfg.Autostart, cfg.AutostartCh, done)
 	}, func() {})
 
 	// On macOS AppKit must already be running its event loop before the
@@ -100,7 +103,7 @@ func Run(ctx context.Context, cfg Config) error {
 		start()
 	}
 
-	var runErr error
+	errCh := make(chan error, 1)
 	focusCh := cfg.FocusCh
 	go func() {
 		for {
@@ -109,8 +112,8 @@ func Run(ctx context.Context, cfg Config) error {
 				terminate(w)
 				return
 			case err := <-loadFailed:
-				runErr = err
 				log.Printf("guardian: %v", err)
+				errCh <- err
 				terminate(w)
 				return
 			case _, ok := <-focusCh:
@@ -118,7 +121,10 @@ func Run(ctx context.Context, cfg Config) error {
 					focusCh = nil
 					continue
 				}
-				w.Dispatch(func() { focusWindow(w.Window()) })
+				w.Dispatch(func() {
+					w.Navigate(cfg.URL)
+					focusWindow(w.Window())
+				})
 			case <-done:
 				return
 			}
@@ -129,7 +135,12 @@ func Run(ctx context.Context, cfg Config) error {
 	w.Run()
 	close(done)
 	end()
-	return runErr
+	select {
+	case runErr := <-errCh:
+		return runErr
+	default:
+		return nil
+	}
 }
 
 // terminate asks the UI thread to stop the event loop. On Windows
@@ -139,7 +150,7 @@ func terminate(w webview.WebView) {
 	w.Dispatch(func() { w.Terminate() })
 }
 
-func setupTray(w webview.WebView, auto *autostart.Manager, autostartSync <-chan bool, done <-chan struct{}) {
+func setupTray(w webview.WebView, appURL string, auto *autostart.Manager, autostartSync <-chan bool, done <-chan struct{}) {
 	if runtime.GOOS == "windows" {
 		systray.SetIcon(trayICO)
 	} else if runtime.GOOS == "darwin" {
@@ -171,6 +182,9 @@ func setupTray(w webview.WebView, auto *autostart.Manager, autostartSync <-chan 
 			select {
 			case <-openItem.ClickedCh:
 				w.Dispatch(func() {
+					// Reload with the current session token fragment so reopening
+					// after a restart or stripped URL always works.
+					w.Navigate(appURL)
 					focusWindow(w.Window())
 				})
 			case <-loginCh:

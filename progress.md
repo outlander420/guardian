@@ -2,82 +2,27 @@
 
 ## Current Verified State
 
-- Stage (2026-12-20): g-001..g-004 passing with verifier PASS; interface
-  direction Braun Functionalism in Operate mode per DESIGN.md (D-G-005,
-  tokens/type superseded by D-G-006): UI v5 (Schibsted Grotesk + IBM Plex
-  Mono, flat matte cool grey-green palette, ruled report layout, readout
-  motion) verified PASS (attempt 6); UI v6 split results header
-  (Subframe-assisted) implemented and browser-verified.
-- g-005 native desktop packaging/installers: passing (verifier attempt 2
-  PASS, 2026-12-20) — internal/desktop native shell (GopeedLab/webview_go +
-  fyne.io/systray, tray menu, --smoke), internal/autostart + server
-  /api/desktop + /api/autostart + UI start-at-login row, packaging for Linux
-  (deb/rpm/tar.gz), macOS (.app + dmg), Windows (NSIS per-user), release
-  workflow matrix for Linux/macOS/Windows amd64+arm64. CI runs 50658649574
-  and 50661592059 SUCCESS: all six targets built, smoke passed on Linux
-  amd64/arm64, macOS arm64/amd64, Windows amd64; Windows arm64 PE ARM64
-  build-only; 10 artifacts inspected; ci.yml runs success. Manual-only items
-  documented: real tray rendering/clicks, sign-out/start-at-login cycle, tag
-  release publish path, Windows arm64 GUI smoke, signed installers,
-  fresh-machine checklist in README.
-- g-005a trust/correctness hardening: passing (verifier attempt 1 PASS,
-  2026-12-21) — Host allowlist (403), token-gated GET reads (401), UDP
-  verdicts stay suspected, UPnP LOCATION/redirect/RemoteHost hardening, Undo
-  router refusal, Worker 4KB body cap + 60/min per-IP limit, CI actions
-  pinned by SHA + llvm-mingw checksum + ci.yml read-only permissions;
-  follow-up fixes: Node 20 Worker test step in ci.yml on ubuntu-latest and
-  Fonts section in THIRD-PARTY-NOTICES.md. Evidence in feature_list.json.
-- g-005b docs/consistency sweep + third-party notices: passing (merged
-  2026-12-21) — VISION/PRODUCT/README/SPEC/AGENTS refreshed, D-G-005
-  superseded pointer, THIRD-PARTY-NOTICES.md added and shipped in all three
-  OS packages.
-- g-005c UX polish: passing (merged 2026-12-21) — bulk close key, focus
-  restoration, plain-language sweep, unknown-device disambiguation, all-clear
-  next action, 44px tech summary, contained consent input, flexible progress
-  track, capped logs; browser-verified.
-- g-005d watch/settings + native notifications: passing (verifier attempt 1
-  PASS, 2026-12-21) — internal/settings persistence, /api/settings, UI cadence
-  + desktop notification controls, native notifier for Linux/macOS/Windows,
-  auto-resume on launch. Close-to-tray and single-instance handling remain
-  separate follow-ups.
-- g-005e close-to-tray + single-instance guard: passing (verifier attempt 1
-  PASS, 2026-12-21) — close-to-tray implemented for GTK/Cocoa/Win32, per-user
-  single-instance lock, SPEC-g005e/README updates; D-G-008 records direct
-  x/sys/windows use.
-- g-006a launch kit part 1: passing (merged 2026-12-21) — landing page,
-  honest free/Pro boundary (D-G-009), 10-participant user-test script/notes
-  template, Pages workflow, demo script. Real user tests and first tag release
-  still pending.
-- g-006b first-run clarity and advanced settings cleanup: passing
-  (verifier attempt 1 PASS, 2026-12-23) — welcome onboarding steps added,
-  optional webhook moved behind Advanced.
-- First tagged release and Pages deployment are live: v0.1.0 published with
-  10 installers + SHA256SUMS (release run 50671853227 SUCCESS), landing page
-  at https://outlander420.github.io/guardian/ (Pages run 50672241421 SUCCESS).
-  Site/README updated to the real release. g-006 is now in_progress with user
-  tests remaining.
-- g-005f guided close for direct exposures: passing (verifier attempt 1
-  PASS, 2026-12-22) — service-aware guided steps, Open router settings and
-  I closed it check again keys for non-UPnP exposures.
-- g-005g router-agnostic guided close: passing (verifier attempt 1 PASS,
-  2026-12-23) — brand-specific wording/detection removed; generic
-  service-aware steps only.
-- Current blocker: none.
-- Baseline (2026-12-23): `./init.sh` exits 0 — gofmt clean, go vet clean,
-  132 Go tests pass (cmd 2, discover 23, server 24, audit 31, probe 3, fix
-  12, watch 15, notify 8, autostart 4, settings 5, singleinstance 6), 7 python
-  tool tests pass;
-  `go test -race ./... -count=1` clean separately and in `.github/workflows/ci.yml`.
-  Go 1.27.5 at `~/.local/go1.27.5` (symlinked in `~/.local/bin`).
-- GitHub: https://github.com/outlander420/guardian (public, AGPL-3.0,
-  master pushed).
-- Build-time model: Muse is offline since 2026-12-20 (temporary, build-time
-  only, never a runtime dependency); no current frontend work uses it.
-  Client retained at `tools/muse.py` for build-time use when available.
-- Decisions: D-G-001..D-G-009; specs docs/SPEC-g001..g005f.md plus SPEC-g006a
-  launch-kit docs.
-- Next: v0.1.2 release carrying router-agnostic guided close, then g-006b
-  real user tests.
+- Interface: **Nordic Utility** (superseded Braun Functionalism in `6c0495d`).
+  App + site rebuilt in `6c0495d`; `PRODUCT.md`, `DESIGN.md`, `README.md`
+  and `AGENTS.md` interface references updated in `g-005h`.
+- Free forever boundary: scan, plain results, Fix it for me, outside check,
+  Undo, Keep watching and notifications are never paywalled (D-G-009).
+  Pro (`g-007`) is `not_started`, awaiting real user tests and owner
+  pricing/checkout choice.
+- Latest published GitHub release before `g-005h` tag: `v0.2.0`
+  (`f82e726`, 2026-12-23) — predates Nordic UI and later fixes; `v0.2.1`
+  cut after `g-005h` verification includes Nordic UI, guided close, token
+  fragment auth, verdict/UPnP/Undo hardening and packaging gates.
+- Live services: Pages site at <https://outlander420.github.io/guardian/>
+  (HTTP 200); probe Worker at `https://guardian-probe.yashv.workers.dev`
+  (`/health` 200, CORS allowlist, nonce echo verified live; free plan, 0 paid
+  subscriptions). Worker retry-on-timeout + reason codes added in `g-005h`
+  source still need `npx wrangler deploy` to take effect live; clients are
+  backwards-compatible with the deployed Worker.
+- Owner environment note: `gh` CLI OAuth token expired (HTTP 401); `git push`
+  over SSH works and unauthenticated GitHub REST reads work for run/release
+  status. X daily cron runs in dry-run/no-ready mode until X API secrets are
+  set. Reddit/X browser auto-posting intentionally not automated.
 
 ## Session Log
 
@@ -715,3 +660,32 @@
   ("No ready posts ... Mark one as ready: true first."). Next: owner creates
   X developer app, runs social/x_auth.py, adds X_CLIENT_ID/X_CLIENT_SECRET/
   X_REFRESH_TOKEN secrets; mark a draft ready to post.
+
+### Session 037 — 2027-01-01 — senior audit hardening (`g-005h`) and v0.2.1 release prep
+
+- Ran 4 parallel audits (backend/networking, security-reviewer, UI/UX + site
+  Quick Check, desktop packaging/CI) plus independent product/policy checks.
+  Fixed confirmed bugs across probe verdicts, VPN mismatch/empty-port false
+  all-clear, UPnP SSRF (loopback/link-local/non-canonical, ControlURL binding),
+  gateway-bound Fix/Undo, atomic Store + quarantine, watch baseline/lifecycle
+  safety, token-in-fragment auth + origin checks, settings queue/UI races,
+  welcome Undo history, direct vs UPnP steps, Windows WebView2 crash pre-check,
+  NSIS process-kill/arch/WebView2 guards, macOS 13.0 deployment target & Dock
+  reopen, bundled licenses/notices, CI `-tags desktop` and release gates,
+  and stale reminder/social workflow bugs.
+- Added `SECURITY.md`, `tools/check_site.py` + `test_site.py`, real Nordic
+  fixture screenshots in `site/assets/screenshots/` (linked in README), and
+  refreshed `PRODUCT.md`/`DESIGN.md`/`README.md`/`AGENTS.md` interface state
+  from stale Braun text to Nordic Utility.
+- Verification: `./init.sh` exit 0, `go vet` (normal and `-tags desktop`),
+  `go test -race ./... -count=1` all ok, `go test -tags desktop ./...` ok,
+  8/8 Node Worker tests, Playwright L3 (11/11 twice + welcome history/undo
+  scripts), makensis amd64/arm64 0 warnings, Wine silent install/uninstall
+  with running-process kill and arch guard, nfpm deb+rpm builds with LICENSE
+  and OFL files.
+- Independent verifier: attempt 1 FAIL (4 concrete blockers) -> all fixed;
+  attempt 2 **PASS** (2027-01-01). Feature entry `g-005h` = `passing`.
+- Known remaining manual items: deploy updated Worker (`cd probe && npx
+  wrangler deploy`) for timeout-retry live behavior; owner `gh auth login`
+  (current `gh` token returns 401); real Windows/macOS hardware smoke and
+  10 user tests (`g-006` still `in_progress`).

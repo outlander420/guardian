@@ -13,7 +13,10 @@ words what can be reached from the internet, and helps you close it.
 Pick one place at a time. Do not paste the same thing everywhere on the same
 day.
 
-- r/selfhosted or r/LocalLLaMA
+- r/selfhosted **weekly New Project Megathread** (standalone new-project
+  posts under 3 months old are redirected there; use the subreddit's
+  Project Name / Repo / Description / Deployment / AI Involvement template)
+  or r/LocalLLaMA
 - Hacker News (one Show HN post)
 - friends and family who use their own Wi-Fi
 - a small self-hosted or local-AI chat you are already in
@@ -69,7 +72,7 @@ who do not spend their day in a terminal.
 
 Code: <https://github.com/outlander420/guardian>
 Landing page: <https://outlander420.github.io/guardian/>
-Download: <https://github.com/outlander420/guardian/releases/tag/v0.2.0>
+Download: <https://github.com/outlander420/guardian/releases/latest>
 
 ### X / Twitter
 
@@ -87,7 +90,7 @@ These are written as journal notes, not ads.
 
 > I am looking for 10 people to try it and tell me where it breaks or confuses
 > them. Windows, macOS and Linux builds are here:
-> <https://github.com/outlander420/guardian/releases/tag/v0.2.0>
+> <https://github.com/outlander420/guardian/releases/latest>
 
 ### Message to a friend
 
@@ -95,7 +98,7 @@ These are written as journal notes, not ads.
 > home Wi-Fi is exposing anything to the internet. Can you install it, press
 > the button once, and tell me if anything is confusing? It takes like five
 > minutes. Here is the download:
-> <https://github.com/outlander420/guardian/releases/tag/v0.2.0>
+> <https://github.com/outlander420/guardian/releases/latest>
 
 ## Things not to say
 

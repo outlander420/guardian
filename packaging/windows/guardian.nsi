@@ -15,6 +15,9 @@ Unicode true
 !ifndef ICON_FILE
   !define ICON_FILE "internal\desktop\assets\icon.ico"
 !endif
+!ifndef ARCH
+  !define ARCH "amd64"
+!endif
 
 Name "Guardian"
 Caption "Guardian ${VERSION}"
@@ -25,6 +28,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID zlib
 
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
 !define MUI_ICON "${ICON_FILE}"
 !define MUI_UNICON "${ICON_FILE}"
 !define MUI_ABORTWARNING
@@ -42,10 +46,62 @@ SetCompressor /SOLID zlib
 
 !insertmacro MUI_LANGUAGE "English"
 
+!define WEBVIEW2_GUID "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+!define WEBVIEW2_URL "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+
+Function .onInit
+  ; Block installing an arm64 build on an x64 Windows PC (and vice versa).
+  ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "PROCESSOR_ARCHITECTURE"
+  ${If} "${ARCH}" == "arm64"
+    ${If} $0 != "ARM64"
+      IfSilent archAbortSilent
+      MessageBox MB_OK|MB_ICONEXCLAMATION "This installer is for ARM64 Windows devices, but this PC uses $0. Please download the amd64 installer instead."
+      archAbortSilent:
+      Abort
+    ${EndIf}
+  ${Else}
+    ${If} $0 == "ARM64"
+      IfSilent archAbortSilentX64
+      MessageBox MB_OK|MB_ICONEXCLAMATION "This installer is for 64-bit Intel/AMD Windows PCs, but this device uses ARM64. Please download the arm64 installer instead."
+      archAbortSilentX64:
+      Abort
+    ${EndIf}
+  ${EndIf}
+
+  ; Warn (never block) when WebView2 Runtime is missing. Guardian also checks
+  ; on startup and shows a plain-language dialog instead of crashing.
+  ReadRegStr $1 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\${WEBVIEW2_GUID}" "pv"
+  ${If} $1 == ""
+  ${OrIf} $1 == "0.0.0.0"
+    ReadRegStr $1 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2_GUID}" "pv"
+  ${EndIf}
+  ${If} $1 == ""
+  ${OrIf} $1 == "0.0.0.0"
+    ReadRegStr $1 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2_GUID}" "pv"
+  ${EndIf}
+  ${If} $1 != ""
+  ${AndIf} $1 != "0.0.0.0"
+    Return
+  ${EndIf}
+  IfSilent webviewDone
+  MessageBox MB_YESNO|MB_ICONINFORMATION "Guardian needs Microsoft's free WebView2 Runtime (built into most Windows 10/11 PCs), which was not found here. Guardian will install anyway, but needs WebView2 to open.$\r$\n$\r$\nOpen Microsoft's WebView2 download page in your browser now?" IDYES openWebView IDNO webviewDone
+  openWebView:
+    ExecShell "open" "${WEBVIEW2_URL}"
+  webviewDone:
+FunctionEnd
+
+Function KillRunningGuardian
+  nsExec::Exec 'taskkill.exe /IM guardian.exe /F'
+  Sleep 1000
+FunctionEnd
+
 Section "Guardian" SecGuardian
+  Call KillRunningGuardian
   SetOutPath "$INSTDIR"
-  File "${SOURCE_EXE}"
+  File "/oname=guardian.exe" "${SOURCE_EXE}"
   File "${ROOT}\LICENSE"
+  File "${ROOT}\ui\fonts\OFL-SchibstedGrotesk.txt"
+  File "${ROOT}\ui\fonts\OFL-IBMPlexMono.txt"
   File "${ROOT}\README.md"
   File "${ROOT}\THIRD-PARTY-NOTICES.md"
   File "/oname=guardian.ico" "${ICON_FILE}"
@@ -68,11 +124,14 @@ Section "Guardian" SecGuardian
 SectionEnd
 
 Section "Uninstall"
+  Call un.KillRunningGuardian
   Delete "$INSTDIR\guardian.exe"
   Delete "$INSTDIR\guardian.ico"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
+  Delete "$INSTDIR\OFL-SchibstedGrotesk.txt"
+  Delete "$INSTDIR\OFL-IBMPlexMono.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
@@ -85,3 +144,8 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Guardian"
   DeleteRegKey HKCU "Software\Guardian"
 SectionEnd
+
+Function un.KillRunningGuardian
+  nsExec::Exec 'taskkill.exe /IM guardian.exe /F'
+  Sleep 1000
+FunctionEnd

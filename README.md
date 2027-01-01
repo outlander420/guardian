@@ -4,21 +4,25 @@ An autonomous security agent for your home and small-office network: it finds
 what is exposed to the internet, fixes it, verifies the fix from outside, and
 keeps watching.
 
-**Status:** g-001..g-005 passing — Braun Functionalism interface (split
-readout results header, Schibsted Grotesk + IBM Plex Mono), exposure verdicts
-(UPnP IGD router mappings + requester-IP-only probe), **Fix it for me**
-(one-click close, outside re-check, Undo, guided steps), **Keep watching**
-(scheduled re-checks, automatic fixes for new openings, in-app alerts,
-optional ntfy / webhook push, persistent history), **guided close for direct
-exposures** (service-aware, router-agnostic steps, router settings shortcut
-and card re-check), and native desktop builds
-with tray icon, start-at-login and installers for Windows, macOS and Linux
-(desktop builds and installers are published from GitHub Releases; the latest
-is `v0.2.0`).
+**Status:** g-001..g-005 and audit-hardening slice g-005h implemented —
+Nordic Utility interface (Schibsted Grotesk + IBM Plex Mono, daylight cards,
+cobalt actions), exposure verdicts (UPnP IGD router mappings +
+requester-IP-only outside probe, with partial/mismatch status that never
+claims a blanket all-clear), **Fix it for me** (close on the originating
+router only, router-table + outside re-check, Undo, router-agnostic steps),
+**Keep watching** (scheduled re-checks, baseline-safe first pass, confirmed-only
+auto-fix, in-app alerts, optional webhook/desktop notifications, persistent
+Undo history), and native desktop builds with tray icon, start-at-login and
+installers for Windows, macOS and Linux on
+[GitHub Releases](https://github.com/outlander420/guardian/releases/latest).
+A free browser-only outside check also runs on the
+[landing page](https://outlander420.github.io/guardian/#quick-check-section).
+
+![Guardian results screen (demo fixture data)](site/assets/screenshots/results.png)
 
 - Product truth: [`PRODUCT.md`](PRODUCT.md)
 - Product brief: [`docs/VISION.md`](docs/VISION.md)
-- Interface direction: [`DESIGN.md`](DESIGN.md) (Braun Functionalism)
+- Interface direction: [`DESIGN.md`](DESIGN.md) (Nordic Utility)
 - Release notes: [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md)
 - Landing page: [`site/index.html`](site/index.html) (plain static HTML/CSS, deployed to GitHub Pages by `.github/workflows/pages.yml` on push to master; live at <https://outlander420.github.io/guardian/>)
 - 30-second demo script: [`docs/DEMO.md`](docs/DEMO.md); preview illustration [`site/assets/demo.svg`](site/assets/demo.svg)
@@ -86,7 +90,9 @@ something changes, and an optional webhook URL (`--notify-url` or
 too, so Guardian resumes watching on the next launch.
 
 The app is local-only: the UI and API are bound to `127.0.0.1` and the API
-requires a per-session token embedded in the page. If a probe URL is
+requires a per-session token. The token is passed in the startup URL
+fragment (`#token=...`, which browsers never send over HTTP), stripped from
+the address bar immediately and kept in that tab's `sessionStorage`. If a probe URL is
 configured, the agent sends only the candidate port numbers and a random nonce
 to that probe service; files, device names and local addresses stay on the
 machine. The probe only ever checks the requester's own public address.
@@ -108,28 +114,33 @@ checklist below because headless CI only checks that the UI loads.
 
 The packaging pipeline in `.github/workflows/release.yml` builds and
 CI-verifies packages for all six targets: Windows amd64/arm64, macOS
-amd64/arm64 and Linux amd64/arm64. The latest tagged release is
-**[v0.2.0](https://github.com/outlander420/guardian/releases/tag/v0.2.0)**
-(see [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) for what changed;
-[v0.1.1](https://github.com/outlander420/guardian/releases/tag/v0.1.1) and [v0.1.0](https://github.com/outlander420/guardian/releases/tag/v0.1.0) were the
-first tagged build). Each release contains:
+amd64/arm64 and Linux amd64/arm64. Download the newest tagged build from
+**[Latest release](https://github.com/outlander420/guardian/releases/latest)**
+(see [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) for release history). Each release contains:
 
 - **Windows**: `Guardian-Setup-<version>-windows-amd64.exe` (or `arm64`)
 - **macOS**: `Guardian-<version>-macos-arm64.dmg` (or `amd64`)
 - **Linux**: `Guardian-<version>-linux-amd64.deb` / `.rpm` / `.tar.gz` (or
-  `arm64`); needs GTK 3 and WebKitGTK 4.1 (`libgtk-3-0`,
-  `libwebkit2gtk-4.1-0` on Debian/Ubuntu; `gtk3`, `webkit2gtk4.1` on Fedora).
+  `arm64`); `.deb`/`.rpm` need GTK 3 and WebKitGTK 4.1 (`libgtk-3-0`,
+  `libwebkit2gtk-4.1-0` and `libnotify-bin` on Ubuntu 24.04+ / Debian 12+;
+  `gtk3`, `webkit2gtk4.1`, `libnotify` on Fedora). The `.tar.gz` is a raw
+  binary archive for manual use. Use the tray in environments with
+  StatusNotifierItem/AppIndicator support.
+- Windows installers need Microsoft's free WebView2 Runtime (preinstalled on
+  most Windows 10/11 PCs; Guardian checks for it and links the official
+  Microsoft download if missing). macOS DMGs require macOS 13+.
 
 The builds are unsigned because the project has zero budget. On macOS,
-approve Guardian once in **System Settings > Privacy & Security > Open
+approve Guardian in **System Settings > Privacy & Security > Open
 Anyway**. On Windows, if SmartScreen appears choose **More info > Run
-anyway**. Verify downloads against `SHA256SUMS` in the release/artifact.
+anyway**. Approval applies per downloaded unsigned release, so a new release
+may ask again. Verify downloads against `SHA256SUMS` in the release/artifact.
 
-If you enabled **Start Guardian when I sign in**, the per-user login entry is
-removed by the Windows uninstaller; on Linux remove
-`~/.config/autostart/guardian.desktop` and on macOS remove
-`~/Library/LaunchAgents/com.guardian.desktop.plist` (or turn the option off
-before uninstalling).
+To avoid leaving a login entry behind on Linux or macOS, open Guardian and
+turn off **Start Guardian when I log in** before uninstalling (the Windows
+uninstaller removes its own login entry automatically). On macOS move
+`Guardian.app` into `/Applications` before enabling start at login; Guardian
+refuses to register ephemeral DMG/translocation paths.
 
 Build the desktop binary locally (needs a C compiler plus GTK 3/WebKitGTK 4.1
 on Linux, or Xcode command line tools on macOS, or MinGW gcc on Windows):

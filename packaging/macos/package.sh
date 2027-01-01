@@ -16,6 +16,8 @@ cp "$DIST/guardian" "$APP/Contents/MacOS/guardian"
 chmod 0755 "$APP/Contents/MacOS/guardian"
 cp internal/desktop/assets/icon.icns "$APP/Contents/Resources/icon.icns"
 cp THIRD-PARTY-NOTICES.md "$APP/Contents/Resources/THIRD-PARTY-NOTICES.md"
+cp LICENSE "$APP/Contents/Resources/LICENSE"
+cp ui/fonts/OFL-SchibstedGrotesk.txt ui/fonts/OFL-IBMPlexMono.txt "$APP/Contents/Resources/"
 sed "s/__VERSION__/${VERSION}/g" packaging/macos/Info.plist.tmpl > "$APP/Contents/Info.plist"
 
 # Ad-hoc signing is free and satisfies local Gatekeeper checks; users still

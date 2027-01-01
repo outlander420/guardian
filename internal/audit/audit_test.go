@@ -280,8 +280,14 @@ func TestAuditProbeErrorAndMismatchNote(t *testing.T) {
 	if !strings.Contains(res2.ExternalCheck.Note, "shares your address") {
 		t.Errorf("expected mismatch note, got %q", res2.ExternalCheck.Note)
 	}
-	if len(res2.Exposures) != 1 || res2.Exposures[0].Status != model.ExposureConfirmed {
-		t.Errorf("unexpected exposures on mismatch: %+v", res2.Exposures)
+	if len(res2.Exposures) != 1 || res2.Exposures[0].Status != model.ExposureSuspected || res2.ExternalCheck.Status != model.CheckPartial {
+		t.Errorf("open on a mismatched public IP must stay suspected/partial: %+v %+v", res2.Exposures, res2.ExternalCheck)
+	}
+	res3 := demoResult()
+	pr3 := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: false}}}
+	Audit(context.Background(), &res3, Options{Gateways: []Gateway{gw2}, Probe: pr3})
+	if len(res3.Exposures) != 1 || res3.Exposures[0].Status != model.ExposureSuspected {
+		t.Errorf("closed on a mismatched public IP must not clear the router mapping: %+v", res3.Exposures)
 	}
 }
 
@@ -505,8 +511,8 @@ func TestDirectStepsAreServiceAware(t *testing.T) {
 			if !strings.Contains(steps[1], "router's settings page") {
 				t.Errorf("step 2 should point to router settings: %q", steps[1])
 			}
-			if !strings.Contains(steps[2], tc.wantPort) || !strings.Contains(steps[2], "DMZ") {
-				t.Errorf("step 3 should name DMZ and %q: %q", tc.wantPort, steps[2])
+			if !strings.Contains(steps[2], tc.wantPort) || !strings.Contains(steps[2], "DMZ") || !strings.Contains(steps[2], "Port Forwarding") {
+				t.Errorf("step 3 should name DMZ/Port Forwarding and %q: %q", tc.wantPort, steps[2])
 			}
 			if !strings.Contains(steps[3], "I closed it, check again") {
 				t.Errorf("last step should offer the card check key: %q", steps[3])
@@ -564,6 +570,9 @@ func TestAuditDirectExposureStepsStayGeneric(t *testing.T) {
 	exp := res.Exposures[0]
 	if exp.Fixable {
 		t.Fatalf("direct exposure must stay non-fixable: %+v", exp)
+	}
+	if strings.Contains(strings.Join(exp.Steps, " "), "Open UPnP") {
+		t.Fatalf("direct manual-forward steps must not point to UPnP table only: %+v", exp.Steps)
 	}
 	if len(exp.Steps) != 4 || !strings.Contains(exp.Steps[1], "router's settings page") ||
 		!strings.Contains(exp.Steps[2], "Port Forwarding") || !strings.Contains(exp.Steps[2], "Virtual Servers") ||
@@ -631,5 +640,95 @@ func TestAuditTruncatedPortsAddsNote(t *testing.T) {
 	Audit(context.Background(), &res, Options{Gateways: []Gateway{&fakeGateway{mappings: mappings}}, Probe: pr})
 	if !strings.Contains(res.ExternalCheck.Note, "Only the first 20 ports were checked") {
 		t.Errorf("expected truncation note, got %q", res.ExternalCheck.Note)
+	}
+}
+
+func TestAuditTimeoutClearsOnlyWhenProbedOnMatchingIP(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: false}, Errors: map[int]string{554: "timeout"}, Reasons: map[int]string{554: "timeout"}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 0 || res.ExternalCheck.Status != model.CheckChecked {
+		t.Fatalf("non-answering TCP mapping on matching IP should clear: %+v %+v", res.Exposures, res.ExternalCheck)
+	}
+	res2 := demoResult()
+	pr2 := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{}}}
+	Audit(context.Background(), &res2, Options{Gateways: []Gateway{gw}, Probe: pr2})
+	if len(res2.Exposures) != 1 || res2.Exposures[0].Status != model.ExposureSuspected {
+		t.Fatalf("mapping missing from probe results must stay suspected: %+v", res2.Exposures)
+	}
+}
+
+func TestAuditRefusedClearsMappingCleanly(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true},
+	}}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{554: false}, Errors: map[int]string{554: "connection refused"}, Reasons: map[int]string{554: "refused"}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 0 || res.ExternalCheck.Status != model.CheckChecked {
+		t.Fatalf("clean refusal should clear TCP mapping and mark checked: %+v %+v", res.Exposures, res.ExternalCheck)
+	}
+}
+
+func TestAuditEmptyCandidatesNeverReportChecked(t *testing.T) {
+	res := model.Result{}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{}}}
+	Audit(context.Background(), &res, Options{Probe: pr})
+	if pr.calls != 0 {
+		t.Fatalf("probe must not be called with zero ports, got %d calls", pr.calls)
+	}
+	if res.ExternalCheck.Status == model.CheckChecked {
+		t.Fatalf("zero-port check must never be marked checked: %+v", res.ExternalCheck)
+	}
+	if !res.RouterCheckIncomplete || res.ExternalCheck.Note == "" {
+		t.Fatalf("empty audit must flag incomplete router state and note: %+v", res)
+	}
+}
+
+func TestAuditDirectExposureNotMisattributedByExternalMapping(t *testing.T) {
+	res := model.Result{Devices: []model.Device{
+		{IP: "192.168.1.50", Name: "Host A", Services: []model.Service{{Port: 80, Protocol: "tcp", Name: "Web", Category: model.CategoryInfo}}},
+		{IP: "192.168.1.51", Name: "Host B", Services: []model.Service{{Port: 8080, Protocol: "tcp", Name: "Ollama", Category: model.CategoryAI, PlainTitle: "AI server (Ollama)"}}},
+	}}
+	gw := &fakeGateway{mappings: []PortMapping{
+		{ExternalPort: 8080, Protocol: "TCP", InternalPort: 80, InternalClient: "192.168.1.50", Enabled: true},
+	}}
+	pr := &fakeProbe{result: probe.Result{ClientIP: "203.0.113.10", Open: map[int]bool{8080: true}}}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}, Probe: pr})
+	if len(res.Exposures) != 1 {
+		t.Fatalf("external 8080 goes to host A:80, must not also claim host B:8080: %+v", res.Exposures)
+	}
+	if res.Exposures[0].DeviceIP != "192.168.1.50" || res.Exposures[0].InternalPort != 80 {
+		t.Fatalf("unexpected exposure target: %+v", res.Exposures[0])
+	}
+}
+
+func TestMappingExposureIDUnique(t *testing.T) {
+	m := PortMapping{ExternalPort: 8080, Protocol: "TCP", InternalPort: 80, InternalClient: "192.168.1.50"}
+	a := mappingExposureID("http://192.168.1.1/desc.xml", m)
+	b := mappingExposureID("http://192.168.1.2/desc.xml", m)
+	m2 := m
+	m2.InternalClient = "192.168.1.60"
+	c := mappingExposureID("http://192.168.1.1/desc.xml", m2)
+	if a == b || a == c || b == c {
+		t.Fatalf("exposure IDs must differ by gateway and internal target: %s %s %s", a, b, c)
+	}
+	if a != mappingExposureID("http://192.168.1.1/desc.xml", m) {
+		t.Fatal("exposure ID must be deterministic")
+	}
+}
+
+func TestAuditPartialMappingsErrorRetainsRows(t *testing.T) {
+	res := demoResult()
+	gw := &fakeGateway{
+		mappings: []PortMapping{{ExternalPort: 554, Protocol: "TCP", InternalPort: 554, InternalClient: "192.168.1.31", Enabled: true}},
+		mapErr:   errors.New("index 2 timed out"),
+	}
+	Audit(context.Background(), &res, Options{Gateways: []Gateway{gw}})
+	if len(res.Exposures) != 1 || !res.RouterCheckIncomplete || res.ExternalCheck.Note == "" {
+		t.Fatalf("partial mapping error must keep rows and flag incomplete: %+v", res)
 	}
 }

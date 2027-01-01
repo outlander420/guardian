@@ -67,7 +67,6 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 	}
 	body := readAll(t, resp)
 	for _, want := range []string{
-		`name="guardian-token" content="test-token"`,
 		"Check your home network",
 		"Check my network",
 		"I own this network or have permission to check it.",
@@ -76,7 +75,7 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"Nothing is changed until you press a button.",
 		"What the internet can see",
 		"Devices on your Wi-Fi",
-		"Checking what the internet can see",
+		"Checking your router and openings",
 		"Keep watching",
 		"Watch this network",
 		"How often",
@@ -94,9 +93,9 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 			t.Errorf("index missing %q", want)
 		}
 	}
-	// The token placeholder must never leak to the page.
-	if strings.Contains(body, "{{TOKEN}}") {
-		t.Error("index still contains {{TOKEN}} placeholder")
+	// The session token must never be embedded in the HTML served to GET /.
+	if strings.Contains(body, "{{TOKEN}}") || strings.Contains(body, "test-token") || strings.Contains(body, "guardian-token") {
+		t.Error("index must not embed the session token or placeholder")
 	}
 	// Primary HTML copy must stay jargon-free and free of em dashes.
 	for _, banned := range []string{"UPnP", "NAT-PMP", "port mapping", "TCP", "CLI", "terminal", "localhost", "—"} {
@@ -136,8 +135,8 @@ func TestAssetsServe(t *testing.T) {
 	for _, want := range []string{
 		"Technical details", "Needs attention", "Worth a look", "This device",
 		"Guardian didn't find anything running on it.", "Checked from the internet",
-		"Not double-checked from outside", "All clear. Turn on Keep watching so it stays that way.",
-		"We couldn't check from the internet this time.", "AI service",
+		"Not double-checked from outside", "None of the tested openings answer from outside. Keep watching can check again on a schedule.",
+		"We couldn't check from outside this time.", "AI service",
 		"Fix it for me", "Show me how", "How to close it yourself", "Undo",
 		"Closing it…", "tone: \"error\"", "? \"success\" : \"warning\"",
 		"Open router settings", "Open router settings in a new tab",
@@ -1294,6 +1293,7 @@ func TestSettingsEndpoints(t *testing.T) {
 		DesktopNotifications: true,
 		NotifyURL:            "https://example.com/hook",
 		OutsideCheckEnabled:  true,
+		AutoFix:              true,
 	}
 	if reloaded.Get() != want {
 		t.Fatalf("persisted settings = %+v, want %+v", reloaded.Get(), want)

@@ -6,13 +6,15 @@ Full license texts follow.
 
 ## Fonts
 
-The app UI self-hosts the following fonts in `ui/fonts/`; license texts are
-included alongside them and shipped with the embedded UI.
+The app UI self-hosts the following fonts. Their SIL OFL 1.1 license texts
+are embedded in the binary (`ui.Files` `fonts/*.txt`) and shipped alongside
+the app in each package (Linux `/usr/share/doc/guardian/`, macOS
+`Guardian.app/Contents/Resources/`, Windows the install folder).
 
 - Schibsted Grotesk (variable weight) — SIL Open Font License 1.1; see
-  `ui/fonts/OFL-SchibstedGrotesk.txt`.
+  `OFL-SchibstedGrotesk.txt`.
 - IBM Plex Mono (400, 500, 600) — SIL Open Font License 1.1; see
-  `ui/fonts/OFL-IBMPlexMono.txt`.
+  `OFL-IBMPlexMono.txt`.
 
 ## github.com/GopeedLab/webview_go
 
@@ -25,6 +27,7 @@ MIT License
 
 Copyright (c) 2017 Serge Zaitsev
 Copyright (c) 2020 webview
+Copyright (c) 2022 Steffen André Langnes (libs/webview/webview.h)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -351,4 +354,39 @@ implementation of Go constitutes direct or contributory patent
 infringement, or inducement of patent infringement, then any patent
 rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
+```
+
+## Microsoft Edge WebView2 SDK headers/loader (Windows builds)
+
+- Version: bundled with `github.com/GopeedLab/webview_go` (`libs/mswebview2`)
+- License: BSD-style (see below)
+- Used by: `internal/desktop` on Windows
+
+```
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+   * The name of Microsoft Corporation, or the names of its contributors
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```

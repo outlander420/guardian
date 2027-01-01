@@ -130,3 +130,32 @@ func TestCleanPortsCapsAtMax(t *testing.T) {
 		t.Errorf("unexpected capped ports: %v", got)
 	}
 }
+
+func TestCheckEndpointAcceptsFullCheckURLAndSetsReasons(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/check" || r.URL.RawQuery != "" {
+			t.Errorf("unexpected endpoint %s?%s", r.URL.Path, r.URL.RawQuery)
+		}
+		var req checkRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"client_ip": "203.0.113.10",
+			"nonce":     req.Nonce,
+			"results": []map[string]any{
+				{"port": 80, "open": true},
+				{"port": 443, "open": false, "error": "timeout"},
+				{"port": 8080, "open": false, "error": "connection refused", "reason": "refused"},
+			},
+		})
+	}))
+	defer ts.Close()
+	for _, base := range []string{ts.URL, ts.URL + "/check", ts.URL + "/check/"} {
+		res, err := (&Client{BaseURL: base}).Check(context.Background(), []int{80, 443, 8080})
+		if err != nil {
+			t.Fatalf("base %q failed: %v", base, err)
+		}
+		if res.Reasons[80] != "open" || res.Reasons[443] != "timeout" || res.Reasons[8080] != "refused" {
+			t.Fatalf("unexpected reasons for %q: %+v", base, res.Reasons)
+		}
+	}
+}

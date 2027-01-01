@@ -35,11 +35,11 @@ func (c *NATPMP) exchange(ctx context.Context, req []byte) ([]byte, error) {
 		return nil, err
 	}
 	defer conn.Close()
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(deadline)
-	} else {
-		_ = conn.SetDeadline(time.Now().Add(c.timeout()))
+	deadline := time.Now().Add(c.timeout())
+	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
+		deadline = ctxDeadline
 	}
+	_ = conn.SetDeadline(deadline)
 	if _, err := conn.Write(req); err != nil {
 		return nil, err
 	}

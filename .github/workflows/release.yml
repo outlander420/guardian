@@ -12,7 +12,7 @@ on:
         default: "0.1.0-dev"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   version:
@@ -22,19 +22,57 @@ jobs:
       tag: ${{ steps.v.outputs.tag }}
     steps:
       - id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
             TAG="${GITHUB_REF_NAME}"
           else
-            VERSION="${{ inputs.version }}"
+            VERSION="${INPUT_VERSION#v}"
             TAG=""
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid version label: $VERSION" >&2
+            exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
+  verify:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.27.x"
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "20.x"
+      - name: Run tests and site/probe checks
+        run: |
+          ./init.sh
+          go test -race ./... -count=1
+          node --test probe/worker_test.js
+          python3 tools/check_site.py
+      - name: Require baked probe URL to match the site
+        env:
+          GUARDIAN_PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
+        run: |
+          if [ -z "$GUARDIAN_PROBE_URL" ]; then
+            echo "::error::Repository variable GUARDIAN_PROBE_URL is not set; refusing to build releases without an outside check."
+            exit 1
+          fi
+          expected="${GUARDIAN_PROBE_URL%/}/check"
+          grep -Fq "\"${expected}\"" site/check.js || {
+            echo "::error::site/check.js PROBE_URL does not match GUARDIAN_PROBE_URL (${expected})"
+            exit 1
+          }
+
   linux:
-    needs: version
+    needs: [version, verify]
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +98,7 @@ jobs:
           PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
         run: |
           mkdir -p dist
+          test -n "$PROBE_URL" || { echo "PROBE_URL is empty" >&2; exit 1; }
           CGO_ENABLED=1 GOOS=linux GOARCH=${{ matrix.arch }} go build -tags desktop -trimpath \
             -ldflags "-s -w -X main.version=${VERSION} -X main.defaultProbeURL=${PROBE_URL}" -o dist/guardian ./cmd/guardian
           file dist/guardian
@@ -76,7 +115,8 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           cp packaging/linux/guardian.desktop dist/
-          cp THIRD-PARTY-NOTICES.md dist/
+          cp THIRD-PARTY-NOTICES.md LICENSE dist/
+          cp ui/fonts/OFL-SchibstedGrotesk.txt ui/fonts/OFL-IBMPlexMono.txt dist/
           mkdir -p dist/icons dist/stage
           for s in 16 24 32 48 64 128 256 512; do
             cp "internal/desktop/assets/icon-${s}.png" "dist/icons/guardian-${s}.png"
@@ -108,7 +148,7 @@ jobs:
             dist/Guardian-*-linux-${{ matrix.arch }}.rpm
 
   macos:
-    needs: version
+    needs: [version, verify]
     strategy:
       fail-fast: false
       matrix:
@@ -131,8 +171,10 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
         run: |
           mkdir -p dist
+          test -n "$PROBE_URL" || { echo "PROBE_URL is empty" >&2; exit 1; }
           if [ "${{ matrix.cross }}" = "true" ]; then
             export CC="clang -arch arm64"
             export CXX="clang++ -arch arm64"
@@ -162,6 +204,10 @@ jobs:
           test -x "$MOUNT/Guardian.app/Contents/MacOS/guardian"
           test -f "$MOUNT/Guardian.app/Contents/Resources/icon.icns"
           test -f "$MOUNT/Guardian.app/Contents/Resources/THIRD-PARTY-NOTICES.md"
+          test -f "$MOUNT/Guardian.app/Contents/Resources/LICENSE"
+          MINOS="$(otool -l "$MOUNT/Guardian.app/Contents/MacOS/guardian" | awk '/minos / {print $2; exit}')"
+          echo "Mach-O minimum macOS: $MINOS"
+          case "$MINOS" in 13.*) ;; *) echo "Expected minos 13.x, got $MINOS"; hdiutil detach "$MOUNT"; exit 1 ;; esac
           codesign --verify --deep --strict "$MOUNT/Guardian.app"
           hdiutil detach "$MOUNT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -170,7 +216,7 @@ jobs:
           path: dist/Guardian-*-macos-${{ matrix.arch }}.dmg
 
   windows:
-    needs: version
+    needs: [version, verify]
     strategy:
       fail-fast: false
       matrix:
@@ -213,6 +259,7 @@ jobs:
           PROBE_URL: ${{ vars.GUARDIAN_PROBE_URL }}
         run: |
           mkdir -p dist
+          test -n "$PROBE_URL" || { echo "PROBE_URL is empty" >&2; exit 1; }
           if [ "$GOARCH" = "arm64" ]; then
             export CC="C:/llvm-mingw-20261215-ucrt-x86_64/bin/aarch64-w64-mingw32-gcc.exe"
             export CXX="C:/llvm-mingw-20261215-ucrt-x86_64/bin/aarch64-w64-mingw32-g++.exe"
@@ -251,9 +298,31 @@ jobs:
             "/DSOURCE_EXE=$env:GITHUB_WORKSPACE\dist\guardian.exe" `
             "/DOUT_FILE=$env:GITHUB_WORKSPACE\dist\Guardian-Setup-$env:VERSION-windows-${{ matrix.arch }}.exe" `
             "/DICON_FILE=$env:GITHUB_WORKSPACE\internal\desktop\assets\icon.ico" `
+            "/DARCH=${{ matrix.arch }}" `
             "$env:GITHUB_WORKSPACE\packaging\windows\guardian.nsi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem dist
+      - name: Smoke install, version and silent uninstall (amd64)
+        if: matrix.smoke
+        shell: pwsh
+        run: |
+          $installer = Resolve-Path "dist\Guardian-Setup-$env:VERSION-windows-amd64.exe"
+          $ip = Start-Process -FilePath $installer -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(60000)) { $ip.Kill(); throw "installer timed out" }
+          $exe = Join-Path $env:LOCALAPPDATA "Programs\Guardian\guardian.exe"
+          if (-not (Test-Path $exe)) { throw "installed guardian.exe missing after /S install" }
+          $vp = Start-Process -FilePath $exe -ArgumentList "--version" -PassThru
+          if (-not $vp.WaitForExit(15000)) { $vp.Kill(); throw "--version timed out" }
+          if ($vp.ExitCode -ne 0) { throw "--version exited $($vp.ExitCode)" }
+          $app = Start-Process -FilePath $exe -ArgumentList @("--port", "0") -PassThru
+          Start-Sleep -Seconds 5
+          $un = Join-Path (Split-Path $exe) "uninstall.exe"
+          if (-not (Test-Path $un)) { throw "uninstaller missing" }
+          $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru
+          $null = $u.WaitForExit(30000)
+          for ($i = 0; $i -lt 25 -and (Test-Path $exe); $i++) { Start-Sleep -Seconds 1 }
+          Get-Process guardian -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (Test-Path $exe) { throw "guardian.exe still present after uninstall (running-process handling failed)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: guardian-windows-${{ matrix.arch }}
@@ -263,6 +332,8 @@ jobs:
     if: github.ref_type == 'tag'
     needs: [version, linux, macos, windows]
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -276,9 +347,22 @@ jobs:
         run: |
           (cd dist && sha256sum Guardian-* > SHA256SUMS)
           ls -lh dist
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
-            --title "Guardian ${TAG#v}" \
-            --notes "Guardian ${TAG#v} desktop builds for Windows, macOS and Linux (amd64 and arm64).
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            cat > release-notes.md <<EOF
+          Guardian ${TAG#v} desktop builds for Windows, macOS and Linux (amd64 and arm64). Try the free online check first (nothing to install): https://outlander420.github.io/guardian/#quick-check-section
 
-          These builds are unsigned (zero-budget project): on macOS approve the app once in System Settings > Privacy & Security > Open Anyway; on Windows choose More info > Run anyway if SmartScreen appears. Verify downloads with SHA256SUMS. Manual smoke checklist: README.md."
+          **Which file should I download?**
+          - Windows (most PCs, Intel/AMD 64-bit): \`Guardian-Setup-${TAG#v}-windows-amd64.exe\`
+          - Windows on ARM (Snapdragon PCs): \`Guardian-Setup-${TAG#v}-windows-arm64.exe\` (requires Microsoft's free WebView2 Runtime — built into most Windows 10/11 PCs; if missing Guardian prompts you with a link to https://go.microsoft.com/fwlink/p/?LinkId=2124703)
+          - Mac with Apple silicon (M1/M2/M3/M4...): \`Guardian-${TAG#v}-macos-arm64.dmg\`
+          - Mac with Intel chip: \`Guardian-${TAG#v}-macos-amd64.dmg\` (requires macOS 13+)
+          - Ubuntu / Debian (64-bit / ARM64): \`Guardian-${TAG#v}-linux-amd64.deb\` or \`...-linux-arm64.deb\` (needs libwebkit2gtk-4.1-0, e.g. Ubuntu 24.04+ or Debian 12+; tray icon on GNOME needs an AppIndicator extension)
+          - Fedora (64-bit / ARM64): \`...-linux-amd64.rpm\` or \`...-linux-arm64.rpm\`
+          - \`.tar.gz\` is a raw binary archive for advanced/manual use, not a click-through installer.
+
+          These builds are unsigned: on Windows choose **More info > Run anyway** if SmartScreen appears; on macOS approve in **System Settings > Privacy & Security > Open Anyway**. Each new release may ask again. SHA256SUMS lists checksums for verification. Full notes: https://github.com/outlander420/guardian/blob/master/docs/RELEASE-NOTES.md
+          EOF
+            sed -i 's/^          //' release-notes.md
+            gh release create "$TAG" --title "Guardian ${TAG#v}" --notes-file release-notes.md
+          fi
           gh release upload "$TAG" dist/* --clobber

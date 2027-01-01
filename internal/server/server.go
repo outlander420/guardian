@@ -145,6 +145,10 @@ func (s *Server) Handler() http.Handler {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden host"})
 			return
 		}
+		if !sameOriginAllowed(r) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-site request rejected"})
+			return
+		}
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -207,17 +211,45 @@ func requestLocalPort(r *http.Request) string {
 
 const contentSecurityPolicy = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
 
+// sameOriginAllowed blocks browser cross-site and cross-port (same-site)
+// requests to the local API. Non-browser local callers (such as a second
+// instance posting /api/focus) send neither Sec-Fetch-Site nor Origin and must
+// still present the per-session token on API routes.
+func sameOriginAllowed(r *http.Request) bool {
+	switch strings.ToLower(r.Header.Get("Sec-Fetch-Site")) {
+	case "cross-site", "same-site":
+		return false
+	}
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "http" {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "127.0.0.1", "localhost", "::1":
+	default:
+		return false
+	}
+	bound := requestLocalPort(r)
+	return bound != "" && u.Port() == bound
+}
+
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	// Serve HTML without embedding the session token: any local process could
+	// otherwise GET / and take full control of the API. The token travels only
+	// in the URL fragment (#token=...) which browsers never send over HTTP.
 	raw, err := ui.Files.ReadFile("index.html")
 	if err != nil {
 		http.Error(w, "ui unavailable", http.StatusInternalServerError)
 		return
 	}
-	page := strings.ReplaceAll(string(raw), "{{TOKEN}}", s.cfg.Token)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write([]byte(page))
+	_, _ = w.Write(raw)
 }
 
 func (s *Server) handleAsset(name, contentType string) http.HandlerFunc {
@@ -416,7 +448,7 @@ func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "Run a check first."})
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 	action, err := s.cfg.Fixer.Fix(ctx, snapshot, body.ExposureID)
 	if err != nil {
@@ -426,7 +458,11 @@ func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, fix.ErrNotFixable):
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "This one needs a manual step."})
 		default:
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not close this one."})
+			msg := "Could not close this one."
+			if action.Deleted {
+				msg = "Guardian removed the router rule, but could not save its Undo history."
+			}
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": msg})
 		}
 		return
 	}
@@ -434,6 +470,9 @@ func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
 	if s.last != nil && (action.Status == model.ActionFixed || action.Status == model.ActionUnverified) {
 		removeExposure(s.last, action.ExposureID)
 		model.Normalize(s.last)
+		if action.Status == model.ActionUnverified {
+			s.markUnverifiedFixLocked()
+		}
 	}
 	updated := cloneResult(s.last)
 	s.mu.Unlock()
@@ -441,6 +480,21 @@ func (s *Server) handleFix(w http.ResponseWriter, r *http.Request) {
 		syncer.SyncBaseline(updated)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"action": action, "result": updated})
+}
+
+// markUnverifiedFixLocked prevents an unconfirmed router change from leaving
+// the hero in a green "checked from outside" state. Caller holds s.mu.
+func (s *Server) markUnverifiedFixLocked() {
+	if s.last == nil {
+		return
+	}
+	s.last.ExternalCheck.Status = model.CheckPartial
+	note := "A router rule was removed, but the outside check did not confirm it."
+	if s.last.ExternalCheck.Note == "" {
+		s.last.ExternalCheck.Note = note
+	} else if !strings.Contains(s.last.ExternalCheck.Note, note) {
+		s.last.ExternalCheck.Note += " " + note
+	}
 }
 
 func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
@@ -462,7 +516,7 @@ func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	snapshot := cloneResult(s.last)
 	s.mu.Unlock()
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 	action, err := s.cfg.Fixer.Undo(ctx, snapshot, body.ActionID)
 	if err != nil {
@@ -582,7 +636,7 @@ func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Check interval is out of range."})
 		return
 	}
-	autoFix := true
+	autoFix := s.cfg.Settings.Get().AutoFix
 	if body.AutoFix != nil {
 		autoFix = *body.AutoFix
 	}
@@ -591,7 +645,10 @@ func (s *Server) handleWatchStart(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not start keep-watch mode."})
 		return
 	}
-	if err := s.setWatchEnabled(true); err != nil {
+	if _, err := s.cfg.Settings.Update(func(st *settings.Settings) {
+		st.WatchEnabled = true
+		st.AutoFix = autoFix
+	}); err != nil {
 		s.cfg.Watcher.Stop()
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not save settings."})
 		return
@@ -654,6 +711,7 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 		NotifyURL            *string `json:"notify_url"`
 		OutsideCheckEnabled  *bool   `json:"outside_check_enabled"`
 		ProbeURL             *string `json:"probe_url"`
+		AutoFix              *bool   `json:"auto_fix"`
 	}
 	if err := json.Unmarshal(trimmed, &body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
@@ -707,6 +765,9 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 		if body.ProbeURL != nil {
 			st.ProbeURL = probeURL
 		}
+		if body.AutoFix != nil {
+			st.AutoFix = *body.AutoFix
+		}
 	})
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not save settings."})
@@ -725,12 +786,12 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 				s.cfg.Watcher.Stop()
 			}
 		case !status.Running:
-			if err := s.StartWatch(context.Background(), 0, true); err != nil {
+			if err := s.StartWatch(context.Background(), 0, updated.AutoFix); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not start keep-watch mode."})
 				return
 			}
-		case intervalChanged:
-			if err := s.StartWatch(context.Background(), time.Duration(updated.WatchIntervalSeconds)*time.Second, status.AutoFix); err != nil {
+		case intervalChanged || updated.AutoFix != status.AutoFix:
+			if err := s.StartWatch(context.Background(), time.Duration(updated.WatchIntervalSeconds)*time.Second, updated.AutoFix); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not restart keep-watch mode."})
 				return
 			}

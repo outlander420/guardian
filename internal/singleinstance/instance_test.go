@@ -2,6 +2,7 @@ package singleinstance
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -120,5 +121,18 @@ func TestDefaultPathIsPerUserConfig(t *testing.T) {
 	}
 	if !filepath.IsAbs(path) {
 		t.Errorf("DefaultPath() = %q, want an absolute path", path)
+	}
+}
+
+func TestEndpointURLCarriesTokenInFragment(t *testing.T) {
+	dir := t.TempDir()
+	lockPath := filepath.Join(dir, "guardian.lock")
+	if err := WriteEndpoint(lockPath, "http://127.0.0.1:8787", "deadbeef"); err != nil {
+		t.Fatal(err)
+	}
+	got := EndpointURL(lockPath)
+	parsed, err := url.Parse(got)
+	if err != nil || parsed.Fragment != "token=deadbeef" || parsed.RawQuery != "" {
+		t.Fatalf("token must be in fragment only: %q (err=%v)", got, err)
 	}
 }

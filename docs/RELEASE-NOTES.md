@@ -1,5 +1,28 @@
 # Guardian release notes
 
+## v0.2.1 — 2027-01-01
+
+Nordic Utility catch-up release plus a full senior code/security/UX/packaging audit (`g-005h`).
+`v0.2.0` installers predated the Nordic interface and several router/Undo/security fixes; `v0.2.1` ships all of them.
+
+### What changed for users
+- **Nordic Utility interface** on app and landing page; primary landing action is the free no-install online check, with OS-specific install cards linking `/releases/latest` and clearer amd64/arm64 filenames.
+- **Honest outside-check verdicts**: zero-port checks never show green All clear; VPN/public-IP mismatch, unreadable router port-forward lists and over-cap checks show `Partial check` with an explanation. Probe timeouts are retried once in the Worker and described as "did not answer from outside", never "closed". Fix verification re-reads the router mapping table and checks from outside; unverified fixes never produce the green All clear state.
+- **Safer auto-fix and watch lifecycle**: background auto-fix only touches outside-confirmed findings; restarting Guardian with watching enabled establishes a baseline first (never auto-closes pre-existing rules); transient router/SSDP misses do not emit false "No longer open" alerts; `auto_fix` choice is persisted.
+- **Fix and Undo reliability**: findings carry a gateway-specific ID and delete only on their originating router; Undo never restores onto a differently named sibling router; double-Undo serialized; Undo offered on deleted-but-failed actions and directly from the welcome screen; corrupt `history.json` is quarantined rather than switching history to memory-only.
+- **Security hardening**: local API token delivered in URL fragment (never embedded in HTML) and cross-site/cross-port browser requests rejected; UPnP production requests block loopback/link-local/non-canonical IP addresses and bind ControlURL to the description IP; manual steps for direct vs UPnP findings corrected.
+
+### Packaging and CI
+- Windows: WebView2 pre-check with plain-language download link and native fatal-error dialog (no silent vanish under `-H=windowsgui`); NSIS arch guard, running-process kill via `taskkill` before install/uninstall, WebView2 prompt; silent install/uninstall smoke-tested in release CI. Release CI also runs silent install/uninstall on Windows amd64.
+- macOS: `MACOSX_DEPLOYMENT_TARGET=13.0` enforced (Mach-O `minos` checked in CI); Dock-icon reopen after close-to-tray; refuses start-at-login from DMG/App Translocation paths.
+- Linux: `libnotify-bin`/`libnotify` dependency added; `LICENSE` and font OFL license texts shipped in every package and embedded in the binary; `THIRD-PARTY-NOTICES.md` corrected (webview/WebView2 attributions).
+- CI: `-tags desktop` vet/test/build job added; `release.yml` runs tests/race/site checks and requires `GUARDIAN_PROBE_URL` before building; least-privilege release permissions; `tester-reminders.yml` points to `releases/latest` with real newlines; `social-post.yml` always saves rotated X refresh tokens and rebases before push.
+
+### Still manual / known limitations
+- Builds are unsigned (Windows SmartScreen / macOS Privacy & Security approval per release). macOS needs Gatekeeper approval manually (official Homebrew cask not eligible until notarized).
+- Probe Worker updates in `probe/worker.js` require `npx wrangler deploy` by the owner; desktop and site clients work with both current and updated Worker.
+- Real hardware Windows/macOS tray/autostart cycles and 10 non-technical user tests remain open (`g-006`).
+
 ## v0.2.0 — 2026-12-24
 
 ### Hardening and reliability

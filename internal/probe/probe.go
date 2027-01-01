@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -29,6 +30,7 @@ type Result struct {
 	ClientIP  string
 	Open      map[int]bool
 	Errors    map[int]string
+	Reasons   map[int]string // "open", "refused" or "timeout" per reported port
 	CheckedAt time.Time
 }
 
@@ -38,9 +40,10 @@ type checkRequest struct {
 }
 
 type wireResult struct {
-	Port  int    `json:"port"`
-	Open  bool   `json:"open"`
-	Error string `json:"error,omitempty"`
+	Port   int    `json:"port"`
+	Open   bool   `json:"open"`
+	Error  string `json:"error,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
 type checkResponse struct {
@@ -59,9 +62,9 @@ type Client struct {
 
 // Check asks the probe to test the caller's own public address on ports.
 func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
-	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
-	if base == "" {
-		return Result{}, ErrNotConfigured
+	endpoint, err := checkEndpoint(c.BaseURL)
+	if err != nil {
+		return Result{}, err
 	}
 	cleaned := cleanPorts(ports)
 	if len(cleaned) == 0 {
@@ -76,7 +79,7 @@ func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/check", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return Result{}, err
 	}
@@ -122,6 +125,7 @@ func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
 		ClientIP: parsed.ClientIP,
 		Open:     map[int]bool{},
 		Errors:   map[int]string{},
+		Reasons:  map[int]string{},
 	}
 	if ts, err := time.Parse(time.RFC3339, parsed.CheckedAt); err == nil {
 		result.CheckedAt = ts.UTC()
@@ -138,8 +142,40 @@ func (c *Client) Check(ctx context.Context, ports []int) (Result, error) {
 		if r.Error != "" {
 			result.Errors[r.Port] = r.Error
 		}
+		switch {
+		case r.Open:
+			result.Reasons[r.Port] = "open"
+		case r.Reason == "timeout" || (r.Reason == "" && r.Error == "timeout"):
+			// A timeout means packets did not get an answer in time; it is
+			// not proof that nothing is listening (filtered firewall, sleep).
+			result.Reasons[r.Port] = "timeout"
+		default:
+			result.Reasons[r.Port] = "refused"
+		}
 	}
 	return result, nil
+}
+
+// checkEndpoint normalizes a probe base URL (or a full .../check URL) into
+// the single POST endpoint, so pasting either form works.
+func checkEndpoint(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", ErrNotConfigured
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", errors.New("invalid probe URL")
+	}
+	p := strings.TrimRight(u.Path, "/")
+	if !strings.HasSuffix(p, "/check") {
+		p += "/check"
+	}
+	u.Path = p
+	u.RawPath = ""
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String(), nil
 }
 
 // cleanPorts dedupes, validates, sorts and caps the port list.

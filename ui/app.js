@@ -1,5 +1,13 @@
-const tokenEl = document.querySelector('meta[name="guardian-token"]');
-const TOKEN = tokenEl ? tokenEl.getAttribute("content") || "" : "";
+function bootstrapToken() {
+  const match = (location.hash || "").match(/(?:^#|[#&])token=([0-9a-fA-F]+)/);
+  if (match) {
+    try { sessionStorage.setItem("guardian_token", match[1]); } catch (_) {}
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+    return match[1];
+  }
+  try { return sessionStorage.getItem("guardian_token") || ""; } catch (_) { return ""; }
+}
+const TOKEN = bootstrapToken();
 const $ = (id) => document.getElementById(id);
 
 const screens = {
@@ -20,7 +28,7 @@ const STEP_NAMES = [
   "Finding devices",
   "Checking what's running on them",
   "Checking for AI servers",
-  "Checking what the internet can see",
+  "Checking your router and openings",
 ];
 
 let pollTimer = null;
@@ -34,6 +42,11 @@ let banner = null;
 let desktopState = { desktop: false, autostart_available: false, autostart_enabled: false };
 let settingsState = { watch_enabled: false, watch_interval_seconds: 900, desktop_notifications: false, notify_url: "", outside_check_enabled: true, probe_url: "" };
 let settingsBusy = false;
+let settingsQueue = Promise.resolve();
+const dirtyFields = {};
+let pollFailures = 0;
+let lastScanStep = 0;
+let errorCanBack = false;
 let autostartBusy = false;
 let pendingFix = new Set();
 let pendingUndo = new Set();
@@ -144,8 +157,8 @@ function syncActivityStack() {
   const historySection = $("history-section");
   const alertsSection = $("alerts-section");
   const stack = $("activity-stack");
-  if (!grid || !historySection || !alertsSection || !stack) return;
-  const hasActivity = !historySection.hidden || !alertsSection.hidden;
+  if (!grid || !alertsSection || !stack) return;
+  const hasActivity = !alertsSection.hidden;
   stack.hidden = !hasActivity;
   grid.classList.toggle("no-activity", !hasActivity);
 }
@@ -153,7 +166,16 @@ function syncActivityStack() {
 async function api(path, options) {
   const opts = Object.assign({}, options || {});
   opts.headers = authHeaders(Object.assign({ "Content-Type": "application/json" }, opts.headers || {}));
-  const res = await fetch(path, opts);
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  if (controller) opts.signal = controller.signal;
+  const timeoutMs = path.startsWith("/api/fix") || path.startsWith("/api/undo") ? 35000 : 15000;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   let data = null;
   try {
     data = await res.json();
@@ -162,9 +184,32 @@ async function api(path, options) {
   }
   if (!res.ok) {
     const message = data && data.error ? data.error : "Something went wrong. Please try again.";
-    throw new Error(message);
+    const err = new Error(message);
+    if (res.status === 401) {
+      err.authExpired = true;
+      err.message = "Guardian restarted and this window has an old session. Reload the page, or reopen Guardian from the tray icon.";
+    }
+    throw err;
   }
   return data;
+}
+
+function renderTokenNotice() {
+  const box = $("token-notice");
+  if (!box) return;
+  box.replaceChildren();
+  if (TOKEN) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.appendChild(el("p", "Guardian could not read its session link on this page. Reopen it from the tray icon (Open Guardian), or reload if you just opened it from the link Guardian gave you.", "notice-text"));
+  const actions = el("div", null, "notice-actions");
+  const reload = el("button", "Reload page", "btn btn-secondary btn-sm");
+  reload.type = "button";
+  reload.addEventListener("click", () => location.reload());
+  actions.appendChild(reload);
+  box.appendChild(actions);
 }
 
 /* ---------- Screens and scanning ---------- */
@@ -175,6 +220,18 @@ function showScreen(name) {
   });
   const heading = headings[name];
   if (heading) heading.focus({ preventScroll: false });
+  renderWelcomeHistory();
+  renderHistory();
+}
+
+function showErrorScreen(detail, canBack, showReload) {
+  errorCanBack = Boolean(canBack && currentResult);
+  if (detail) $("error-detail").textContent = detail;
+  const back = $("back-to-results-btn");
+  if (back) back.hidden = !errorCanBack;
+  const reload = $("reload-btn");
+  if (reload) reload.hidden = !showReload;
+  showScreen("error");
 }
 
 function clearPoll() {
@@ -214,35 +271,51 @@ function setStepState(step) {
     void readingEl.offsetWidth;
     readingEl.classList.add("is-swapping");
   }
-  const scanDisplay = document.querySelector(".display-scan");
-  if (scanDisplay) {
-    scanDisplay.classList.remove("is-stepping");
-    void scanDisplay.offsetWidth;
-    scanDisplay.classList.add("is-stepping");
+  if (clamped !== lastScanStep) {
+    lastScanStep = clamped;
+    const scanDisplay = document.querySelector(".display-scan");
+    if (scanDisplay) {
+      scanDisplay.classList.remove("is-stepping");
+      void scanDisplay.offsetWidth;
+      scanDisplay.classList.add("is-stepping");
+    }
   }
 }
 
 async function startScan() {
+  if (!TOKEN) {
+    renderTokenNotice();
+    return;
+  }
   clearPoll();
   banner = null;
   failedFixes = {};
   openSteps = new Set();
+  lastScanStep = 0;
+  pollFailures = 0;
   setStepState(1);
   $("progress-label").textContent = "";
+  const hadResults = Boolean(currentResult) && !screens.results.hidden;
   showScreen("scanning");
   try {
     const data = await api("/api/scan", { method: "POST", body: "{}" });
-    pollScan(data.scan_id);
-  } catch {
-    showScreen("error");
+    pollScan(data.scan_id, hadResults);
+  } catch (err) {
+    showErrorScreen(err && err.message, false, Boolean(err && err.authExpired));
   }
 }
 
-function pollScan(id) {
+function pollScan(id, hadResults) {
   const tick = async () => {
     try {
       const res = await fetch("/api/scan/" + encodeURIComponent(id), { headers: authHeaders() });
+      if (res.status === 401) {
+        clearPoll();
+        showErrorScreen("Guardian restarted while checking. Press Reload page to reconnect with a fresh session.", false, true);
+        return;
+      }
       if (!res.ok) throw new Error("poll failed");
+      pollFailures = 0;
       const data = await res.json();
       if (data.status === "running") {
         if (data.progress) {
@@ -259,11 +332,17 @@ function pollScan(id) {
         showScreen("results");
       } else {
         clearPoll();
-        showScreen("error");
+        showErrorScreen(null, hadResults, false);
       }
     } catch {
+      // Tolerate a few transient local connection hiccups before leaving results.
+      pollFailures += 1;
+      if (pollFailures < 5) {
+        pollTimer = setTimeout(tick, 600);
+        return;
+      }
       clearPoll();
-      showScreen("error");
+      showErrorScreen("Guardian stopped answering on this computer. If it restarted, reopen it from the tray icon; otherwise try Check again.", hadResults, true);
     }
   };
   tick();
@@ -288,6 +367,7 @@ function buildDetails(rows, key) {
   summary.appendChild(svgIcon(ICONS.chevron, "chevron"));
   details.appendChild(summary);
   if (key) {
+    summary.dataset.focusKey = "tech-summary:" + key;
     details.addEventListener("toggle", () => {
       if (details.open) openTech.add(key);
       else openTech.delete(key);
@@ -324,6 +404,7 @@ function renderBanner() {
     return;
   }
   box.hidden = false;
+  box.setAttribute("role", banner.tone === "error" ? "alert" : "status");
   box.className = "notice tone-" + (banner.tone || "success");
   box.appendChild(el("span", null, "notice-dot"));
   box.appendChild(el("p", banner.text, "notice-text"));
@@ -372,9 +453,11 @@ function summaryLine(result, confirmed, suspected) {
     }
     return `${lead}${fixable} can be closed for you · ${manual} ${plural(manual, "needs", "need")} a quick walk-through.`;
   }
-  if (check.status === "checked") return "Guardian checks from outside again after any change.";
+  if (check.status === "checked") return "None of the openings we tested answered from outside. Keep watching can check again on a schedule.";
+  if (check.status === "partial") return "Guardian checked what it could; see the note below for what could not be confirmed.";
+  if (check.status === "error") return "The outside check service could not be reached this time. Press Check again to retry.";
   if (dc === 0) return "Make sure you're connected to Wi-Fi and try again.";
-  return "Only your local Wi-Fi was checked. Add an outside check service under Advanced to test from the internet.";
+  return "Only your local Wi-Fi was checked. The outside check is off or not set up (you can change it under Advanced).";
 }
 
 function reading(result) {
@@ -420,8 +503,21 @@ function reading(result) {
       pill: "All clear",
       lamp: "lamp-green",
       caption: "open",
-      heading: "Nothing can be seen from the internet.",
+      heading: "None of the tested openings answer from outside.",
       subline: devices + (time ? ` · checked at ${time}` : ""),
+      summary: summaryLine(result, confirmed, suspected),
+    };
+  }
+  if (check.status === "partial" || check.status === "error") {
+    const failed = check.status === "error";
+    return {
+      figure: String(dc),
+      tone: "",
+      pill: failed ? "Outside check failed" : "Partial check",
+      lamp: failed ? "lamp-orange" : "lamp-idle",
+      caption: dc === 1 ? "device" : "devices",
+      heading: failed ? "The outside check could not finish." : "Some things could not be checked from outside.",
+      subline: devices,
       summary: summaryLine(result, confirmed, suspected),
     };
   }
@@ -474,7 +570,9 @@ function renderStatus() {
   const summary = result.summary || {};
   const check = result.external_check || {};
   $("stat-devices").textContent = String(summary.device_count || 0);
-  $("stat-outside").textContent = check.status === "checked" ? "Done" : check.status === "error" ? "Skipped" : "Not available";
+  $("stat-outside").textContent = check.status === "checked" ? "Done" : check.status === "partial" ? "Partly done" : check.status === "error" ? "Failed" : "Off";
+  const rescan = $("rescan-btn");
+  if (rescan) rescan.disabled = bulkFixing || pendingFix.size > 0;
   $("stat-watch").textContent = watchStatus.running ? "On" : "Off";
   $("devices-count").textContent = `${summary.device_count || 0} ${plural(summary.device_count || 0, "device", "devices")}`;
   const fixableCount = (result.exposures || []).filter((e) => e.fixable).length;
@@ -505,7 +603,7 @@ function buildFinding(exp) {
   const badges = el("div", null, "finding-badges");
   badges.appendChild(el("span", sev.text, sev.cls));
   const status = el("p", null, "finding-status");
-  status.appendChild(el("span", null, "lamp " + (confirmed ? "lamp-green" : "lamp-orange")));
+  status.appendChild(el("span", null, "lamp lamp-orange"));
   status.appendChild(el("span", confirmed ? "Checked from the internet" : "Not double-checked from outside"));
   badges.appendChild(status);
   top.appendChild(badges);
@@ -515,22 +613,8 @@ function buildFinding(exp) {
   const headText = el("div", null, "finding-headtext");
   headText.appendChild(el("h4", exp.title || "Something can be seen from the internet", "finding-title"));
 
-  const metaParts = [];
-  if (exp.device_name) metaParts.push(exp.device_name);
-  if (exp.device_ip || exp.external_port != null) {
-    const meta = el("p", null, "finding-meta");
-    if (metaParts.length) meta.appendChild(document.createTextNode(metaParts.join(" · ") + " · "));
-    if (exp.device_ip) {
-      meta.appendChild(el("span", exp.device_ip, "mono"));
-      if (exp.external_port != null) meta.appendChild(document.createTextNode(" · "));
-    }
-    if (exp.external_port != null) {
-      meta.appendChild(document.createTextNode("Port "));
-      meta.appendChild(el("span", String(exp.external_port), "mono"));
-    }
-    headText.appendChild(meta);
-  } else if (metaParts.length) {
-    headText.appendChild(el("p", metaParts.join(" · "), "finding-meta"));
+  if (exp.device_name && exp.device_name !== "Unknown device") {
+    headText.appendChild(el("p", exp.device_name, "finding-meta"));
   }
 
   head.appendChild(headText);
@@ -555,7 +639,7 @@ function buildFinding(exp) {
     fix.type = "button";
     fix.dataset.focusKey = "fix:" + exp.id;
     fix.dataset.findingId = exp.id;
-    fix.disabled = pendingFix.has(exp.id);
+    fix.disabled = pendingFix.size > 0 || bulkFixing;
     fix.addEventListener("click", () => fixExposure(exp.id));
     actions.appendChild(fix);
   }
@@ -586,7 +670,10 @@ function buildFinding(exp) {
       openRouter.addEventListener("click", (event) => {
         if (!desktopState.desktop) return;
         event.preventDefault();
-        api("/api/open-router", { method: "POST", body: "{}" }).catch(() => {});
+        api("/api/open-router", { method: "POST", body: "{}" }).catch((err) => {
+          banner = { tone: "error", text: (err && err.message) || "Could not open router settings in your browser. Try the link again." };
+          renderBanner();
+        });
       });
       actions.appendChild(openRouter);
     }
@@ -594,6 +681,7 @@ function buildFinding(exp) {
     recheck.type = "button";
     recheck.dataset.focusKey = "recheck:" + exp.id;
     recheck.dataset.findingId = exp.id;
+    recheck.disabled = pendingFix.size > 0 || bulkFixing;
     recheck.addEventListener("click", startScan);
     actions.appendChild(recheck);
   }
@@ -630,7 +718,7 @@ function renderExposures() {
   const result = currentResult;
   const exposures = result.exposures || [];
   const check = result.external_check || {};
-  count.textContent = exposures.length ? `${exposures.length} to review` : check.status === "checked" ? "All clear" : "Not checked";
+  count.textContent = exposures.length ? `${exposures.length} to review` : check.status === "checked" ? "All clear" : check.status === "partial" ? "Partly checked" : "Not checked";
 
   if (exposures.length) {
     if (exposures.length === 1) list.classList.add("is-single");
@@ -645,7 +733,7 @@ function renderExposures() {
     list.classList.add("is-single");
     const clear = el("div", null, "all-clear");
     clear.appendChild(svgIcon(ICONS.check));
-    clear.appendChild(el("span", "All clear. Turn on Keep watching so it stays that way."));
+    clear.appendChild(el("span", "None of the tested openings answer from outside. Keep watching can check again on a schedule."));
     list.appendChild(clear);
     if (check.note) {
       note.hidden = false;
@@ -654,7 +742,7 @@ function renderExposures() {
     return;
   }
   note.hidden = false;
-  note.textContent = "We couldn't check from the internet this time." + (check.note ? " " + check.note : "");
+  note.textContent = check.note || (check.status === "not_configured" ? "The outside check is off, so Guardian could only check inside your Wi-Fi." : "We couldn't check from outside this time. Press Check again to retry.");
 }
 
 /* ---------- Desktop integration ---------- */
@@ -734,37 +822,59 @@ function renderSettings() {
   }
   const probeInput = $("probe-url-input");
   if (probeInput) {
-    probeInput.value = settingsState.probe_url || "";
+    if (!dirtyFields.probe_url) probeInput.value = settingsState.probe_url || "";
     probeInput.disabled = settingsBusy;
   }
   const notifyInput = $("notify-url-input");
   if (notifyInput) {
-    notifyInput.value = settingsState.notify_url || "";
+    if (!dirtyFields.notify_url) notifyInput.value = settingsState.notify_url || "";
     notifyInput.disabled = settingsBusy;
   }
 }
 
-async function saveSettings(patch) {
-  if (settingsBusy) {
-    renderSettings();
-    return false;
-  }
+function showSettingsError(text) {
+  const box = $("settings-error");
+  if (!box) return;
+  box.hidden = !text;
+  box.textContent = text || "";
+}
+
+function saveSettings(patch) {
+  // Queue patches in order so a fast second click is never dropped or
+  // reverted by an earlier save completing out of order.
+  const run = settingsQueue.then(() => doSaveSettings(patch));
+  settingsQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+async function doSaveSettings(patch) {
   settingsBusy = true;
+  renderSettings();
   const before = Object.assign({}, settingsState);
   settingsState = Object.assign({}, settingsState, patch);
   let ok = false;
   try {
     const data = await api("/api/settings", { method: "POST", body: JSON.stringify(patch) });
-    if (data && typeof data === "object") settingsState = Object.assign({}, before, data);
+    if (data && typeof data === "object") settingsState = Object.assign({}, settingsState, data);
+    for (const key of Object.keys(patch)) dirtyFields[key] = false;
+    showSettingsError("");
     banner = null;
     ok = true;
   } catch (err) {
-    settingsState = before;
-    banner = { tone: "error", text: err.message };
+    for (const key of Object.keys(patch)) {
+      // Restore toggles/selects, but keep the user's typed URL text intact.
+      if (key === "probe_url" || key === "notify_url") {
+        dirtyFields[key] = true;
+      } else if (Object.prototype.hasOwnProperty.call(before, key)) {
+        settingsState[key] = before[key];
+      }
+    }
+    showSettingsError(err.message || "Could not save that setting. Try again.");
   }
   settingsBusy = false;
   renderBanner();
   renderSettings();
+  if (currentResult && !screens.results.hidden) renderStatus();
   return ok;
 }
 
@@ -868,7 +978,7 @@ async function toggleWatch(enabled) {
 }
 
 async function pollWatch() {
-  if (watchPolling || document.hidden || !watchStatus.running) return;
+  if (watchPolling || document.hidden || !TOKEN) return;
   watchPolling = true;
   try {
     const previous = watchStatus.last_checked;
@@ -894,39 +1004,33 @@ async function pollWatch() {
 
 /* ---------- History ---------- */
 
-function renderHistory() {
-  const section = $("history-section");
-  const list = $("history-list");
-  list.replaceChildren();
-  $("history-count").textContent = historyActions.length ? String(historyActions.length) : "";
-  if (!historyActions.length) {
-    section.hidden = true;
-    syncActivityStack();
-    return;
+function buildHistoryItem(action) {
+  const item = el("div", null, "log-item");
+  let lamp = "lamp-green";
+  if (action.status === "undone") lamp = "lamp-idle";
+  else if (action.status === "failed" || action.status === "unverified") lamp = "lamp-orange";
+  item.appendChild(el("span", null, "lamp " + lamp));
+  const copy = el("div", null, "log-copy");
+  copy.appendChild(el("p", action.title || "Change", "log-title"));
+  const when = formatTime(action.undone_at || action.at);
+  copy.appendChild(el("p", (action.detail || "") + (when ? " · " + when : ""), "log-detail"));
+  item.appendChild(copy);
+  const canUndo = action.status !== "undone" && (action.status === "fixed" || action.status === "unverified" || action.deleted === true);
+  if (canUndo) {
+    const undo = el("button", "Undo", "btn btn-secondary btn-sm");
+    undo.type = "button";
+    undo.dataset.focusKey = "undo-history:" + action.id;
+    undo.disabled = pendingUndo.has(action.id);
+    undo.addEventListener("click", () => undoAction(action.id));
+    item.appendChild(undo);
   }
-  section.hidden = false;
+  return item;
+}
+
+function renderHistoryList(listEl, onRender) {
+  listEl.replaceChildren();
   const visible = historyExpanded ? historyActions : historyActions.slice(0, LOG_VISIBLE_LIMIT);
-  visible.forEach((action) => {
-    const item = el("div", null, "log-item");
-    let lamp = "lamp-green";
-    if (action.status === "undone") lamp = "lamp-idle";
-    else if (action.status === "failed" || action.status === "unverified") lamp = "lamp-orange";
-    item.appendChild(el("span", null, "lamp " + lamp));
-    const copy = el("div", null, "log-copy");
-    copy.appendChild(el("p", action.title || "Change", "log-title"));
-    const when = formatTime(action.at);
-    copy.appendChild(el("p", (action.detail || "") + (when ? " · " + when : ""), "log-detail"));
-    item.appendChild(copy);
-    if (action.status === "fixed" || action.status === "unverified") {
-      const undo = el("button", "Undo", "btn btn-secondary btn-sm");
-      undo.type = "button";
-      undo.dataset.focusKey = "undo-history:" + action.id;
-      undo.disabled = pendingUndo.has(action.id);
-      undo.addEventListener("click", () => undoAction(action.id));
-      item.appendChild(undo);
-    }
-    list.appendChild(item);
-  });
+  visible.forEach((action) => listEl.appendChild(buildHistoryItem(action)));
   if (historyActions.length > LOG_VISIBLE_LIMIT) {
     const more = el("div", null, "log-more");
     const toggle = el("button", historyExpanded ? "Show fewer" : "Show older", "btn btn-secondary btn-sm");
@@ -934,14 +1038,39 @@ function renderHistory() {
     toggle.setAttribute("aria-expanded", String(historyExpanded));
     toggle.addEventListener("click", () => {
       historyExpanded = !historyExpanded;
-      renderHistory();
-      const next = $("history-list").querySelector(".log-more button");
-      if (next) next.focus({ preventScroll: true });
+      onRender();
     });
     more.appendChild(toggle);
-    list.appendChild(more);
+    listEl.appendChild(more);
   }
+}
+
+function renderHistory() {
+  const section = $("history-section");
+  if (!section) return;
+  const onResults = screens.results && !screens.results.hidden;
+  $("history-count").textContent = historyActions.length ? String(historyActions.length) : "";
+  if (!historyActions.length || !onResults) {
+    section.hidden = true;
+    syncActivityStack();
+    return;
+  }
+  section.hidden = false;
+  renderHistoryList($("history-list"), renderHistory);
   syncActivityStack();
+}
+
+function renderWelcomeHistory() {
+  const section = $("welcome-history");
+  if (!section) return;
+  const onWelcome = screens.welcome && !screens.welcome.hidden;
+  $("welcome-history-count").textContent = historyActions.length ? String(historyActions.length) : "";
+  if (!historyActions.length || !onWelcome) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  renderHistoryList($("welcome-history-list"), renderWelcomeHistory);
 }
 
 /* ---------- Devices ---------- */
@@ -969,7 +1098,7 @@ function buildService(device, service) {
   if (service.port != null) rows.push(["Port", `${service.port}/${service.protocol || "tcp"}`]);
   rows.push(["Evidence", service.evidence]);
   appendTechRows(rows, service.tech);
-  block.appendChild(buildDetails(rows));
+  block.appendChild(buildDetails(rows, "svc:" + (device.ip || device.id || "dev") + ":" + (service.port || 0) + ":" + (service.name || "s")));
   return block;
 }
 
@@ -988,7 +1117,7 @@ function renderDevices() {
     head.appendChild(iconTile(icon, "device-icon"));
     let name = device.name || "Unknown device";
     if (name === "Unknown device" && device.vendor) name = `${device.vendor} device`;
-    head.appendChild(el("h4", device.ip ? `${name} · ${device.ip}` : name, "device-name"));
+    head.appendChild(el("h4", name, "device-name"));
     if (device.is_self) head.appendChild(el("span", "This device", "tag"));
     row.appendChild(head);
     const services = device.services || [];
@@ -1080,38 +1209,39 @@ async function fixExposure(exposureId) {
   if (pendingFix.has(exposureId)) return "skipped";
   pendingFix.add(exposureId);
   delete failedFixes[exposureId];
-  renderAll();
+  if (currentResult) renderAll();
   try {
     const data = await api("/api/fix", {
       method: "POST",
       body: JSON.stringify({ exposure_id: exposureId }),
     });
-    pendingFix.delete(exposureId);
     if (data.result) currentResult = data.result;
     await Promise.all([loadHistory(), loadWatch()]);
     const action = data.action || {};
     if (action.status === "fixed" || action.status === "unverified") {
       banner = {
-        tone: action.status === "fixed" ? "success" : "warning",
+        tone: action.status === "fixed" && action.verified !== false ? "success" : "warning",
         text: action.title + ". " + action.detail,
         actionId: action.id,
       };
-      renderAll();
-      return action.status;
+      return action.status === "fixed" ? "fixed" : "unverified";
     }
     const message = action.detail || "The router did not accept the change. You can close it by hand with the steps below.";
     failedFixes[exposureId] = message;
     openSteps.add(exposureId);
-    banner = { tone: "error", text: action.title ? action.title + ". " + message : message };
-    renderAll();
+    banner = { tone: "error", text: action.title ? action.title + ". " + message : message, actionId: action.deleted ? action.id : undefined };
     return "failed";
   } catch (err) {
-    pendingFix.delete(exposureId);
     failedFixes[exposureId] = err.message;
     openSteps.add(exposureId);
     banner = { tone: "error", text: err.message };
-    renderAll();
     return "failed";
+  } finally {
+    pendingFix.delete(exposureId);
+    if (currentResult && (!screens.results.hidden || pendingFix.size > 0)) renderAll();
+    renderBanner();
+    renderHistory();
+    renderWelcomeHistory();
   }
 }
 
@@ -1124,22 +1254,32 @@ async function fixAllFixable() {
   bulkFixing = true;
   renderAll();
   const outcomes = [];
-  for (const id of ids) {
-    const stillFixable = (currentResult.exposures || []).some((e) => e.id === id && e.fixable);
-    if (!stillFixable) continue;
-    outcomes.push(await fixExposure(id));
+  try {
+    for (const id of ids) {
+      const stillFixable = (currentResult.exposures || []).some((e) => e.id === id && e.fixable);
+      if (!stillFixable) continue;
+      outcomes.push(await fixExposure(id));
+    }
+  } finally {
+    bulkFixing = false;
   }
-  const closed = outcomes.filter((s) => s === "fixed" || s === "unverified").length;
-  const failed = outcomes.length - closed;
-  if (failed === 0) {
+  const verifiedClosed = outcomes.filter((s) => s === "fixed").length;
+  const unverifiedClosed = outcomes.filter((s) => s === "unverified").length;
+  const failed = outcomes.length - verifiedClosed - unverifiedClosed;
+  if (failed === 0 && unverifiedClosed === 0) {
     banner = {
       tone: "success",
-      text: `Guardian closed all ${closed} ${plural(closed, "opening", "openings")}.`,
+      text: `Guardian closed and double-checked all ${verifiedClosed} ${plural(verifiedClosed, "opening", "openings")}.`,
     };
-  } else if (closed > 0) {
+  } else if (failed === 0 && unverifiedClosed > 0) {
     banner = {
       tone: "warning",
-      text: `Guardian closed ${closed} of ${outcomes.length} openings. ${failed} ${plural(failed, "needs", "need")} a quick walk-through below.`,
+      text: `Guardian removed ${unverifiedClosed + verifiedClosed} router rules, but ${unverifiedClosed} could not be double-checked from outside. Check Undo in What I did if needed.`,
+    };
+  } else if (verifiedClosed + unverifiedClosed > 0) {
+    banner = {
+      tone: "warning",
+      text: `Guardian closed ${verifiedClosed + unverifiedClosed} of ${outcomes.length} openings (${unverifiedClosed} not double-checked). ${failed} ${plural(failed, "needs", "need")} a quick walk-through below.`,
     };
   } else {
     banner = {
@@ -1147,29 +1287,31 @@ async function fixAllFixable() {
       text: `Guardian couldn't close those this time. The steps below show how to close ${plural(failed, "it", "them")} by hand.`,
     };
   }
-  bulkFixing = false;
   renderAll();
 }
 
 async function undoAction(actionId) {
   if (!actionId || pendingUndo.has(actionId)) return;
   pendingUndo.add(actionId);
-  renderAll();
+  if (currentResult) renderAll();
+  renderWelcomeHistory();
   try {
     const data = await api("/api/undo", {
       method: "POST",
       body: JSON.stringify({ action_id: actionId }),
     });
-    pendingUndo.delete(actionId);
     if (data.result) currentResult = data.result;
     await Promise.all([loadHistory(), loadWatch()]);
     const action = data.action || {};
     banner = { tone: "success", text: (action.title || "Put back") + ". " + (action.detail || "") };
-    renderAll();
   } catch (err) {
-    pendingUndo.delete(actionId);
     banner = { tone: "error", text: err.message };
-    renderAll();
+  } finally {
+    pendingUndo.delete(actionId);
+    if (currentResult) renderAll();
+    renderBanner();
+    renderHistory();
+    renderWelcomeHistory();
   }
 }
 
@@ -1182,6 +1324,13 @@ $("start-btn").addEventListener("click", startScan);
 $("rescan-btn").addEventListener("click", startScan);
 $("fix-all-btn").addEventListener("click", fixAllFixable);
 $("retry-btn").addEventListener("click", startScan);
+$("back-to-results-btn").addEventListener("click", () => {
+  if (currentResult) {
+    renderAll();
+    showScreen("results");
+  }
+});
+$("reload-btn").addEventListener("click", () => location.reload());
 $("watch-toggle").addEventListener("change", (event) => {
   toggleWatch(event.target.checked);
 });
@@ -1201,7 +1350,11 @@ $("desktop-notify-toggle").addEventListener("change", (event) => {
 $("outside-check-toggle").addEventListener("change", (event) => {
   saveSettings({ outside_check_enabled: event.target.checked });
 });
+$("probe-url-input").addEventListener("input", () => {
+  dirtyFields.probe_url = true;
+});
 $("probe-url-input").addEventListener("change", (event) => {
+  dirtyFields.probe_url = true;
   saveSettings({ probe_url: event.target.value.trim() });
 });
 $("probe-url-input").addEventListener("keydown", (event) => {
@@ -1210,7 +1363,11 @@ $("probe-url-input").addEventListener("keydown", (event) => {
     event.target.blur();
   }
 });
+$("notify-url-input").addEventListener("input", () => {
+  dirtyFields.notify_url = true;
+});
 $("notify-url-input").addEventListener("change", (event) => {
+  dirtyFields.notify_url = true;
   saveSettings({ notify_url: event.target.value.trim() });
 });
 $("notify-url-input").addEventListener("keydown", (event) => {
@@ -1227,6 +1384,13 @@ initSteps();
 setStepState(1);
 
 (async function loadInitial() {
+  renderTokenNotice();
+  if (!TOKEN) {
+    renderSettings();
+    renderHistory();
+    renderWelcomeHistory();
+    return;
+  }
   try {
     const [last, hist, watch, desktop, settingsData] = await Promise.all([
       api("/api/last").catch(() => null),
@@ -1248,6 +1412,12 @@ setStepState(1);
       settingsState = Object.assign({}, settingsState, settingsData);
     }
     renderSettings();
+    renderWatch();
+    renderWelcomeHistory();
+    if (!settingsData && !watch) {
+      showErrorScreen("Guardian restarted and this page has an old session. Press Reload page, or reopen Guardian from the tray icon.", false, true);
+      return;
+    }
     if (last && (last.summary || last.devices)) {
       currentResult = last;
       renderAll();

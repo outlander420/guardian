@@ -85,7 +85,64 @@ func WriteEndpoint(lockPath, localURL, token string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(endpointPath(lockPath), data, 0o600)
+	path := endpointPath(lockPath)
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".focus-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		cleanup()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		cleanup()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
+}
+
+func readEndpoint(lockPath string) (endpointInfo, *url.URL, bool) {
+	var ep endpointInfo
+	if lockPath == "" {
+		return ep, nil, false
+	}
+	data, err := os.ReadFile(endpointPath(lockPath))
+	if err != nil {
+		return ep, nil, false
+	}
+	if err := json.Unmarshal(data, &ep); err != nil {
+		return ep, nil, false
+	}
+	parsed, err := url.Parse(ep.URL)
+	if err != nil || parsed.Scheme != "http" || parsed.Hostname() != "127.0.0.1" || parsed.Port() == "" || ep.Token == "" {
+		return ep, nil, false
+	}
+	return ep, parsed, true
+}
+
+// EndpointURL returns the running instance's UI URL with its token in the URL
+// fragment (never sent over HTTP). Only callers with filesystem permission to
+// read the per-user focus file can obtain it.
+func EndpointURL(lockPath string) string {
+	ep, parsed, ok := readEndpoint(lockPath)
+	if !ok {
+		return ""
+	}
+	parsed.Fragment = "token=" + ep.Token
+	return parsed.String()
 }
 
 // ClearEndpoint removes the focus endpoint file on shutdown.
@@ -101,16 +158,8 @@ func NotifyRunning(lockPath string) bool {
 	if lockPath == "" {
 		return false
 	}
-	data, err := os.ReadFile(endpointPath(lockPath))
-	if err != nil {
-		return false
-	}
-	var ep endpointInfo
-	if err := json.Unmarshal(data, &ep); err != nil {
-		return false
-	}
-	parsed, err := url.Parse(ep.URL)
-	if err != nil || parsed.Scheme != "http" || parsed.Hostname() != "127.0.0.1" || parsed.Port() == "" || ep.Token == "" {
+	ep, parsed, ok := readEndpoint(lockPath)
+	if !ok {
 		return false
 	}
 	req, err := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+parsed.Port()+"/api/focus", nil)

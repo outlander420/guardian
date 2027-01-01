@@ -9,6 +9,7 @@ import { connect } from "cloudflare:sockets";
 
 const MAX_PORTS = 20;
 const CONNECT_TIMEOUT_MS = 2000;
+const MAX_ATTEMPTS = 2;
 const MAX_BODY_BYTES = 4096;
 const RATE_LIMIT_MAX = 60;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -67,23 +68,72 @@ function validPort(port) {
   return Number.isInteger(port) && port >= 1 && port <= 65535;
 }
 
-function withTimeout(promise, ms) {
+function withTimeout(promise, ms, onTimeout) {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error("timeout")), ms);
+    timer = setTimeout(() => {
+      if (onTimeout) onTimeout();
+      reject(new Error("timeout"));
+    }, ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function checkPort(ip, port) {
+async function readBodyLimited(request, maxBytes) {
+  const body = request.body;
+  if (body && typeof body.getReader === "function") {
+    const reader = body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength) {
+          total += value.byteLength;
+          if (total > maxBytes) {
+            try {
+              await reader.cancel("body too large");
+            } catch {
+              // ignore cancel errors
+            }
+            return null;
+          }
+          chunks.push(value);
+        }
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // already released
+      }
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(merged);
+  }
+  const raw = typeof request.text === "function" ? await request.text() : "";
+  return new TextEncoder().encode(raw).byteLength > maxBytes ? null : raw;
+}
+
+async function attemptConnect(ip, port) {
   let socket;
+  let timedOut = false;
   try {
     socket = connect({ hostname: ip, port });
-    await withTimeout(socket.opened, CONNECT_TIMEOUT_MS);
-    return { port, open: true };
+    await withTimeout(socket.opened, CONNECT_TIMEOUT_MS, () => {
+      timedOut = true;
+    });
+    return { open: true };
   } catch (err) {
+    if (timedOut) return { open: false, timedOut: true, error: "timeout" };
     const message = err && err.message ? String(err.message).slice(0, 60) : "closed";
-    return { port, open: false, error: message };
+    return { open: false, timedOut: false, error: message };
   } finally {
     try {
       if (socket) await withTimeout(socket.close(), 1000);
@@ -91,6 +141,21 @@ async function checkPort(ip, port) {
       // already closed or timed out
     }
   }
+}
+
+async function checkPort(ip, port) {
+  // Many firewalls drop SYN packets instead of refusing, so a single timeout
+  // can be packet loss or a slow WAN link. Retry once before saying no answer.
+  let last = { open: false, timedOut: true, error: "timeout" };
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const r = await attemptConnect(ip, port);
+    if (r.open) return { port, open: true };
+    last = r;
+    if (!r.timedOut) break; // active refusal will not change on retry
+  }
+  return last.timedOut
+    ? { port, open: false, error: "timeout", reason: "timeout" }
+    : { port, open: false, error: last.error || "closed", reason: "refused" };
 }
 
 export default {
@@ -140,11 +205,11 @@ export default {
     }
     let raw;
     try {
-      raw = await request.text();
+      raw = await readBodyLimited(request, MAX_BODY_BYTES);
     } catch {
       return json({ error: "invalid body" }, 400, origin);
     }
-    if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+    if (raw === null) {
       return json({ error: "request body too large" }, 413, origin);
     }
     let body;

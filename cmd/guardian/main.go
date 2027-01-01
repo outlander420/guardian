@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -32,7 +33,7 @@ import (
 )
 
 var (
-	version         = "0.1.0-dev"
+	version         = "0.2.1-dev"
 	defaultProbeURL = ""
 )
 
@@ -122,8 +123,9 @@ func run(args []string) int {
 			OpenClawPorts: parsePorts(*openclawPorts),
 		}
 		prober := &settingsProber{
-			settings:    settingsMgr,
-			overrideURL: strings.TrimSpace(*probeURL),
+			settings:     settingsMgr,
+			overrideURL:  strings.TrimSpace(*probeURL),
+			flagOverride: visited["probe-url"],
 		}
 		findGateways := func(ctx context.Context) []audit.Gateway {
 			return audit.FindGateways(ctx, 2*time.Second)
@@ -138,13 +140,17 @@ func run(args []string) int {
 		overrideURL: strings.TrimSpace(*notifyURL),
 		desktop:     &notify.Desktop{},
 	}
+	// Serialize manual and watch scans on the shared pipeline so a slow watch
+	// scan can never race a manual Check again.
+	scanner = &lockedScanner{mu: &sync.Mutex{}, inner: scanner}
+
 	watcher := watch.New(watch.Config{
 		Scanner:  scanner,
 		Fixer:    fixer,
 		Notifier: notifier,
 		Allowed:  store.IsAllowed,
 		Interval: effectiveInterval,
-		AutoFix:  true,
+		AutoFix:  settingsMgr.Get().AutoFix,
 	})
 
 	focusCh := make(chan struct{}, 2)
@@ -186,17 +192,18 @@ func run(args []string) int {
 
 	ln, actualPort, err := listenLocal(*port)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "guardian: cannot listen on 127.0.0.1: %v\n", err)
+		reportFatal(fmt.Sprintf("Guardian could not open its local connection: %v", err))
 		return 1
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d", actualPort)
+	appURL := url + "#token=" + token
 	_ = singleinstance.WriteEndpoint(lockPath, url, token)
 
 	httpServer := &http.Server{
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      45 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
 
@@ -209,7 +216,7 @@ func run(args []string) int {
 	}()
 	defer watcher.Stop()
 	if settingsMgr.Get().WatchEnabled {
-		if err := srv.StartWatch(context.Background(), effectiveInterval, true); err != nil {
+		if err := srv.StartWatch(context.Background(), effectiveInterval, settingsMgr.Get().AutoFix); err != nil {
 			fmt.Fprintf(os.Stderr, "guardian: could not start keep watching: %v\n", err)
 		}
 	}
@@ -222,7 +229,7 @@ func run(args []string) int {
 
 	if desktopBuild {
 		err := presentDesktop(ctx, desktopOptions{
-			URL:         url,
+			URL:         appURL,
 			Autostart:   auto,
 			Smoke:       *smoke,
 			StartHidden: *autostartLaunch,
@@ -231,15 +238,15 @@ func run(args []string) int {
 		})
 		shutdown()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "guardian: %v\n", err)
+			reportFatal(fmt.Sprintf("Guardian could not open its window: %v", err))
 			return 1
 		}
 		return 0
 	}
 
-	fmt.Printf("Guardian %s is running at %s\n", version, url)
+	fmt.Printf("Guardian %s is running at %s\n", version, appURL)
 	if !*noOpen {
-		openBrowser(url)
+		openBrowser(appURL)
 	}
 
 	select {
@@ -266,8 +273,15 @@ func acquireInstanceLock() (*singleinstance.Lock, string, bool, int) {
 	}
 	lock, err := singleinstance.Acquire(path)
 	if errors.Is(err, singleinstance.ErrAlreadyRunning) {
-		_ = singleinstance.NotifyRunning(path)
-		fmt.Println(singleinstance.Message)
+		focused := desktopBuild && singleinstance.NotifyRunning(path)
+		if !focused {
+			if existingURL := singleinstance.EndpointURL(path); existingURL != "" {
+				_ = openBrowser(existingURL)
+				fmt.Printf("Guardian is already running: %s\n", existingURL)
+			} else {
+				fmt.Println(singleinstance.Message)
+			}
+		}
 		return nil, path, true, 0
 	}
 	if err != nil {
@@ -296,8 +310,32 @@ func loadSettings() *settings.Manager {
 // settingsProber resolves the live outside-check setting and probe URL on
 // each check so toggling or changing the URL takes effect without a restart.
 type settingsProber struct {
-	settings    *settings.Manager
-	overrideURL string
+	settings     *settings.Manager
+	overrideURL  string
+	flagOverride bool
+}
+
+func (p *settingsProber) target(current settings.Settings) string {
+	if p.flagOverride {
+		if v := strings.TrimSpace(p.overrideURL); v != "" {
+			return v
+		}
+	}
+	if v := strings.TrimSpace(current.ProbeURL); v != "" {
+		return v
+	}
+	return strings.TrimSpace(p.overrideURL)
+}
+
+type lockedScanner struct {
+	mu    *sync.Mutex
+	inner server.Scanner
+}
+
+func (l *lockedScanner) Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.inner.Scan(ctx, onProgress)
 }
 
 func (p *settingsProber) Enabled() bool {
@@ -311,11 +349,7 @@ func (p *settingsProber) Enabled() bool {
 			return false
 		}
 	}
-	target := strings.TrimSpace(current.ProbeURL)
-	if target == "" {
-		target = strings.TrimSpace(p.overrideURL)
-	}
-	return target != ""
+	return p.target(current) != ""
 }
 
 func (p *settingsProber) Check(ctx context.Context, ports []int) (probe.Result, error) {
@@ -329,10 +363,7 @@ func (p *settingsProber) Check(ctx context.Context, ports []int) (probe.Result, 
 			return probe.Result{}, probe.ErrNotConfigured
 		}
 	}
-	target := strings.TrimSpace(current.ProbeURL)
-	if target == "" {
-		target = strings.TrimSpace(p.overrideURL)
-	}
+	target := p.target(current)
 	if target == "" {
 		return probe.Result{}, probe.ErrNotConfigured
 	}
@@ -468,5 +499,10 @@ func openBrowser(url string) error {
 	default:
 		cmd = exec.Command("xdg-open", url)
 	}
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	// Reap the launcher child so it never stays as a zombie process.
+	go func() { _ = cmd.Wait() }()
+	return nil
 }

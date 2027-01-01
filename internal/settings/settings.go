@@ -28,6 +28,7 @@ type Settings struct {
 	NotifyURL            string `json:"notify_url"`
 	OutsideCheckEnabled  bool   `json:"outside_check_enabled"`
 	ProbeURL             string `json:"probe_url"`
+	AutoFix              bool   `json:"auto_fix"`
 }
 
 // Defaults returns the settings used when no file exists or it cannot be read.
@@ -35,6 +36,7 @@ func Defaults() Settings {
 	return Settings{
 		WatchIntervalSeconds: DefaultIntervalSeconds,
 		OutsideCheckEnabled:  true,
+		AutoFix:              true,
 	}
 }
 

@@ -169,3 +169,19 @@ func TestQuoteDesktopExecEscapesPercentAndNewlines(t *testing.T) {
 		t.Fatalf("quoteDesktopExec = %q, want %q", got, want)
 	}
 }
+
+func TestDarwinAutostartRejectsDMGAndTranslocatedPaths(t *testing.T) {
+	dir := t.TempDir()
+	for _, bin := range []string{
+		"/Volumes/Guardian/Guardian.app/Contents/MacOS/guardian",
+		"/private/var/folders/ab/cd/T/AppTranslocation/UUID/d/Guardian.app/Contents/MacOS/guardian",
+	} {
+		m := &Manager{GOOS: "darwin", HomeDir: dir, ConfigDir: dir, Binary: bin}
+		if err := m.Set(true); err == nil {
+			t.Errorf("Set(true) must refuse ephemeral binary path %q", bin)
+		}
+		if _, err := os.Stat(m.macPath()); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("no LaunchAgent plist should be written for %q", bin)
+		}
+	}
+}

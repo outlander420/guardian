@@ -243,7 +243,7 @@ func TestRunOnceResolvedNotifies(t *testing.T) {
 		t.Fatal(err)
 	}
 	notes := w.Status().Notifications
-	if len(notes) != 1 || notes[0].Tone != "success" || notes[0].Title != "No longer open" || !contains(notes[0].Message, "Camera stream is no longer reachable") {
+	if len(notes) != 1 || notes[0].Tone != "success" || notes[0].Title != "No longer open" || !contains(notes[0].Message, "Camera stream is no longer open") {
 		t.Errorf("unexpected resolved notification: %+v", notes)
 	}
 }
@@ -288,7 +288,8 @@ func TestStartStopTicker(t *testing.T) {
 	w := newTestWatcher(scanner, nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := w.Start(ctx, nil, nil, 15*time.Millisecond, true); err != nil {
+	emptySeed := model.Result{Exposures: []model.Exposure{}}
+	if err := w.Start(ctx, nil, &emptySeed, 15*time.Millisecond, true); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(2 * time.Second)
@@ -355,7 +356,8 @@ func TestStopDuringScanDoesNotAlert(t *testing.T) {
 	w := newTestWatcher(scanner, nil, notifier)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := w.Start(ctx, nil, nil, 15*time.Millisecond, true); err != nil {
+	emptySeed := model.Result{Exposures: []model.Exposure{}}
+	if err := w.Start(ctx, nil, &emptySeed, 15*time.Millisecond, true); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -429,7 +431,8 @@ func TestStopDuringAutoFixDoesNotAlert(t *testing.T) {
 	w := newTestWatcher(scanner, fixer, notifier)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := w.Start(ctx, nil, nil, 15*time.Millisecond, true); err != nil {
+	emptySeed := model.Result{Exposures: []model.Exposure{}}
+	if err := w.Start(ctx, nil, &emptySeed, 15*time.Millisecond, true); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -615,5 +618,171 @@ func TestSyncBaselineDuringScanPreventsStaleOverwrite(t *testing.T) {
 	w.mu.Unlock()
 	if stillPresent {
 		t.Fatal("stale in-flight scan overwrote SyncBaseline")
+	}
+}
+
+func TestAutoFixNeverTouchesUnconfirmedSuspectedExposure(t *testing.T) {
+	res := exposureResult()
+	res.Exposures[0].Status = model.ExposureSuspected
+	res.Exposures[0].Severity = model.RiskHigh
+	scanner := &fakeScanner{result: res}
+	fixer := &fakeFixer{}
+	w := newTestWatcher(scanner, fixer, nil)
+	w.mu.Lock()
+	w.autoFix = true
+	w.mu.Unlock()
+	if err := w.RunOnce(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixer.fixedIDs()) != 0 {
+		t.Fatalf("suspected exposure must never be auto-fixed: %v", fixer.fixedIDs())
+	}
+}
+
+func TestStartNilSeedFirstRunEstablishesBaselineWithoutAutoFix(t *testing.T) {
+	res := exposureResult()
+	scanner := &fakeScanner{result: res}
+	fixer := &fakeFixer{}
+	notifier := &fakeNotifier{}
+	w := newTestWatcher(scanner, fixer, notifier)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx, nil, nil, time.Hour, true); err != nil {
+		t.Fatal(err)
+	}
+	defer w.Stop()
+
+	var published *model.Result
+	if err := w.RunOnce(context.Background(), func(r model.Result) { published = &r }); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixer.fixedIDs()) != 0 {
+		t.Fatalf("baseline-establishing pass must not auto-fix: %v", fixer.fixedIDs())
+	}
+	if len(notifier.got) != 0 {
+		t.Fatalf("baseline-establishing pass must not send alerts: %+v", notifier.got)
+	}
+	if published == nil || len(published.Exposures) != 1 {
+		t.Fatalf("baseline result should still be published to UI: %+v", published)
+	}
+
+	// A genuinely new exposure on the next tick IS auto-fixed.
+	res2 := res
+	res2.Exposures = append(append([]model.Exposure(nil), res.Exposures...), model.Exposure{
+		ID: "exp-new-11434", Title: "Ollama can be seen from the internet", Severity: model.RiskHigh,
+		Status: model.ExposureConfirmed, ExternalPort: 11434, InternalPort: 11434, Protocol: "tcp", Fixable: true,
+	})
+	scanner2 := &fakeScanner{result: res2}
+	w.cfg.Scanner = scanner2
+	if err := w.RunOnce(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	ids := fixer.fixedIDs()
+	if len(ids) != 1 || ids[0] != "exp-new-11434" {
+		t.Fatalf("only the new exposure should be auto-fixed after baseline: %v", ids)
+	}
+}
+
+func TestStaleWatchScanSkipsPublishAndNotify(t *testing.T) {
+	res := exposureResult()
+	staleScan := &staleGenScanner{started: make(chan struct{}), release: make(chan struct{}), result: res}
+	notifier := &fakeNotifier{}
+	w := New(Config{Scanner: staleScan, Notifier: notifier, Interval: time.Hour, AutoFix: true})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx, nil, &res, time.Hour, true); err != nil {
+		t.Fatal(err)
+	}
+	defer w.Stop()
+
+	done := make(chan error, 1)
+	called := make(chan bool, 1)
+	go func() {
+		err := w.RunOnce(context.Background(), func(model.Result) { called <- true })
+		done <- err
+	}()
+	<-staleScan.started
+	w.SyncBaseline(&model.Result{})
+	close(staleScan.release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-called:
+		t.Fatal("stale scan must not overwrite server last result after SyncBaseline")
+	default:
+	}
+	if len(notifier.got) != 0 {
+		t.Fatalf("stale scan must not push notifications: %+v", notifier.got)
+	}
+}
+
+type staleGenScanner struct {
+	started chan struct{}
+	release chan struct{}
+	result  model.Result
+}
+
+func (b *staleGenScanner) Scan(ctx context.Context, _ func(model.Progress)) (model.Result, error) {
+	close(b.started)
+	select {
+	case <-b.release:
+	case <-ctx.Done():
+		return model.Result{}, ctx.Err()
+	}
+	return b.result, nil
+}
+
+func TestRouterIncompleteSuppressesNoLongerOpenAlert(t *testing.T) {
+	empty := model.Result{Exposures: []model.Exposure{}, RouterCheckIncomplete: true}
+	scanner := &fakeScanner{result: empty}
+	notifier := &fakeNotifier{}
+	w := newTestWatcher(scanner, &fakeFixer{}, notifier)
+	seed := exposureResult()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := w.Start(ctx, nil, &seed, time.Hour, false); err != nil {
+		t.Fatal(err)
+	}
+	defer w.Stop()
+	if err := w.RunOnce(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Status().Notifications) != 0 {
+		t.Fatalf("router miss must not announce 'no longer open': %+v", w.Status().Notifications)
+	}
+	w.mu.Lock()
+	_, kept := w.prev["exp-tcp-554"]
+	w.mu.Unlock()
+	if !kept {
+		t.Fatal("baseline entry must be carried forward across transient router miss")
+	}
+}
+
+type failingNotifier struct{}
+
+func (failingNotifier) Notify(ctx context.Context, n model.Notification) error {
+	return errors.New("webhook down")
+}
+
+func TestFailedNotifierDeliveryRecordedInAlerts(t *testing.T) {
+	res := exposureResult()
+	res.Exposures[0].Fixable = false
+	scanner := &fakeScanner{result: res}
+	w := newTestWatcher(scanner, nil, failingNotifier{})
+	w.mu.Lock()
+	w.autoFix = false
+	w.mu.Unlock()
+	if err := w.RunOnce(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, n := range w.Status().Notifications {
+		if n.Title == "A message could not be sent" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("delivery failure must surface in in-app alerts: %+v", w.Status().Notifications)
 	}
 }

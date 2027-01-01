@@ -67,9 +67,10 @@ Run from the project root:
 ## Docs
 
 - `PRODUCT.md` — product truth (audience, behavior, constraints)
-- `DESIGN.md` — interface direction (Braun Functionalism), tokens, components
+- `DESIGN.md` — interface direction (Nordic Utility; supersedes earlier Braun D-G-005/006 tokens), tokens, components
 - `docs/VISION.md` — product brief, experience principles, wedge, MVP scope
-- `docs/SPEC-g001.md` … `docs/SPEC-g005.md` — slice contracts
+- `docs/SPEC-g001.md` … `docs/SPEC-g006b.md` — slice contracts (later polish/hardening slices recorded in `feature_list.json`)
+- `docs/RELEASE-CHECKLIST.md` — step-by-step release procedure
 - `DECISIONS.md` — append-only, hard-to-reverse decisions
 - `feature_list.json` — feature states, verification, evidence
 - `progress.md` — current verified state + session log

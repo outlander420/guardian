@@ -18,7 +18,12 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          MESSAGE="Need 10 testers for Guardian 0.1.5. Can you help?\n\nDownload: https://github.com/outlander420/guardian/releases/tag/v0.1.5\n\nTester queue: https://github.com/outlander420/guardian/discussions/2"
+          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+            echo "::notice::Telegram secrets are not set; skipping reminder."
+            exit 0
+          fi
+          MESSAGE=$'Weekly nudge: Guardian is still looking for a few non-technical testers.\n\nFree online check (nothing to install): https://outlander420.github.io/guardian/#quick-check-section\n\nDesktop app download: https://github.com/outlander420/guardian/releases/latest\n\nTester queue: https://github.com/outlander420/guardian/discussions/2'
+
           curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
             --data-urlencode "text=${MESSAGE}" \

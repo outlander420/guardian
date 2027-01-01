@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
 	"sync"
+	"time"
 
 	"guardian/internal/model"
 )
@@ -18,6 +20,7 @@ type Store struct {
 	mu      sync.Mutex
 	path    string
 	actions []model.Action
+	seq     uint64
 }
 
 // NewMemoryStore returns a store that lives only for this run.
@@ -42,7 +45,22 @@ func NewStore(path string) (*Store, error) {
 		return s, nil
 	}
 	if err := json.Unmarshal(data, &s.actions); err != nil {
+		// Quarantine a corrupt file and keep a working persistent store on the
+		// same path rather than dropping to memory-only for the whole session.
+		backup := fmt.Sprintf("%s.corrupt-%d", path, time.Now().Unix())
+		if renameErr := os.Rename(path, backup); renameErr == nil {
+			log.Printf("guardian: moved unreadable fix history to %s: %v", backup, err)
+			return s, nil
+		}
 		return nil, fmt.Errorf("parse history: %w", err)
+	}
+	for i := range s.actions {
+		if s.actions[i].Revision == 0 {
+			s.actions[i].Revision = uint64(i + 1)
+		}
+		if s.actions[i].Revision > s.seq {
+			s.seq = s.actions[i].Revision
+		}
 	}
 	return s, nil
 }
@@ -50,24 +68,38 @@ func NewStore(path string) (*Store, error) {
 const maxStoredActions = 200
 
 // Append adds an action (oldest first internally) and caps history size.
+// In-memory state changes only after the file write succeeds.
 func (s *Store) Append(action model.Action) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.actions = append(s.actions, action)
-	if len(s.actions) > maxStoredActions {
-		s.actions = append([]model.Action(nil), s.actions[len(s.actions)-maxStoredActions:]...)
+	action.Revision = s.seq + 1
+	next := append(append([]model.Action(nil), s.actions...), action)
+	if len(next) > maxStoredActions {
+		next = append([]model.Action(nil), next[len(next)-maxStoredActions:]...)
 	}
-	return s.saveLocked()
+	if err := s.saveActionsLocked(next); err != nil {
+		return err
+	}
+	s.actions = next
+	s.seq = action.Revision
+	return nil
 }
 
-// Update replaces the action with the same id.
+// Update replaces the action with the same id (persisted before memory update).
 func (s *Store) Update(action model.Action) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.actions {
 		if s.actions[i].ID == action.ID {
-			s.actions[i] = action
-			return s.saveLocked()
+			action.Revision = s.seq + 1
+			next := append([]model.Action(nil), s.actions...)
+			next[i] = action
+			if err := s.saveActionsLocked(next); err != nil {
+				return err
+			}
+			s.actions = next
+			s.seq = action.Revision
+			return nil
 		}
 	}
 	return ErrActionNotFound
@@ -91,12 +123,22 @@ func (s *Store) IsAllowed(exposureID string) bool {
 	if s == nil || exposureID == "" {
 		return false
 	}
-	for _, action := range s.List() {
-		if action.ExposureID == exposureID {
-			return action.Status == model.ActionUndone
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found := false
+	var bestRevision uint64
+	latestUndone := false
+	for _, action := range s.actions {
+		if action.ExposureID != exposureID {
+			continue
+		}
+		if !found || action.Revision >= bestRevision {
+			found = true
+			bestRevision = action.Revision
+			latestUndone = action.Status == model.ActionUndone
 		}
 	}
-	return false
+	return latestUndone
 }
 
 // List returns a copy of the actions, newest first by time (ties keep the
@@ -126,7 +168,7 @@ func (s *Store) List() []model.Action {
 	return out
 }
 
-func (s *Store) saveLocked() error {
+func (s *Store) saveActionsLocked(actions []model.Action) error {
 	if s.path == "" {
 		return nil
 	}
@@ -134,13 +176,34 @@ func (s *Store) saveLocked() error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(s.actions, "", "  ")
+	data, err := json.MarshalIndent(actions, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	tmp, err := os.CreateTemp(dir, ".history-*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	name := tmp.Name()
+	cleanup := func() {
+		_ = tmp.Close()
+		_ = os.Remove(name)
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		cleanup()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		cleanup()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(name)
+		return err
+	}
+	if err := os.Rename(name, s.path); err != nil {
+		_ = os.Remove(name)
+		return err
+	}
+	return nil
 }

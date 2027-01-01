@@ -29,6 +29,7 @@
 <script src="../check.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <div class="shell">
   <header class="topbar">
     <a class="brand" href="../index.html" aria-label="Guardian home">
@@ -43,11 +44,11 @@
     <nav class="nav" aria-label="Main">
       <a href="../index.html">Home</a>
       <a href="../index.html#guides">All guides</a>
-      <a class="nav-key" href="https://github.com/outlander420/guardian/releases">Download</a>
+      <a class="nav-key" href="https://github.com/outlander420/guardian/releases/latest">Download</a>
     </nav>
   </header>
 
-  <main class="guide-article">
+  <main id="main" class="guide-article">
     <p class="guide-breadcrumb"><a href="../index.html">Guardian</a> / <a href="../index.html#guides">Guides</a> / UPnP router ports</p>
     <h1>How to find and close hidden UPnP port forwards on your home router</h1>
     <p class="lead">UPnP (Universal Plug and Play) lets any app or device on your Wi-Fi quietly ask your router to open a port to the internet — without asking you first. Some rules stay open long after you stop using the app.</p>
@@ -61,7 +62,7 @@
       <section>
         <h2>How to see your router's hidden UPnP list</h2>
         <ol class="guide-steps">
-          <li><strong>Automatic (no terminal):</strong> download the free <a href="https://github.com/outlander420/guardian/releases">Guardian desktop app</a>. It queries your router's UPnP table on your local Wi-Fi and matches every rule to the device and service running behind it.</li>
+          <li><strong>Automatic (no terminal):</strong> download the free <a href="https://github.com/outlander420/guardian/releases/latest">Guardian desktop app</a>. It queries your router's UPnP table on your local Wi-Fi and matches every rule to the device and service running behind it.</li>
           <li><strong>Remove risky rules with Undo:</strong> Guardian lets you close UPnP mappings with one button, re-checks from outside to confirm the port stopped answering, and keeps an <strong>Undo</strong> button in case a game console or media app needed that rule.</li>
           <li><strong>Keep watching safely:</strong> when Keep watching is on, Guardian checks on a schedule, only auto-closes recognized risky/AI openings (so it won't silently break unknown apps like games or Plex), and respects anything you undid.</li>
           <li><strong>Manual option:</strong> sign in to your router's settings page (usually printed on the router label), look under <strong>UPnP</strong> or <strong>Port Forwarding</strong>, review active rules, and disable UPnP if nothing on your network needs automatic port opening.</li>

@@ -9,7 +9,7 @@ const source = fs
   .readFileSync(path.join(__dirname, "worker.js"), "utf8")
   .replace(
     /import\s*\{\s*connect\s*\}\s*from\s*["']cloudflare:sockets["'];?/,
-    'const connect = () => { throw new Error("connect disabled in test"); };'
+    'const connect = (opts) => (globalThis.__guardianTestConnect || (() => { throw new Error("connect disabled in test"); }))(opts);'
   );
 const workerModule = import(
   "data:text/javascript;base64," + Buffer.from(source, "utf8").toString("base64")
@@ -178,4 +178,68 @@ test("CORS allows GitHub Pages and localhost origins only", async () => {
     })
   );
   assert.equal(evilPreflight.status, 403);
+});
+
+test("streaming bodies above 4 KB are cancelled early without buffering", async () => {
+  const worker = (await workerModule).default;
+  let cancelled = false;
+  const chunk = new TextEncoder().encode("x".repeat(2048));
+  let pulls = 0;
+  const fakeBody = {
+    getReader() {
+      return {
+        async read() {
+          pulls += 1;
+          return { done: false, value: chunk };
+        },
+        async cancel() {
+          cancelled = true;
+        },
+        releaseLock() {},
+      };
+    },
+  };
+  const res = await worker.fetch({
+    method: "POST",
+    url: "https://probe.example/check",
+    headers: new Headers({ "CF-Connecting-IP": "198.51.100.50", "Content-Type": "application/json" }),
+    body: fakeBody,
+  });
+  assert.equal(res.status, 413);
+  assert.equal(cancelled, true);
+  assert.ok(pulls <= 3, `expected early cancel, pulled ${pulls} chunks`);
+});
+
+test("check results distinguish open, refused and timeout with reason codes", async (t) => {
+  const worker = (await workerModule).default;
+  t.after(() => {
+    delete globalThis.__guardianTestConnect;
+  });
+  let timeoutAttempts = 0;
+  globalThis.__guardianTestConnect = ({ port }) => {
+    if (port === 554) {
+      return { opened: Promise.resolve(), close: () => Promise.resolve() };
+    }
+    if (port === 8080) {
+      return { opened: Promise.reject(new Error("connection refused")), close: () => Promise.resolve() };
+    }
+    // 11434 hangs until the client timeout fires (twice: retried once).
+    timeoutAttempts += 1;
+    return { opened: new Promise(() => {}), close: () => Promise.resolve() };
+  };
+  const res = await worker.fetch(
+    request({
+      headers: { "CF-Connecting-IP": "198.51.100.51", "Content-Type": "application/json" },
+      body: JSON.stringify({ ports: [554, 8080, 11434], nonce: "reasons-1" }),
+    })
+  );
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  const byPort = new Map(data.results.map((r) => [r.port, r]));
+  assert.deepEqual(byPort.get(554), { port: 554, open: true });
+  assert.equal(byPort.get(8080).open, false);
+  assert.equal(byPort.get(8080).reason, "refused");
+  assert.equal(byPort.get(11434).open, false);
+  assert.equal(byPort.get(11434).reason, "timeout");
+  assert.equal(timeoutAttempts, 2, "timed-out port must be retried once");
 });

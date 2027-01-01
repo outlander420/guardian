@@ -99,7 +99,7 @@ func newFakeRouter(t *testing.T) (*httptest.Server, *[]string) {
 func TestOpenGatewayAndMappings(t *testing.T) {
 	ts, deleted := newFakeRouter(t)
 	ctx := context.Background()
-	gw, err := OpenGateway(ctx, ts.URL+"/desc.xml", nil)
+	gw, err := OpenGateway(ctx, ts.URL+"/desc.xml", ts.Client())
 	if err != nil {
 		t.Fatalf("open gateway: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestGatewayDescriptionErrors(t *testing.T) {
 		http.Error(w, "nope", http.StatusServiceUnavailable)
 	}))
 	defer ts.Close()
-	if _, err := OpenGateway(context.Background(), ts.URL, nil); err == nil {
+	if _, err := OpenGateway(context.Background(), ts.URL, ts.Client()); err == nil {
 		t.Error("non-200 description must fail")
 	}
 }
@@ -168,7 +168,7 @@ func TestMappingsFirstEntryError(t *testing.T) {
 		fmt.Fprint(w, `<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>501</errorCode><errorDescription>Action Failed</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
 	}))
 	defer ts.Close()
-	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil)
+	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", ts.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,6 +236,11 @@ func TestOpenGatewayValidatesLocation(t *testing.T) {
 		"http://8.8.8.8/desc.xml",
 		"http://[fe80::1]/desc.xml",
 		"http://user:pass@192.168.1.1/desc.xml",
+		"http://127.0.0.1/desc.xml",
+		"http://2130706433/desc.xml",
+		"http://0x7f000001/desc.xml",
+		"http://169.254.169.254/latest/meta-data",
+		"http://169.254.1.1/desc.xml",
 		"file:///etc/passwd",
 		"not a url",
 	} {
@@ -247,8 +252,6 @@ func TestOpenGatewayValidatesLocation(t *testing.T) {
 		"http://192.168.1.1/desc.xml",
 		"http://10.0.0.1:5000/desc.xml",
 		"http://172.16.0.1/desc.xml",
-		"http://169.254.1.1/desc.xml",
-		"http://127.0.0.1/desc.xml",
 	} {
 		if _, err := validateLocationURL(ctx, loc); err != nil {
 			t.Errorf("validateLocationURL(%q) = %v, want allowed", loc, err)
@@ -267,7 +270,7 @@ func TestOpenGatewayRefusesRedirects(t *testing.T) {
 		http.Redirect(w, r, target.URL+"/desc.xml", http.StatusFound)
 	}))
 	defer redirector.Close()
-	_, err := OpenGateway(context.Background(), redirector.URL+"/desc.xml", nil)
+	_, err := OpenGateway(context.Background(), redirector.URL+"/desc.xml", redirector.Client())
 	if err == nil || !strings.Contains(err.Error(), "302") {
 		t.Fatalf("redirect must be refused with 302 error, got %v", err)
 	}
@@ -309,7 +312,7 @@ func TestGatewayRemoteHostRoundTrip(t *testing.T) {
 	}))
 	defer ts.Close()
 	ctx := context.Background()
-	gw, err := OpenGateway(ctx, ts.URL+"/desc.xml", nil)
+	gw, err := OpenGateway(ctx, ts.URL+"/desc.xml", ts.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +355,7 @@ func TestGatewayAddMappingSOAP(t *testing.T) {
 		}
 	}))
 	defer ts.Close()
-	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil)
+	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", ts.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +385,7 @@ func TestOpenGatewayRejectsExternalControlURL(t *testing.T) {
 		fmt.Fprint(w, evilDesc)
 	}))
 	defer ts.Close()
-	if _, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil); err == nil {
+	if _, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", ts.Client()); err == nil {
 		t.Fatal("OpenGateway must reject an external ControlURL")
 	}
 	if _, err := validateLocationURL(context.Background(), "http://169.254.169.254/latest/meta-data"); err == nil {
@@ -424,11 +427,103 @@ func TestGatewayMappingsReturnsErrorOnUnexpectedSOAPFailure(t *testing.T) {
 		}
 	}))
 	defer ts.Close()
-	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", nil)
+	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", ts.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := gw.Mappings(context.Background()); err == nil {
 		t.Fatal("expected error on unexpected mid-list SOAP 501 failure")
+	}
+}
+
+func TestUPnPDeleteMappingProtocolAndEscape(t *testing.T) {
+	var gotBody string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/desc.xml" {
+			fmt.Fprint(w, testDescription)
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:DeletePortMappingResponse/></s:Body></s:Envelope>`)
+	}))
+	defer ts.Close()
+	ctx := context.Background()
+	gw, err := OpenGateway(ctx, ts.URL+"/desc.xml", ts.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.DeleteMapping(ctx, `tcp</NewProtocol><evil>`, 8080, ""); err == nil {
+		t.Fatal("malformed protocol must be rejected before sending")
+	}
+	if err := gw.DeleteMapping(ctx, "tcp", 8080, `x&<y`); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(gotBody, "<NewProtocol>TCP</NewProtocol>") || !strings.Contains(gotBody, "x&amp;&lt;y") {
+		t.Fatalf("unexpected SOAP args: %s", gotBody)
+	}
+	if err := gw.AddMapping(ctx, PortMapping{Protocol: "GRE", ExternalPort: 8080, InternalPort: 80}); err == nil {
+		t.Fatal("unsupported protocol must be rejected by AddMapping")
+	}
+}
+
+func TestUPnPProdRejectsLoopbackAndLinkLocal(t *testing.T) {
+	ctx := context.Background()
+	for _, u := range []string{
+		"http://127.0.0.1:8080/desc.xml",
+		"http://[::1]:8080/desc.xml",
+		"http://169.254.170.2/desc.xml",
+		"http://169.254.1.5/desc.xml",
+	} {
+		if _, err := OpenGateway(ctx, u, nil); err == nil {
+			t.Errorf("production OpenGateway must reject %s", u)
+		}
+	}
+}
+
+func TestUPnPOneBasedIndexAndHTTP200Fault(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/desc.xml" {
+			// Unescaped ampersand in friendlyName must not break parsing.
+			fmt.Fprint(w, strings.Replace(testDescription, "<friendlyName>Test Router</friendlyName>", "<friendlyName>Test & Router</friendlyName>", 1))
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		text := string(b)
+		m := indexRe.FindStringSubmatch(text)
+		if len(m) < 2 {
+			http.Error(w, "bad", 400)
+			return
+		}
+		w.Header().Set("Content-Type", "text/xml")
+		switch m[1] {
+		case "0":
+			w.WriteHeader(200)
+			fmt.Fprint(w, `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><detail><UPnPError><errorCode>713</errorCode><errorDescription>SpecifiedArrayIndexValid</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
+		case "1", "3":
+			port := "554"
+			if m[1] == "3" {
+				port = "8080"
+			}
+			fmt.Fprint(w, `<s:Envelope><s:Body><u:GetGenericPortMappingEntryResponse><NewExternalPort>`+port+`</NewExternalPort><NewProtocol>TCP</NewProtocol><NewInternalPort>`+port+`</NewInternalPort><NewInternalClient>192.168.1.20</NewInternalClient><NewEnabled>1</NewEnabled></u:GetGenericPortMappingEntryResponse></s:Body></s:Envelope>`)
+		case "2":
+			// One malformed row between valid ones must not abort the walk.
+			fmt.Fprint(w, `<s:Envelope><s:Body><broken/></s:Body></s:Envelope>`)
+		default:
+			w.WriteHeader(500)
+			fmt.Fprint(w, `<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>713</errorCode></UPnPError></detail></s:Fault></s:Body></s:Envelope>`)
+		}
+	}))
+	defer ts.Close()
+	gw, err := OpenGateway(context.Background(), ts.URL+"/desc.xml", ts.Client())
+	if err != nil {
+		t.Fatalf("unescaped ampersand description must parse: %v", err)
+	}
+	ms, err := gw.Mappings(context.Background())
+	if err != nil {
+		t.Fatalf("one-based list must succeed: %v", err)
+	}
+	if len(ms) != 2 || ms[0].ExternalPort != 554 || ms[1].ExternalPort != 8080 {
+		t.Fatalf("unexpected mappings: %+v", ms)
 	}
 }

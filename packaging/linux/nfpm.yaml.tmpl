@@ -37,12 +37,20 @@ contents:
     dst: /usr/share/icons/hicolor/512x512/apps/guardian.png
   - src: ${DIST}/THIRD-PARTY-NOTICES.md
     dst: /usr/share/doc/guardian/THIRD-PARTY-NOTICES.md
+  - src: ${DIST}/LICENSE
+    dst: /usr/share/doc/guardian/LICENSE
+  - src: ${DIST}/OFL-SchibstedGrotesk.txt
+    dst: /usr/share/doc/guardian/OFL-SchibstedGrotesk.txt
+  - src: ${DIST}/OFL-IBMPlexMono.txt
+    dst: /usr/share/doc/guardian/OFL-IBMPlexMono.txt
 overrides:
   deb:
     depends:
       - libgtk-3-0
       - libwebkit2gtk-4.1-0
+      - libnotify-bin
   rpm:
     depends:
       - gtk3
       - webkit2gtk4.1
+      - libnotify
