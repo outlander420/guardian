@@ -15,9 +15,12 @@ Use this for small, frequent releases.
 7. Bump the version tag only after CI is green (the release workflow itself
    also runs tests, `-race`, site checks and requires `GUARDIAN_PROBE_URL`):
    `git tag vX.Y.Z && git push origin vX.Y.Z`
-8. Watch the release workflow; confirm all **10 installers** (6 Linux +
-   2 DMG + 2 NSIS) and `SHA256SUMS` (11 files) are attached to the GitHub
-   Release, macOS `minos` is `13.x`, and Windows `/S` install/uninstall smoke passed.
+8. Watch the release workflow; confirm all **14 installer assets** (10
+   versioned installers + 4 stable download aliases `Guardian-Windows-*.exe`
+   and `Guardian-macOS-*.dmg`) and `SHA256SUMS` (15 files total) are attached
+   to the GitHub Release, macOS `minos` is `13.x`, and Windows `/S`
+   install/uninstall smoke passed. A `winget-manifests-vX.Y.Z` workflow
+   artifact is also produced for WinGet submission.
 9. Download one artifact and check `--version` and that a real scan can reach
    the outside check (baked `defaultProbeURL` fallback works when `probe_url`
    is empty in settings).

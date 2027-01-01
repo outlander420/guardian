@@ -6,12 +6,17 @@ files exist, and no leftover placeholder captions reappear.
 """
 from __future__ import annotations
 
+import json
+import struct
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 SITE_DIR = Path(__file__).resolve().parent.parent / "site"
+
+EXPECTED_OG_IMAGE = "https://outlander420.github.io/guardian/assets/og-image.png"
+FORBIDDEN_OG_HOST = "opengraph.githubassets.com"
 
 FORBIDDEN_STRINGS = (
     "Animation stops",
@@ -31,9 +36,14 @@ class PageParser(HTMLParser):
         self.hrefs: list[str] = []
         self.anchor_targets: list[str] = []
         self.ids_in_doc: list[str] = []
+        self.meta: dict[str, str] = {}
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         data = dict(attrs)
+        if tag == "meta":
+            key = data.get("property") or data.get("name")
+            if key and data.get("content") is not None:
+                self.meta[key or ""] = data["content"] or ""
         elem_id = data.get("id")
         if elem_id:
             if elem_id in self.ids:
@@ -85,6 +95,12 @@ def main() -> int:
         for bad in FORBIDDEN_STRINGS:
             if bad in text:
                 errors.append(f"{rel}: contains forbidden string {bad!r}")
+        if FORBIDDEN_OG_HOST in text:
+            errors.append(f"{rel}: still references GitHub repo card ({FORBIDDEN_OG_HOST})")
+        if parser.meta.get("og:image") != EXPECTED_OG_IMAGE:
+            errors.append(f"{rel}: og:image is {parser.meta.get('og:image')!r}, expected {EXPECTED_OG_IMAGE!r}")
+        if parser.meta.get("twitter:card") != "summary_large_image" or parser.meta.get("twitter:image") != EXPECTED_OG_IMAGE:
+            errors.append(f"{rel}: twitter large-image card tags missing or mismatched")
         for href in parser.hrefs:
             parts = urlsplit(href)
             if parts.scheme or parts.netloc or href.startswith(("mailto:", "tel:", "data:")):
@@ -111,6 +127,31 @@ def main() -> int:
             resolved = local_target(path, ref)
             if resolved is not None and not resolved.exists():
                 errors.append(f"{rel}: asset {ref!r} missing ({resolved})")
+
+    og_png = SITE_DIR / "assets" / "og-image.png"
+    if not og_png.is_file():
+        errors.append("missing site/assets/og-image.png")
+    else:
+        raw = og_png.read_bytes()
+        if len(raw) < 24 or raw[:8] != b"\x89PNG\r\n\x1a\n":
+            errors.append("site/assets/og-image.png is not a PNG file")
+        else:
+            w, h = struct.unpack(">II", raw[16:24])
+            if (w, h) != (1200, 630):
+                errors.append(f"og-image.png dimensions {w}x{h}, expected 1200x630")
+
+    manifest_path = SITE_DIR / "manifest.webmanifest"
+    if not manifest_path.is_file():
+        errors.append("missing site/manifest.webmanifest")
+    else:
+        try:
+            mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for icon in mdata.get("icons", []):
+                src = icon.get("src", "")
+                if not (SITE_DIR / src).is_file():
+                    errors.append(f"manifest icon missing: {src}")
+        except ValueError as exc:
+            errors.append(f"manifest.webmanifest invalid JSON: {exc}")
 
     sitemap = SITE_DIR / "sitemap.xml"
     robots = SITE_DIR / "robots.txt"

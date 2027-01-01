@@ -1324,6 +1324,14 @@ $("start-btn").addEventListener("click", startScan);
 $("rescan-btn").addEventListener("click", startScan);
 $("fix-all-btn").addEventListener("click", fixAllFixable);
 $("retry-btn").addEventListener("click", startScan);
+$("feedback-link").addEventListener("click", (event) => {
+  event.preventDefault();
+  const url = event.currentTarget.getAttribute("href");
+  api("/api/open-link", { method: "POST", body: JSON.stringify({ url }) }).catch((err) => {
+    banner = { tone: "error", text: (err && err.message) || "Could not open your browser. Visit github.com/outlander420/guardian/discussions/1" };
+    renderBanner();
+  });
+});
 $("back-to-results-btn").addEventListener("click", () => {
   if (currentResult) {
     renderAll();

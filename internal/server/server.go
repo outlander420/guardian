@@ -135,6 +135,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/desktop", s.handleDesktop)
 	mux.HandleFunc("POST /api/autostart", s.handleAutostart)
 	mux.HandleFunc("POST /api/open-router", s.handleOpenRouter)
+	mux.HandleFunc("POST /api/open-link", s.handleOpenLink)
 	mux.HandleFunc("POST /api/focus", s.handleFocus)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -874,6 +875,42 @@ func (s *Server) handleOpenRouter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "url": "http://" + ip.String()})
+}
+
+// handleOpenLink opens an allowlisted Guardian project link in the system
+// browser (so desktop webview users never navigate away from the app).
+func (s *Server) handleOpenLink(w http.ResponseWriter, r *http.Request) {
+	if !s.tokenOK(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	if s.cfg.OpenURL == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "Opening links in a browser is not available here."})
+		return
+	}
+	var body struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	u, err := url.Parse(strings.TrimSpace(body.URL))
+	if err != nil || u.Scheme != "https" || u.User != nil || !strings.EqualFold(u.Hostname(), "github.com") ||
+		(u.Port() != "" && u.Port() != "443") ||
+		(u.Path != "/outlander420/guardian" && !strings.HasPrefix(u.Path, "/outlander420/guardian/")) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "link is not an allowed Guardian link"})
+		return
+	}
+	clean := "https://github.com" + u.EscapedPath()
+	if u.RawQuery != "" {
+		clean += "?" + u.RawQuery
+	}
+	if err := s.cfg.OpenURL(clean); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not open your browser."})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) handleFocus(w http.ResponseWriter, r *http.Request) {

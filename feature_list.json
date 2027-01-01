@@ -401,6 +401,31 @@
         "2027-01-01 release published: master CI run 53155189507 (commit 4d1738e) SUCCESS; release run 53155227573 SUCCESS — all 6 targets built, macOS minos 13.x verified, Windows CI silent install/--version/running-process uninstall smoke passed, GitHub Release v0.2.1 published with all 10 installers + SHA256SUMS (11 assets). Pages run 53154334632 SUCCESS; live site verified serving updated check.js and /releases/latest links. First tag attempt run 53154356406 failed in new NSIS smoke step due to missing VERSION env — fixed in 4d1738e."
       ],
       "notes": "Passing (verifier attempt 2 PASS, 2027-01-01). Released as v0.2.1 (commit 4d1738e), all 10 installers + SHA256SUMS published and CI-verified."
+    },
+    {
+      "id": "g-006e",
+      "priority": 6.5,
+      "area": "growth",
+      "title": "Custom social share banner, one-click OS download links, app feedback link and WinGet manifests",
+      "user_visible_behavior": "Sharing the website or any guide on X/Reddit/Discord/WhatsApp shows Guardian's own 1200x630 banner instead of the GitHub repo card. Download buttons on the install cards download the right OS/arch installer directly (resolved lazily from the latest GitHub release, falling back to /releases/latest). App footer has a Send feedback link that opens Guardian's GitHub discussion in the system browser without navigating the app window away. Ready-to-submit schema-valid WinGet manifests are in packaging/winget.",
+      "status": "passing",
+      "verification": [
+        "./init.sh",
+        "go vet ./... && go test -race ./... -count=1",
+        "node --test probe/worker_test.js",
+        "python3 tools/check_site.py",
+        "ajv validation of 4 WinGet manifests against official Microsoft v1.10.0 JSON schemas",
+        "browser L3: /tmp/opencode/l3-g006e.cjs (8 checks)"
+      ],
+      "evidence": [
+        "2027-01-01: Generated custom Nordic Utility OG banner site/assets/og-image.png (1200x630, source packaging/social/og-banner.html, visually inspected) and pointed og:image/twitter:image on index and all 4 guides to https://outlander420.github.io/guardian/assets/og-image.png with width/height/type/alt and summary_large_image cards; updated og:title/description on index. Added site/manifest.webmanifest, icon-180/256/512 assets and apple-touch-icon/manifest links. Extended tools/check_site.py + test_site.py to reject opengraph.githubassets.com and verify PNG dimensions and manifest icons.",
+        "2027-01-01: Added site/download.js (stdlib vanilla JS, zero fetch on page load, lazy resolution on pointerenter/focus/touchstart with 10s timeout, strict github.com/outlander420/guardian/releases/download/ prefix allowlist, prefers stable aliases then versioned assets, fallback href /releases/latest; failed lookups not cached and inflight cleared immediately on completion). Install cards now have per-arch direct buttons (64-bit/ARM64 .exe, Apple silicon/Intel dmg, .deb/.rpm plus ARM64 links) and hero smart link adapts to Download for Windows on intent. release.yml creates 4 stable alias copies before SHA256SUMS (14 installers + SHA256SUMS on future releases) and generates/uploads a winget-manifests artifact; docs/RELEASE-CHECKLIST.md updated.",
+        "2027-01-01: Added app footer Send feedback link and POST /api/open-link (token check, strict allowlist https://github.com/outlander420/guardian[/...], reconstructed https://github.com authority with EscapedPath, OpenURL in system browser, 501 when unavailable). Unit tests TestOpenLinkAllowlistAndAuth cover 401, bad schemes/hosts/ports/userinfo/path-prefix tricks and 200 success.",
+        "2027-01-01: Added tools/gen_winget.py (stdlib-only generator with clean YAML scalar quoting via json.dumps and proper list-item child indentation) + tools/test_winget.py and generated v0.2.1 manifests from GitHub Assets API sha256 digests (625105dd... for windows-amd64, 18431e10... for arm64 — verified matching official GitHub digests). All 4 manifests validated SCHEMA_VALID against official microsoft/winget-cli v1.10.0 JSON schemas via ajv. Added packaging/winget/README.md with browser-only PR submission steps.",
+        "2027-01-01 verification: ./init.sh exit 0 (20 Python tool tests, site check OK); go vet clean; go test -race ./... all ok; node --test 8/8; node --check clean on download.js/app.js. Playwright L3 /tmp/opencode/l3-g006e.cjs all 8 PASS (OG tags/assets on 5 pages, zero GitHub API calls on load, direct links to v0.2.1 assets, 1280/390px no overflow, Windows smart label, 403 fallback to /releases/latest, live unmocked api.github.com hover CORS resolution, feedback link POST without navigation away from app). Desktop and 390px screenshots of install cards visually inspected.",
+        "2027-01-01 verifier: PASS on attempt 1 (independently re-ran ./init.sh, go vet/race/-tags desktop tests, 8 Node tests, L3 8/8; verified hashes live against GitHub API digests). Two non-blocking suggestions (immediate inflight clear + non-empty-only cache, and nested list emitter indent) also implemented and tested."
+      ],
+      "notes": "Passing (verifier attempt 1 PASS, 2027-01-01). Also note: GitHub repository's own Social preview image (for github.com repo links) is a separate Settings upload — instructions given to owner."
     }
   ]
 }

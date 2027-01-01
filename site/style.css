@@ -1611,4 +1611,11 @@ h3 {
 
 .install-links {
   margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.install-more {
+  font-size: 0.84rem;
 }

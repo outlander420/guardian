@@ -3,19 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guardian · Home network monitor</title>
+<title>Guardian · Check what your home Wi-Fi exposes</title>
 <meta name="description" content="Guardian checks your home Wi-Fi and router, shows what can be reached from the internet in plain words, helps you close it, and checks again from outside. Free and open source. No account, no telemetry.">
 <meta name="theme-color" content="#f8f9ff">
-<meta property="og:title" content="Guardian · Home network monitor">
-<meta property="og:description" content="Guardian checks your home Wi-Fi and router, shows what can be reached from the internet in plain words, helps you close it, and checks again from outside. Free and open source.">
+<meta property="og:title" content="Guardian · See what the internet can see">
+<meta property="og:description" content="Free tool that checks what your home Wi-Fi and router expose to the internet, helps close it, and proves it from outside. Try the browser check with no install.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Guardian">
 <meta property="og:url" content="https://outlander420.github.io/guardian/">
-<meta property="og:image" content="https://opengraph.githubassets.com/1/outlander420/guardian">
+<meta property="og:image" content="https://outlander420.github.io/guardian/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Guardian — See what the internet can see. Free home network exposure check.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Guardian · Home network monitor">
-<meta name="twitter:description" content="Guardian checks your home Wi-Fi and router, shows what can be reached from the internet in plain words, helps you close it, and checks again from outside.">
-<meta name="twitter:image" content="https://opengraph.githubassets.com/1/outlander420/guardian">
+<meta name="twitter:title" content="Guardian · See what the internet can see">
+<meta name="twitter:description" content="Free check of what your home Wi-Fi and router expose to the internet, with one-click close and outside proof. Try the browser check with no install.">
+<meta name="twitter:image" content="https://outlander420.github.io/guardian/assets/og-image.png">
 <link rel="canonical" href="https://outlander420.github.io/guardian/">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -38,6 +45,7 @@
 <link rel="preload" href="assets/fonts/schibsted-grotesk-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="check.js" defer></script>
+<script src="download.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -72,7 +80,7 @@
         <p class="lead">Guardian checks your home Wi-Fi and router, shows you in plain words anything that can be reached from the internet, and helps you close it. Then it checks again from outside.</p>
         <div class="hero-keys">
           <a class="btn btn-primary btn-lg" href="#quick-check-section">Try free online check</a>
-          <a class="btn btn-secondary btn-lg" href="https://github.com/outlander420/guardian/releases/latest">Get Guardian</a>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/outlander420/guardian/releases/latest" data-download-smart>Get Guardian</a>
           <a class="btn btn-secondary btn-lg" href="https://github.com/outlander420/guardian/discussions/2">I want to test</a>
         </div>
         <p class="hero-note">No account, no email, no telemetry. Builds are unsigned for now, so your computer asks you to approve each new release once.</p>
@@ -261,29 +269,39 @@
     <section class="section" id="install" aria-labelledby="install-heading">
       <div class="section-head">
         <h2 id="install-heading">Install on your computer</h2>
-        <p>Download the file for your computer from the latest release and open it. No terminal or account needed.</p>
+        <p>Press the button for your computer to download the right installer directly. No terminal or account needed.</p>
       </div>
 
       <div class="install-grid">
         <div class="panel install-panel">
           <h3>Windows <span class="install-meta">64-bit / ARM64</span></h3>
-          <p>Most PCs use <code>Guardian-Setup-…-windows-amd64.exe</code>. Snapdragon / ARM PCs use <code>…-arm64.exe</code>.</p>
+          <p>Almost every PC uses <strong>64-bit</strong>. Only choose <strong>ARM64</strong> if you have a Snapdragon / ARM device.</p>
           <p>If SmartScreen appears, choose <strong>More info</strong>, then <strong>Run anyway</strong>. Uses Microsoft's built-in WebView2 (if a dialog asks for it, <a href="https://go.microsoft.com/fwlink/p/?LinkId=2124703" target="_blank" rel="noopener noreferrer">get it free from Microsoft</a>).</p>
-          <div class="install-links"><a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest">Download for Windows</a></div>
+          <div class="install-links">
+            <a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest" data-download="windows-amd64">Download 64-bit .exe</a>
+            <a class="btn btn-secondary" href="https://github.com/outlander420/guardian/releases/latest" data-download="windows-arm64">ARM64 .exe</a>
+          </div>
         </div>
 
         <div class="panel install-panel">
           <h3>macOS <span class="install-meta">macOS 13+</span></h3>
-          <p>Apple silicon (M1/M2/M3/M4): <code>…-macos-arm64.dmg</code>. Intel Mac: <code>…-macos-amd64.dmg</code>.</p>
+          <p><strong>Apple silicon</strong> is M1/M2/M3 or newer. <strong>Intel Mac</strong> is older Macs with an Intel chip.</p>
           <p>Open the DMG and drag Guardian to Applications. First launch: approve it in <strong>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</strong>.</p>
-          <div class="install-links"><a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest">Download for macOS</a></div>
+          <div class="install-links">
+            <a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest" data-download="macos-arm64">Apple silicon (.dmg)</a>
+            <a class="btn btn-secondary" href="https://github.com/outlander420/guardian/releases/latest" data-download="macos-amd64">Intel Mac (.dmg)</a>
+          </div>
         </div>
 
         <div class="panel install-panel">
           <h3>Linux <span class="install-meta">64-bit / ARM64</span></h3>
           <p>Use <strong>.deb</strong> on Ubuntu/Debian or <strong>.rpm</strong> on Fedora with your software installer. Needs WebKitGTK 4.1 (Ubuntu 24.04+, Debian 12+).</p>
           <p>The <strong>.tar.gz</strong> is a raw archive for manual use, not a software-installer package.</p>
-          <div class="install-links"><a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest">Download for Linux</a></div>
+          <div class="install-links">
+            <a class="btn btn-primary" href="https://github.com/outlander420/guardian/releases/latest" data-download="linux-deb-amd64">Ubuntu / Debian .deb</a>
+            <a class="btn btn-secondary" href="https://github.com/outlander420/guardian/releases/latest" data-download="linux-rpm-amd64">Fedora .rpm</a>
+          </div>
+          <p class="install-more">ARM64: <a href="https://github.com/outlander420/guardian/releases/latest" data-download="linux-deb-arm64">.deb</a> · <a href="https://github.com/outlander420/guardian/releases/latest" data-download="linux-rpm-arm64">.rpm</a></p>
         </div>
       </div>
 

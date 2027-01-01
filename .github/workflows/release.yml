@@ -338,10 +338,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: dist
           merge-multiple: true
+      - name: Add stable download alias copies
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cp "dist/Guardian-Setup-${TAG#v}-windows-amd64.exe" "dist/Guardian-Windows-amd64.exe"
+          cp "dist/Guardian-Setup-${TAG#v}-windows-arm64.exe" "dist/Guardian-Windows-arm64.exe"
+          cp "dist/Guardian-${TAG#v}-macos-arm64.dmg" "dist/Guardian-macOS-arm64.dmg"
+          cp "dist/Guardian-${TAG#v}-macos-amd64.dmg" "dist/Guardian-macOS-amd64.dmg"
       - name: Add checksums and publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -355,13 +365,14 @@ jobs:
           Guardian ${TAG#v} desktop builds for Windows, macOS and Linux (amd64 and arm64). Try the free online check first (nothing to install): https://outlander420.github.io/guardian/#quick-check-section
 
           **Which file should I download?**
-          - Windows (most PCs, Intel/AMD 64-bit): \`Guardian-Setup-${TAG#v}-windows-amd64.exe\`
+          - Windows (most PCs, Intel/AMD 64-bit): \`Guardian-Setup-${TAG#v}-windows-amd64.exe\` (or permanent link \`Guardian-Windows-amd64.exe\`)
           - Windows on ARM (Snapdragon PCs): \`Guardian-Setup-${TAG#v}-windows-arm64.exe\` (requires Microsoft's free WebView2 Runtime — built into most Windows 10/11 PCs; if missing Guardian prompts you with a link to https://go.microsoft.com/fwlink/p/?LinkId=2124703)
           - Mac with Apple silicon (M1/M2/M3/M4...): \`Guardian-${TAG#v}-macos-arm64.dmg\`
           - Mac with Intel chip: \`Guardian-${TAG#v}-macos-amd64.dmg\` (requires macOS 13+)
           - Ubuntu / Debian (64-bit / ARM64): \`Guardian-${TAG#v}-linux-amd64.deb\` or \`...-linux-arm64.deb\` (needs libwebkit2gtk-4.1-0, e.g. Ubuntu 24.04+ or Debian 12+; tray icon on GNOME needs an AppIndicator extension)
           - Fedora (64-bit / ARM64): \`...-linux-amd64.rpm\` or \`...-linux-arm64.rpm\`
           - \`.tar.gz\` is a raw binary archive for advanced/manual use, not a click-through installer.
+          - Permanent per-OS download links (always latest release): \`releases/latest/download/Guardian-Windows-amd64.exe\`, \`Guardian-Windows-arm64.exe\`, \`Guardian-macOS-arm64.dmg\`, \`Guardian-macOS-amd64.dmg\`.
 
           These builds are unsigned: on Windows choose **More info > Run anyway** if SmartScreen appears; on macOS approve in **System Settings > Privacy & Security > Open Anyway**. Each new release may ask again. SHA256SUMS lists checksums for verification. Full notes: https://github.com/outlander420/guardian/blob/master/docs/RELEASE-NOTES.md
           EOF
@@ -369,3 +380,14 @@ jobs:
             gh release create "$TAG" --title "Guardian ${TAG#v}" --notes-file release-notes.md
           fi
           gh release upload "$TAG" dist/* --clobber
+      - name: Generate WinGet manifests (unsigned review before submit)
+        run: |
+          python3 tools/gen_winget.py --version "${TAG#v}" --sha256-file dist/SHA256SUMS --out winget-pkg
+          find winget-pkg -name '*.yaml' | sort
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: winget-manifests-${{ needs.version.outputs.tag }}
+          path: winget-pkg/
+          retention-days: 30

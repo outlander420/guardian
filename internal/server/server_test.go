@@ -88,6 +88,7 @@ func TestIndexServesPlainLanguageUI(t *testing.T) {
 		"Runs on this computer",
 		"port numbers and a random code",
 		"Home network monitor",
+		"Send feedback",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("index missing %q", want)

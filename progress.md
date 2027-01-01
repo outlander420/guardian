@@ -692,3 +692,19 @@
   10 user tests (`g-006` still `in_progress`).
 
 - Release follow-through (2027-01-01): fixed missing VERSION env in new NSIS CI smoke step (commit `4d1738e`); release run `53155227573` PASS and published `v0.2.1` with all 11 assets. Local `~/.local/bin/guardian` updated to `0.2.1`.
+
+### Session 038 — 2027-01-01 — social banner, direct OS downloads, feedback link and WinGet manifests (`g-006e`)
+
+- Replaced opengraph.githubassets.com repo card with custom 1200x630 Nordic
+  banner (`site/assets/og-image.png`) across index and all 4 guides, added
+  Twitter large-image meta and manifest/apple-touch icons. Site validator
+  enforces the new OG URL and PNG size.
+- Added `site/download.js` direct OS download resolution on hover/focus/touch
+  only (zero third-party requests on page load; fallback `/releases/latest`),
+  direct per-arch buttons on install cards and stable alias assets in future
+  releases (`release.yml`).
+- Added app footer Send feedback link via allowlisted `/api/open-link`.
+- Added `tools/gen_winget.py` and schema-validated v0.2.1 WinGet manifests in
+  `packaging/winget/0.2.1/` plus submission README (browser-only PR guide).
+- Verification: `./init.sh`, race tests, vet, 8 Node tests, Playwright L3 8/8
+  all passed; independent verifier **PASS** attempt 1.

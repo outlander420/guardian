@@ -15,6 +15,12 @@ class SiteCheckTests(unittest.TestCase):
         self.assertIsNone(check_site.local_target(base, "https://example.com/x.css"))
         self.assertEqual(check_site.local_target(base, "style.css"), (Path(check_site.SITE_DIR) / "style.css").resolve())
 
+    def test_og_image_file_is_exact_social_size(self):
+        import struct
+        raw = (Path(check_site.SITE_DIR) / "assets" / "og-image.png").read_bytes()
+        self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(struct.unpack(">II", raw[16:24]), (1200, 630))
+
 
 if __name__ == "__main__":
     unittest.main()

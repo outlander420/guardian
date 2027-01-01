@@ -1,0 +1,22 @@
+{
+  "name": "Guardian \u00b7 Home network check",
+  "short_name": "Guardian",
+  "description": "Free browser check for open ports on your public IP, plus open-source desktop app to close UPnP openings.",
+  "start_url": "./#quick-check-section",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F8F9FF",
+  "theme_color": "#F8F9FF",
+  "icons": [
+    {
+      "src": "assets/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

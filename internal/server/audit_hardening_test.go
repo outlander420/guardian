@@ -158,3 +158,52 @@ func TestEmbeddedFontLicensesPresent(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenLinkAllowlistAndAuth(t *testing.T) {
+	var opened []string
+	srv := New(Config{
+		Token:   "test-token",
+		OpenURL: func(u string) error { opened = append(opened, u); return nil },
+	})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	// No token -> 401
+	r := postJSON(t, ts.URL+"/api/open-link", "", map[string]string{"url": "https://github.com/outlander420/guardian/discussions/1"})
+	if r.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("without token want 401, got %d", r.StatusCode)
+	}
+
+	for _, bad := range []string{
+		"https://evil.example/outlander420/guardian",
+		"https://github.com/other/repo",
+		"https://github.com/outlander420/guardian-evil",
+		"https://user:pass@github.com/outlander420/guardian",
+		"http://github.com/outlander420/guardian/discussions/1",
+		"file:///etc/passwd",
+		"javascript:alert(1)",
+	} {
+		resp := postJSON(t, ts.URL+"/api/open-link", "test-token", map[string]string{"url": bad})
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("url %q: status = %d, want 400", bad, resp.StatusCode)
+		}
+	}
+	if len(opened) != 0 {
+		t.Fatalf("rejected links must not be opened: %v", opened)
+	}
+
+	okURL := "https://github.com/outlander420/guardian/discussions/1"
+	resp := postJSON(t, ts.URL+"/api/open-link", "test-token", map[string]string{"url": okURL})
+	if resp.StatusCode != http.StatusOK || len(opened) != 1 || opened[0] != okURL {
+		t.Fatalf("allowed link failed: status=%d opened=%v", resp.StatusCode, opened)
+	}
+
+	// When OpenURL is unavailable -> 501
+	srv2 := New(Config{Token: "test-token"})
+	ts2 := httptest.NewServer(srv2.Handler())
+	defer ts2.Close()
+	r2 := postJSON(t, ts2.URL+"/api/open-link", "test-token", map[string]string{"url": okURL})
+	if r2.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("nil OpenURL want 501, got %d", r2.StatusCode)
+	}
+}
