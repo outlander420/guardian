@@ -18,6 +18,16 @@ type Pipeline struct {
 
 // Scan emits the fifth progress step, runs the audit and returns the result.
 func (p *Pipeline) Scan(ctx context.Context, onProgress func(model.Progress)) (model.Result, error) {
+	// SSDP router discovery is independent of local device probing: run them
+	// concurrently so slow/absent SSDP replies overlap with LAN port checks.
+	// Buffered channel guarantees the goroutine never blocks on exit.
+	gwCh := make(chan []Gateway, 1)
+	if p.FindGateways != nil {
+		go func() {
+			gwCh <- p.FindGateways(ctx)
+		}()
+	}
+
 	result, err := p.Base.Scan(ctx, onProgress)
 	if err != nil {
 		return model.Result{}, err
@@ -30,7 +40,11 @@ func (p *Pipeline) Scan(ctx context.Context, onProgress func(model.Progress)) (m
 	}
 	var gateways []Gateway
 	if p.FindGateways != nil {
-		gateways = p.FindGateways(ctx)
+		select {
+		case gateways = <-gwCh:
+		case <-ctx.Done():
+			return model.Result{}, ctx.Err()
+		}
 	}
 	Audit(ctx, &result, Options{Gateways: gateways, Probe: p.Probe, Now: p.Now})
 	if err := ctx.Err(); err != nil {

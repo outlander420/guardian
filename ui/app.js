@@ -454,7 +454,7 @@ function summaryLine(result, confirmed, suspected) {
     return `${lead}${fixable} can be closed for you · ${manual} ${plural(manual, "needs", "need")} a quick walk-through.`;
   }
   if (check.status === "checked") return "None of the openings we tested answered from outside. Keep watching can check again on a schedule.";
-  if (check.status === "partial") return "Guardian checked what it could; see the note below for what could not be confirmed.";
+  if (check.status === "partial") return "Nothing we tested answered from the internet. Services marked Wi-Fi only are only reachable inside your Wi-Fi; see the note below for what wasn't covered.";
   if (check.status === "error") return "The outside check service could not be reached this time. Press Check again to retry.";
   if (dc === 0) return "Make sure you're connected to Wi-Fi and try again.";
   return "Only your local Wi-Fi was checked. The outside check is off or not set up (you can change it under Advanced).";
@@ -508,15 +508,26 @@ function reading(result) {
       summary: summaryLine(result, confirmed, suspected),
     };
   }
-  if (check.status === "partial" || check.status === "error") {
-    const failed = check.status === "error";
+  if (check.status === "partial") {
+    return {
+      figure: "0",
+      tone: "",
+      pill: "Outside check partial",
+      lamp: "lamp-idle",
+      caption: "answered from outside",
+      heading: "None of the tested ports answered from outside.",
+      subline: devices + (time ? ` · checked at ${time}` : ""),
+      summary: summaryLine(result, confirmed, suspected),
+    };
+  }
+  if (check.status === "error") {
     return {
       figure: String(dc),
       tone: "",
-      pill: failed ? "Outside check failed" : "Partial check",
-      lamp: failed ? "lamp-orange" : "lamp-idle",
+      pill: "Outside check failed",
+      lamp: "lamp-orange",
       caption: dc === 1 ? "device" : "devices",
-      heading: failed ? "The outside check could not finish." : "Some things could not be checked from outside.",
+      heading: "The outside check could not finish.",
       subline: devices,
       summary: summaryLine(result, confirmed, suspected),
     };
@@ -670,10 +681,7 @@ function buildFinding(exp) {
       openRouter.addEventListener("click", (event) => {
         if (!desktopState.desktop) return;
         event.preventDefault();
-        api("/api/open-router", { method: "POST", body: "{}" }).catch((err) => {
-          banner = { tone: "error", text: (err && err.message) || "Could not open router settings in your browser. Try the link again." };
-          renderBanner();
-        });
+        openRouterSettings();
       });
       actions.appendChild(openRouter);
     }
@@ -1075,22 +1083,92 @@ function renderWelcomeHistory() {
 
 /* ---------- Devices ---------- */
 
+function openRouterSettings() {
+  api("/api/open-router", { method: "POST", body: "{}" }).catch((err) => {
+    banner = { tone: "error", text: (err && err.message) || "Could not open router settings in your browser. Try again." };
+    renderBanner();
+  });
+}
+
+function deviceDisplayName(device) {
+  const raw = device.name || "";
+  if (!raw || raw === "Unknown device") {
+    return device.vendor ? `${device.vendor} device` : "Other Wi-Fi device";
+  }
+  return raw;
+}
+
+function exposureMatchesService(e, device, service) {
+  if (e.device_ip !== device.ip) return false;
+  const sProto = (service.protocol || "tcp").toLowerCase();
+  const eProto = (e.protocol || "tcp").toLowerCase();
+  if (eProto !== sProto) return false;
+  if (e.internal_port != null) return e.internal_port === service.port;
+  return e.external_port === service.port;
+}
+
+function findExposureForService(device, service) {
+  const exposures = (currentResult && currentResult.exposures) || [];
+  return exposures.find((e) => e.status === "confirmed" && exposureMatchesService(e, device, service)) || null;
+}
+
+function findSuspectedForService(device, service) {
+  const exposures = (currentResult && currentResult.exposures) || [];
+  return exposures.find((e) => e.status === "suspected" && exposureMatchesService(e, device, service)) || null;
+}
+
 function buildService(device, service) {
   const block = el("div", null, "service");
   const head = el("div", null, "service-head");
   head.appendChild(el("h5", service.plain_title || "Something is running", "service-title"));
+  const exposed = Boolean(findExposureForService(device, service));
+  const suspected = !exposed && Boolean(findSuspectedForService(device, service));
   let tagText = "Info";
   let tagClass = "tag";
-  if (service.category === "ai") {
-    tagText = "AI service";
-    tagClass = "tag tag-ai";
-  } else if (service.category === "risky") {
-    tagText = "Needs attention";
+  if (exposed) {
+    tagText = "Open from internet";
     tagClass = "tag tag-risky";
+  } else if (suspected) {
+    tagText = "Unconfirmed";
+    tagClass = "tag";
+  } else if (service.category === "ai") {
+    tagText = "AI service";
+    tagClass = "tag tag-local";
+  } else if (service.category === "risky") {
+    const check0 = (currentResult && currentResult.external_check) || {};
+    const tested0 = Array.isArray(check0.checked_ports) && check0.checked_ports.includes(service.port) && check0.status !== "error" && check0.status !== "not_configured";
+    tagText = tested0 ? "Wi-Fi only" : "On Wi-Fi";
+    tagClass = "tag tag-local";
   }
   head.appendChild(el("span", tagText, tagClass));
   block.appendChild(head);
   if (service.why) block.appendChild(el("p", service.why, "service-why"));
+
+  if (service.category === "ai" || service.category === "risky") {
+    const check = (currentResult && currentResult.external_check) || {};
+    const testedPorts = Array.isArray(check.checked_ports) ? check.checked_ports : [];
+    const testedOutside = testedPorts.includes(service.port) && check.status !== "error" && check.status !== "not_configured";
+    let whereText;
+    if (exposed) {
+      whereText = "This service answered from the internet. Use the card above to close it or follow the steps.";
+    } else if (suspected) {
+      whereText = "Your router lists a rule that may point here, but the outside check has not confirmed whether the internet can reach it. See the card above.";
+    } else if (testedOutside) {
+      whereText = "Outside check tested this service from the internet and it did not answer. Only devices on your Wi-Fi can reach it right now.";
+    } else {
+      whereText = "It answers inside your Wi-Fi. Whether the internet can reach it was not fully confirmed this time.";
+    }
+    block.appendChild(el("p", whereText, "service-where " + (exposed ? "open-internet" : "local-only")));
+    if (!exposed && !suspected && device.kind === "router" && service.category === "risky") {
+      const actions = el("div", null, "service-actions");
+      const openRouter = el("button", "Open router settings", "btn btn-secondary btn-sm");
+      openRouter.type = "button";
+      openRouter.dataset.focusKey = "router-svc:" + device.ip + ":" + service.port;
+      openRouter.addEventListener("click", openRouterSettings);
+      actions.appendChild(openRouter);
+      block.appendChild(actions);
+    }
+  }
 
   const rows = [];
   const address = device.mac ? `${device.ip || ""} (${device.mac})` : device.ip;
@@ -1102,6 +1180,23 @@ function buildService(device, service) {
   return block;
 }
 
+function buildDeviceRow(device) {
+  const row = el("article", null, "device");
+  const head = el("div", null, "device-head");
+  const icon = Object.hasOwn(ICONS, device.kind) ? ICONS[device.kind] : ICONS.unknown;
+  head.appendChild(iconTile(icon, "device-icon"));
+  head.appendChild(el("h4", deviceDisplayName(device), "device-name"));
+  if (device.is_self) head.appendChild(el("span", "This device", "tag"));
+  row.appendChild(head);
+  const services = device.services || [];
+  if (!services.length) {
+    row.appendChild(el("p", "Guardian didn't find anything running on it.", "device-empty"));
+  } else {
+    services.forEach((service) => row.appendChild(buildService(device, service)));
+  }
+  return row;
+}
+
 function renderDevices() {
   const list = $("device-list");
   list.replaceChildren();
@@ -1110,24 +1205,43 @@ function renderDevices() {
     list.appendChild(el("p", "We couldn't find other devices. Make sure you're connected to Wi-Fi.", "device-empty"));
     return;
   }
+  const quiet = [];
+  const featured = [];
   devices.forEach((device) => {
-    const row = el("article", null, "device");
-    const head = el("div", null, "device-head");
-    const icon = Object.hasOwn(ICONS, device.kind) ? ICONS[device.kind] : ICONS.unknown;
-    head.appendChild(iconTile(icon, "device-icon"));
-    let name = device.name || "Unknown device";
-    if (name === "Unknown device" && device.vendor) name = `${device.vendor} device`;
-    head.appendChild(el("h4", name, "device-name"));
-    if (device.is_self) head.appendChild(el("span", "This device", "tag"));
-    row.appendChild(head);
     const services = device.services || [];
-    if (!services.length) {
-      row.appendChild(el("p", "Guardian didn't find anything running on it.", "device-empty"));
-    } else {
-      services.forEach((service) => row.appendChild(buildService(device, service)));
-    }
-    list.appendChild(row);
+    if (device.kind === "unknown" && services.length === 0) quiet.push(device);
+    else featured.push(device);
   });
+  featured.forEach((device) => list.appendChild(buildDeviceRow(device)));
+
+  if (quiet.length) {
+    const details = document.createElement("details");
+    details.className = "quiet-devices";
+    const summary = document.createElement("summary");
+    summary.dataset.focusKey = "quiet-devices-summary";
+    const label = quiet.length === 1 ? "1 other Wi-Fi device: nothing open on it" : `${quiet.length} other Wi-Fi devices: nothing open on them`;
+    summary.appendChild(el("span", label));
+    summary.appendChild(svgIcon(ICONS.chevron, "chevron"));
+    details.appendChild(summary);
+
+    const body = el("div", null, "quiet-body");
+    body.appendChild(el("p", "These gadgets are connected to your Wi-Fi but did not share a name. Phones, tablets and smart home plugs show up like this for privacy. This is normal and not an alert.", "quiet-note"));
+    quiet.forEach((device) => {
+      const item = el("div", null, "quiet-item");
+      const top = el("div", null, "service-head");
+      top.appendChild(el("span", deviceDisplayName(device), "quiet-item-name"));
+      top.appendChild(el("span", "Nothing open", "tag tag-local"));
+      item.appendChild(top);
+      const rows = [];
+      rows.push(["Address", device.mac ? `${device.ip || ""} (${device.mac})` : device.ip]);
+      rows.push(["Name reason", "No name shared on Wi-Fi"]);
+      appendTechRows(rows, device.tech);
+      item.appendChild(buildDetails(rows, "quiet:" + (device.ip || device.id || "d")));
+      body.appendChild(item);
+    });
+    details.appendChild(body);
+    list.appendChild(details);
+  }
 }
 
 /* ---------- Render all + actions ---------- */

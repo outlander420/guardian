@@ -2,6 +2,8 @@
 
 ## Current Verified State
 
+- Slice `g-005i` passing (verifier attempt 2 PASS, 2027-01-02): Wi-Fi-only vs internet labels, quiet-device grouping, faster real scans (~9.91s -> ~4.5s on owner LAN, identical findings). Local `~/.local/bin/guardian` updated to `0.2.2` desktop build.
+
 - Slice `g-006f` passing (verifier attempt 2 PASS, 2027-01-02): real demo MP4/GIF in README/site, 4 per-guide OG banners live in repo, permanent alias links live on `v0.2.1` release, `site/latest.json` release feed + Pages `release` trigger, WinGet manifests `1.28.0` and PR `microsoft/winget-pkgs#525039` opened (awaiting owner CLA). SignPath ruled out by its terms (no hacking/port-scanning tools).
 
 - Interface: **Nordic Utility** (superseded Braun Functionalism in `6c0495d`).
@@ -733,3 +735,22 @@
   8/8 Node tests, Playwright L3 all pass. Independent verifier attempt 2 PASS.
 - 2027-01-02 owner decision: leave WinGet PR `microsoft/winget-pkgs#525039` and its CLA untouched. Do not auto-sign, post CLA replies, or prompt the owner about it.
 
+
+### Session 040 — 2027-01-02 — real-machine UX & speed fix (`g-005i`)
+
+- Reproduced owner's confusion on their real Wi-Fi: ISP router runs LAN FTP
+  (`Earth-2022`) which did NOT answer from outside, yet UI tagged it "Needs
+  attention"; neighbor `.40` had 0 services and private random MAC but showed
+  as standalone "Unknown device". WarmARP blocked 3.45s on UDP writes.
+- Fixed ARP send burst deadline, single 32-wide probe pass, concurrent SSDP
+  gateway discovery with MX:1 and MX-floor quiet deadline, non-blocking failed
+  socket close in Worker source (needs `wrangler deploy` for live Worker).
+- Fixed service tags to require confirmed exposure for "Open from internet"
+  (suspected -> Unconfirmed, tested non-answering -> Wi-Fi only, untested -> On
+  Wi-Fi), grouped quiet unknown neighbors with friendly privacy explanation,
+  and clarified partial-check hero text. Added `/api/open-link` feedback link
+  earlier (now included in 0.2.2 desktop build).
+- Verified: `./init.sh` rc=0, race/vet clean, Node tests 8/8, Playwright L3
+  (real LAN, exposed fixture, suspected fixture, 390px) all pass. Verifier
+  attempt 2 PASS. Local desktop binary installed; tagged v0.2.2 to ship
+  installers with feedback link and these improvements.

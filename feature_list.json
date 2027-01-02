@@ -454,6 +454,32 @@
         "2027-01-02 verifier: attempt 1 FAIL (build_latest_json.py None.startswith crash on assets missing browser_download_url + schema URL drift minor). Fixed with None-safe safe_url guard + gh release view format support + regression test and MANIFEST_VERSION-derived schema URL (no drift). Verifier attempt 2 PASS: independently re-ran ./init.sh rc=0, crash-input re-tests, unittest, drift check, and retained prior L3/schema evidence."
       ],
       "notes": "Passing (verifier attempt 2 PASS, 2027-01-02). External follow-ups already done on GitHub: v0.2.1 alias assets live and WinGet PR #525039 open awaiting owner CLA. Owner remaining manual tasks: sign/reply CLA on WinGet PR, optional 30s repo Social preview upload of site/assets/og-image.png in repo Settings."
+    },
+    {
+      "id": "g-005i",
+      "priority": 5.9,
+      "area": "ux-performance",
+      "title": "Clear Wi-Fi-only vs internet labels, friendly quiet-device grouping and faster scans",
+      "user_visible_behavior": "A service on LAN (like router FTP) is only tagged Open from internet when an outside-confirmed exposure matches it; otherwise it shows calm Wi-Fi only / On Wi-Fi / AI service tags with a plain sentence on whether outside check reached it and optional Open router settings button. Nameless Wi-Fi gadgets with no services are grouped into a normal, non-alarming 'N other Wi-Fi devices: nothing open on them' disclosure instead of an Unknown device card. Partial outside checks with zero answering ports say None of the tested ports answered from outside. Scans complete measurably faster without dropping devices, services or accuracy.",
+      "status": "passing",
+      "verification": [
+        "./init.sh (direct rc=0)",
+        "go vet ./... && go vet -tags desktop ./...",
+        "go test -race ./... -count=1",
+        "node --test probe/worker_test.js",
+        "browser L3: /tmp/opencode/l3-real-ux.cjs and /tmp/opencode/l3-suspected.cjs on real LAN scan and fixture cases",
+        "real LAN scan timing comparison (3 repeated isolated runs)"
+      ],
+      "evidence": [
+        "2027-01-02 root-cause on owner's machine (read-only scans with isolated XDG config, watch/auto-fix off, --port 0): 3 devices (Router .1 with FTP:21 banner '220 Earth-2022 FTP server', 192.168.1.40 with 0 services and locally-administered random MAC 3a:2b:20:..., self .43); exposures=[] (port 21 did NOT answer from outside), external_check partial with checked_ports [21]. Owner's history.json empty so owner had closed router settings manually thinking Wi-Fi FTP was internet-exposed. Step 1 timing test measured WarmARP blocking 3.446s in WriteToUDP due to kernel ARP queue backpressure despite 350ms timer.",
+        "2027-01-02 performance changes: warm.go sendWarmDatagrams bounded with SetWriteDeadline(200ms) and breaks on write timeout backpressure before existing 350ms settle; scan.go default concurrency 8->32 and single combined BuildSpecs pass (AI specs first preserved, one service per (ip,port), deterministic sort by (categoryRank, Port)); pipeline.go runs FindGateways in goroutine on buffered chan concurrently with Base.Scan; upnp.go DiscoverSSDP MX:1 with ssdpReadDeadline helper keeping max(quietUntil=lastReply+450ms, mxFloor=searchStart+1s) capped at overall deadline (1.3s via main.go) so late MX=1 second routers never cut off; worker.js attemptConnect closes failed sockets fire-and-forget instead of blocking result on 1s close timeout (Worker deploy still manual by owner, clients compatible with deployed Worker).",
+        "2027-01-02 UX changes (app.js/style.css): buildService tags confirmed-only matches (protocol + internal_port first) as Open from internet (tag-risky); suspected matches tagged Unconfirmed with non-confirming router-rule text; tested externally non-answering tagged Wi-Fi only; untested risky tagged On Wi-Fi; AI untested tagged AI service with tag-local. Router-kind Wi-Fi-only risky services get Open router settings button via shared openRouterSettings(). Unknown 0-service devices grouped in details.quiet-devices (CSS > summary scoped so nested tech summaries unaffected) with plain privacy reassurance and tech details. partial reading hero says None of the tested ports answered from outside. Added tests in internal/discover/speed_test.go, internal/audit/pipeline_speed_test.go, TestSSDPReadDeadlineHonorsMXFloorBeforeQuietExit. Desktop 0.2.2 binary installed at ~/.local/bin/guardian (atomic rename).",
+        "2027-01-02 real LAN timing measurement: old build 9.91s vs new build 4.48s, 4.50s, 4.49s (verifier independently measured 4.572s, 4.517s, 4.678s) — ~2.2x faster full scan; WarmARP+step1 dropped 3.55s -> 0.59s. Findings quality identical across runs: same 3 devices, Router FTP:21 detected, exposures=[], external_check partial with checked_ports [21].",
+        "2027-01-02 browser L3: l3-real-ux.cjs PASS (hero exact, Wi-Fi only FTP tag + outside non-answer explanation + Open router settings button, 0 tag-risky on Wi-Fi-only scan, no 'Unknown device' text in device list, quiet disclosure with privacy explanation, 390px no horizontal overflow, synthetic exposed FTP shows Open from internet + tag-risky). l3-suspected.cjs PASS (suspected FTP with external_check not_configured renders Unconfirmed and never says Open from internet or answered from internet; confirmed external 8080 -> internal 80 exposure does not mislabel separate LAN port 8080 app). Screenshots of real desktop/mobile results visually inspected.",
+        "2027-01-02 verification commands: ./init.sh direct rc=0 (all Python tool tests pass), go vet ./... and -tags desktop rc=0, go test -race -timeout=180s ./... -count=1 rc=0 all packages ok, node --test probe/worker_test.js 8/8 pass.",
+        "2027-01-02 verifier: attempt 1 FAIL (suspected exposures labelled Open from internet + SSDP 450ms quiet exit cut off 1s MX window late second routers). Both fixed and tested. Attempt 2 PASS: verifier independently rebuilt binary, re-ran ./init.sh, vet, race, Node tests, l3-suspected.cjs, l3-real-ux.cjs and inspected ssdpReadDeadline."
+      ],
+      "notes": "Passing (verifier attempt 2 PASS, 2027-01-02). Released as v0.2.2. Owner note: close currently running old Guardian via tray Quit and reopen to load 0.2.2 UI. Worker non-blocking close change needs npx wrangler deploy to reach live Worker (optional; app works with current Worker too)."
     }
   ]
 }

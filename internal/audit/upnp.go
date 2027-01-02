@@ -642,7 +642,7 @@ func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) 
 	defer conn.Close()
 	dst := &net.UDPAddr{IP: net.IPv4(239, 255, 255, 250), Port: 1900}
 	for _, st := range ssdpSearchTargets {
-		msg := "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + st + "\r\n\r\n"
+		msg := "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: " + st + "\r\n\r\n"
 		_, _ = conn.WriteToUDP([]byte(msg), dst)
 	}
 
@@ -650,14 +650,17 @@ func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) 
 	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
 		deadline = ctxDeadline
 	}
+	mxFloor := time.Now().Add(time.Second) // full MX:1 response window from M-SEARCH send
 	seen := map[string]bool{}
 	var locations []string
+	var quietUntil time.Time
 	buf := make([]byte, 4096)
 	for {
 		if err := ctx.Err(); err != nil {
 			break
 		}
-		_ = conn.SetReadDeadline(deadline)
+		readDeadline := ssdpReadDeadline(deadline, mxFloor, quietUntil, len(locations))
+		_ = conn.SetReadDeadline(readDeadline)
 		n, _, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			break
@@ -678,11 +681,31 @@ func DiscoverSSDP(ctx context.Context, timeout time.Duration) ([]string, error) 
 		}
 		seen[key] = true
 		locations = append(locations, resp.Location)
+		// With MX: 1 routers answer within ~1s; once we have a gateway, stop
+		// after 450ms of quiet rather than waiting the full timeout.
+		quietUntil = time.Now().Add(450 * time.Millisecond)
 		if len(locations) >= 8 {
 			break
 		}
 	}
 	return locations, nil
+}
+
+// ssdpReadDeadline computes the next UDP read deadline. Once we have at least
+// one gateway, we can stop after a short quiet window ONLY once the full MX
+// response window has elapsed so late second routers are never dropped.
+func ssdpReadDeadline(overallDeadline, mxFloor, quietUntil time.Time, locationCount int) time.Time {
+	if locationCount == 0 || quietUntil.IsZero() {
+		return overallDeadline
+	}
+	target := quietUntil
+	if mxFloor.After(target) {
+		target = mxFloor
+	}
+	if target.Before(overallDeadline) {
+		return target
+	}
+	return overallDeadline
 }
 
 // FindGateways discovers UPnP gateways and opens their descriptions. It

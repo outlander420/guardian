@@ -123,22 +123,37 @@ async function readBodyLimited(request, maxBytes) {
 
 async function attemptConnect(ip, port) {
   let socket;
+  let connected = false;
   let timedOut = false;
   try {
     socket = connect({ hostname: ip, port });
     await withTimeout(socket.opened, CONNECT_TIMEOUT_MS, () => {
       timedOut = true;
     });
+    connected = true;
     return { open: true };
   } catch (err) {
     if (timedOut) return { open: false, timedOut: true, error: "timeout" };
     const message = err && err.message ? String(err.message).slice(0, 60) : "closed";
     return { open: false, timedOut: false, error: message };
   } finally {
-    try {
-      if (socket) await withTimeout(socket.close(), 1000);
-    } catch {
-      // already closed or timed out
+    // On a failed/timed-out connect, close() can itself wait on the underlying
+    // TCP stack for up to a second — never block the result on that close.
+    if (socket) {
+      if (connected) {
+        try {
+          await withTimeout(socket.close(), 500);
+        } catch {
+          // already closed
+        }
+      } else {
+        try {
+          const closer = socket.close();
+          if (closer && typeof closer.catch === "function") closer.catch(() => {});
+        } catch {
+          // already closed
+        }
+      }
     }
   }
 }

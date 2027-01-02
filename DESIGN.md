@@ -68,3 +68,11 @@ Subtle, calm transitions using exponential ease-out `cubic-bezier(0.16, 1, 0.3, 
 ## What is deliberately avoided
 
 External CDN assets (Tailwind, Google Fonts, icon fonts), dark-box leftover displays, gradients, glass/blur, em dashes in UI copy, terminal jargon in primary labels, and dynamic data assigned via `innerHTML`.
+
+### Service status tags (v0.2.2 clarity rule)
+- **Open from internet** (`tag-risky`, amber-ochre): only for services that match an outside-confirmed exposure.
+- **Wi-Fi only** (`tag-local`, calm cobalt on `--surface-low`): risky services whose port was tested externally and did not answer (not open from the internet).
+- **On Wi-Fi** (`tag-local`): risky services not yet tested from outside (never claim confirmed open from outside).
+- **Unconfirmed** (`tag` neutral): services matching a `suspected` exposure (router rule present but outside check not confirming reachability) — never labelled "Open from internet" or "answered from the internet".
+- **AI service** (`tag-local`): AI services on Wi-Fi that were not matched to an outside-confirmed exposure.
+- Quiet nameless zero-service neighbors render inside a calm `details.quiet-devices` disclosure rather than standalone "Unknown device" cards.

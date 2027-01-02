@@ -128,7 +128,7 @@ func run(args []string) int {
 			flagOverride: visited["probe-url"],
 		}
 		findGateways := func(ctx context.Context) []audit.Gateway {
-			return audit.FindGateways(ctx, 2*time.Second)
+			return audit.FindGateways(ctx, 1300*time.Millisecond)
 		}
 		scanner = &audit.Pipeline{Base: base, FindGateways: findGateways, Probe: prober}
 		store = historyStore(*stateFile)

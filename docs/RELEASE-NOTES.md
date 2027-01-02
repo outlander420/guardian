@@ -1,5 +1,23 @@
 # Guardian release notes
 
+## v0.2.2 — 2027-01-02
+
+Usability and speed pass focused on real-home confusion ("FTP needs attention" that is only local, and "Unknown device" that is just a phone using a private Wi-Fi MAC) plus scan-time bottlenecks.
+
+### Clearer, less alarming results
+- LAN-only services are no longer tagged "Needs attention". A service is labelled **Open from internet** (orange warning) only when an exposure card matches it; otherwise FTP/other risky services are **Wi-Fi only** and AI services **AI service** with a plain line stating whether the outside check reached it or it only answers inside Wi-Fi. Router-local risky services (like FTP) include an optional "Open router settings" button.
+- Nameless devices with no detected services are grouped into a calm disclosure ("N other Wi-Fi devices: nothing open on them") explaining that phones/tablets/smart plugs do this for privacy, rather than showing a standalone "Unknown device" card. Named unknown vendors render as `<Vendor> device`.
+- Partial outside check with zero answering ports now says **"None of the tested ports answered from outside."** instead of an alarming warning headline, and explains what partial means.
+- Added footer **Send feedback** link (opens GitHub Discussion via allowlisted `/api/open-link` in the system browser without navigating away from the app).
+
+### Faster scans (measured on a real Wi-Fi LAN)
+- ARP warm-up UDP send burst is now write-deadline bounded and stops on backpressure instead of blocking in `WriteToUDP` for ~3.5s (step 1 warm time measured **3.55s -> 0.59s** on this network).
+- Port probing runs in **one combined pass** (AI specs first on shared ports so priority is unchanged and port 8080 isn't probed in two waves) at default concurrency **32** (was 8), with per-device port dedup.
+- SSDP gateway discovery runs **concurrently** with local device probing (`Pipeline.Scan`), uses `MX: 1`, and exits after a 450ms quiet window once gateways answer (1.3s cap instead of 2s).
+- Worker `probe/worker.js` no longer blocks failed/timed-out results awaiting `socket.close()` (up to ~1s saved per timed-out port attempt once Worker is deployed). App and site remain compatible with the previously deployed Worker.
+- Measured full real scan on test Wi-Fi: **9.91s -> 4.48–4.50s** with identical devices, services, exposures and outside-check status.
+
+
 ## v0.2.1 — 2027-01-01
 
 Nordic Utility catch-up release plus a full senior code/security/UX/packaging audit (`g-005h`).

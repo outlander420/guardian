@@ -527,3 +527,23 @@ func TestUPnPOneBasedIndexAndHTTP200Fault(t *testing.T) {
 		t.Fatalf("unexpected mappings: %+v", ms)
 	}
 }
+
+func TestSSDPReadDeadlineHonorsMXFloorBeforeQuietExit(t *testing.T) {
+	start := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	overall := start.Add(1300 * time.Millisecond)
+	mxFloor := start.Add(time.Second)
+	// First reply at 50ms -> quietUntil 500ms must NOT cut off a router replying at 800ms.
+	got := ssdpReadDeadline(overall, mxFloor, start.Add(500*time.Millisecond), 1)
+	if !got.Equal(mxFloor) {
+		t.Fatalf("quiet window must be floored at MX window (1s), got %v", got)
+	}
+	// Reply arriving near 900ms pushes quietUntil past mxFloor -> early exit allowed after MX window.
+	got2 := ssdpReadDeadline(overall, mxFloor, start.Add(900*time.Millisecond).Add(450*time.Millisecond), 1)
+	if !got2.Equal(overall) {
+		t.Fatalf("expected min(quietUntil, overallDeadline)=%v, got %v", overall, got2)
+	}
+	// No locations yet -> full overall deadline (never early exit on zero replies).
+	if got0 := ssdpReadDeadline(overall, mxFloor, time.Time{}, 0); !got0.Equal(overall) {
+		t.Fatalf("zero locations must wait full SSDP timeout, got %v", got0)
+	}
+}

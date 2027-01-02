@@ -72,7 +72,27 @@ func WarmARP(ctx context.Context, info NetInfo) {
 	}
 	defer conn.Close()
 
+	sendWarmDatagrams(ctx, conn, hosts, 200*time.Millisecond)
+
+	timer := time.NewTimer(350 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+}
+
+type warmDatagramWriter interface {
+	SetWriteDeadline(t time.Time) error
+	WriteToUDP(b []byte, addr *net.UDPAddr) (int, error)
+}
+
+// sendWarmDatagrams bounds ARP-warm sends so kernel ARP queue backpressure
+// cannot stall the whole scan. Once a write times out it stops queuing more
+// packets and leaves the settle wait to the caller.
+func sendWarmDatagrams(ctx context.Context, conn warmDatagramWriter, hosts []string, budget time.Duration) {
 	payload := []byte{0}
+	_ = conn.SetWriteDeadline(time.Now().Add(budget))
 	for _, host := range hosts {
 		if ctx.Err() != nil {
 			return
@@ -81,13 +101,10 @@ func WarmARP(ctx context.Context, info NetInfo) {
 		if ip == nil {
 			continue
 		}
-		_, _ = conn.WriteToUDP(payload, &net.UDPAddr{IP: ip, Port: 9})
-	}
-
-	timer := time.NewTimer(350 * time.Millisecond)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-	case <-timer.C:
+		if _, werr := conn.WriteToUDP(payload, &net.UDPAddr{IP: ip, Port: 9}); werr != nil {
+			if ne, ok := werr.(net.Error); ok && ne.Timeout() {
+				break
+			}
+		}
 	}
 }

@@ -33,7 +33,7 @@ func (s *Scanner) concurrency() int {
 	if s.Concurrency > 0 {
 		return s.Concurrency
 	}
-	return 8
+	return 32
 }
 
 // ScanSteps is the total number of progress steps in a full scan (the last
@@ -121,48 +121,28 @@ func (s *Scanner) Scan(ctx context.Context, onProgress func(model.Progress)) (mo
 	}
 	emit(onProgress, 2, fmt.Sprintf("Found %d devices…", len(devices)))
 
-	// Step 3: probe non-AI services. Step 4: probe AI services.
+	// One combined pass over all ports: BuildSpecs puts specific AI specs first
+	// so they win shared ports (such as 8080), and each (host, port) is probed
+	// once instead of being scanned in two sequential waves at low concurrency.
 	specs := BuildSpecs(s.OpenClawPorts)
-	var nonAI, ai []ServiceSpec
-	for _, spec := range specs {
-		if spec.Category == model.CategoryAI {
-			ai = append(ai, spec)
-		} else {
-			nonAI = append(nonAI, spec)
-		}
-	}
-
 	emit(onProgress, 3, "Checking what's running on them…")
-	nonAIMatches := s.runProbes(ctx, devices, nonAI)
+	matches := s.runProbes(ctx, devices, specs)
 	if err := ctx.Err(); err != nil {
 		return model.Result{}, err
 	}
 	emit(onProgress, 4, "Checking for AI servers…")
-	aiMatches := s.runProbes(ctx, devices, ai)
-	if err := ctx.Err(); err != nil {
-		return model.Result{}, err
-	}
 
 	for i := range devices {
-		byPort := map[int]model.Service{}
-		for _, svc := range nonAIMatches[devices[i].IP] {
-			byPort[svc.Port] = svc
+		services := matches[devices[i].IP]
+		if services == nil {
+			services = []model.Service{}
 		}
-		for _, svc := range aiMatches[devices[i].IP] {
-			// A specific AI fingerprint wins over a generic page check on the same port.
-			byPort[svc.Port] = svc
-		}
-		ports := make([]int, 0, len(byPort))
-		for p := range byPort {
-			ports = append(ports, p)
-		}
-		sort.Ints(ports)
-		services := make([]model.Service, 0, len(ports))
-		for _, p := range ports {
-			services = append(services, byPort[p])
-		}
-		sort.SliceStable(services, func(a, b int) bool {
-			return categoryRank(services[a].Category) < categoryRank(services[b].Category)
+		sort.Slice(services, func(a, b int) bool {
+			ra, rb := categoryRank(services[a].Category), categoryRank(services[b].Category)
+			if ra != rb {
+				return ra < rb
+			}
+			return services[a].Port < services[b].Port
 		})
 		devices[i].Services = services
 	}
