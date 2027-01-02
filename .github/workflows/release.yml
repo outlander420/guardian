@@ -337,6 +337,7 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -391,3 +392,11 @@ jobs:
           name: winget-manifests-${{ needs.version.outputs.tag }}
           path: winget-pkg/
           retention-days: 30
+      - name: Redeploy Pages so latest.json picks up the new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Releases created with GITHUB_TOKEN do not emit release events to other
+          # workflows, but workflow_dispatch via API is explicitly allowed.
+          gh api -X POST "repos/$REPO/actions/workflows/pages.yml/dispatches" -f ref=master
