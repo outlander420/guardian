@@ -292,10 +292,12 @@ func TestStartStopTicker(t *testing.T) {
 	if err := w.Start(ctx, nil, &emptySeed, 15*time.Millisecond, true); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for scanner.callCount() < 2 {
+	// Wait on completed checks (w.Status().Checks), not scans merely started:
+	// scanner.callCount() increments on entry before w.checks is updated.
+	deadline := time.Now().Add(3 * time.Second)
+	for w.Status().Checks < 2 {
 		if time.Now().After(deadline) {
-			t.Fatalf("ticker did not run twice, calls=%d", scanner.callCount())
+			t.Fatalf("ticker did not complete twice, checks=%d", w.Status().Checks)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
