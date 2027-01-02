@@ -731,3 +731,5 @@
   unprotected ports — NOT applied. Reported honestly.
 - Verification: `./init.sh` direct rc=0 (23 Python tests), race tests rc=0,
   8/8 Node tests, Playwright L3 all pass. Independent verifier attempt 2 PASS.
+- 2027-01-02 owner decision: leave WinGet PR `microsoft/winget-pkgs#525039` and its CLA untouched. Do not auto-sign, post CLA replies, or prompt the owner about it.
+
